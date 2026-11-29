@@ -14,30 +14,16 @@ export const homeSearchDropdown = {
   init() {
     this.loadRecent();
     this.input = document.getElementById("mod-search-input");
+    this.searchView = document.getElementById("home-search-view");
     this.dropdown = document.getElementById("search-dropdown");
     if (!this.input || !this.dropdown) return;
-
     this.destroy();
     this.abortController = new AbortController();
-    const { signal } = this.abortController;
-
-    this.input.addEventListener("focus", () => this.showDropdown(), { signal });
-    this.input.addEventListener("input", () => this.updateDropdown(), {
-      signal,
-    });
-
-    document.addEventListener(
-      "click",
-      (e) => {
-        if (!e.target.closest(".search-container")) {
-          this.hideDropdown();
-        }
-      },
-      { signal },
-    );
   },
 
   destroy() {
+    clearTimeout(this.fetchTimeout);
+    this.fetchTimeout = null;
     if (!this.abortController) return;
     this.abortController.abort();
     this.abortController = null;
@@ -68,17 +54,15 @@ export const homeSearchDropdown = {
   showDropdown() {
     if (!this.input || !this.dropdown) return;
     if (homeSearch.mode === "bookmarks") return;
-    homeSearch.searchTypeDropdown?.close();
     this.updateDropdown();
-    this.dropdown.style.display = "flex";
+    if (this.searchView) this.searchView.open = true;
   },
 
   hideDropdown() {
     this.suggestionVersion += 1;
     clearTimeout(this.fetchTimeout);
     this.fetchTimeout = null;
-    if (!this.dropdown) return;
-    this.dropdown.style.display = "none";
+    if (this.searchView?.open) this.searchView.open = false;
   },
 
   async updateDropdown() {
@@ -99,35 +83,28 @@ export const homeSearchDropdown = {
     }
 
     if (filteredRecent.length > 0) {
-      this.renderSection(
-        t("search.recent"),
-        filteredRecent,
-        "fa-clock-rotate-left",
-        true,
-      );
+      this.renderSection(t("search.recent"), filteredRecent, "history", true);
     }
 
     if (query.length > 2 && homeGrid.service === "gamebanana") {
       clearTimeout(this.fetchTimeout);
 
       const relatedSection = document.createElement("div");
-      relatedSection.className = "dropdown-section";
+      relatedSection.className = "home-search-section";
       const relTitle = document.createElement("div");
-      relTitle.className = "dropdown-title";
+      relTitle.className = "home-search-section-title";
       relTitle.textContent = t("search.related");
-      const loadingTpl = document.getElementById("tpl-search-loading-item");
-      let loadingItem;
-      if (loadingTpl) {
-        loadingItem = loadingTpl.content.firstElementChild.cloneNode(true);
-      } else {
-        loadingItem = document.createElement("div");
-        loadingItem.className = "dropdown-item";
-        loadingItem.style.cursor = "default";
-        const spinIcon = createHourglass(18);
-        const loadingText = document.createTextNode(" " + t("common.loading"));
-        loadingItem.append(spinIcon, loadingText);
-      }
-      relatedSection.append(relTitle, loadingItem);
+
+      const loadingRow = document.createElement("div");
+      loadingRow.className = "home-search-loading-row";
+      loadingRow.append(
+        createHourglass(24),
+        Object.assign(document.createElement("span"), {
+          textContent: t("common.loading"),
+        }),
+      );
+
+      relatedSection.append(relTitle, loadingRow);
       this.dropdown.appendChild(relatedSection);
 
       this.fetchTimeout = setTimeout(async () => {
@@ -136,55 +113,77 @@ export const homeSearchDropdown = {
         if (related.length > 0) {
           relatedSection.replaceChildren();
           const suggestionsTitle = document.createElement("div");
-          suggestionsTitle.className = "dropdown-title";
+          suggestionsTitle.className = "home-search-section-title";
           suggestionsTitle.textContent = t("search.relatedSuggestions");
           relatedSection.appendChild(suggestionsTitle);
 
-          const itemTpl = document.getElementById("tpl-search-item");
           related.forEach((title) => {
-            let item;
-            if (itemTpl) {
-              item = itemTpl.content.firstElementChild.cloneNode(true);
-              const iconEl = item.querySelector("i");
-              if (iconEl) iconEl.className = "fa-solid fa-magnifying-glass";
-              const textSpan =
-                item.querySelector(".search-item-text") ||
-                item.querySelector("span");
-              if (textSpan) textSpan.textContent = title;
-            } else {
-              item = document.createElement("div");
-              item.className = "dropdown-item";
-              const iconEl = document.createElement("i");
-              iconEl.className = "fa-solid fa-magnifying-glass";
-              const textSpan = document.createElement("span");
-              textSpan.textContent = title;
-              item.append(iconEl, document.createTextNode(" "), textSpan);
-            }
-            item.addEventListener("click", () => {
-              this.input.value = title;
-              this.hideDropdown();
-              homeSearch.executeSearch(title);
-            });
+            const item = this.createResultRow(title, "search", false);
             relatedSection.appendChild(item);
           });
         } else {
-          relatedSection.style.display = "none";
+          relatedSection.hidden = true;
         }
-      }, 500);
+      }, 450);
     }
 
     if (!this.dropdown.hasChildNodes()) {
-      const emptyTpl = document.getElementById("tpl-search-empty-state");
-      if (emptyTpl) {
-        this.dropdown.appendChild(emptyTpl.content.cloneNode(true));
-      } else {
-        const emptyItem = document.createElement("div");
-        emptyItem.className = "dropdown-item empty-state";
-        emptyItem.dataset.i18n = "search.noRecent";
-        emptyItem.textContent = t("search.noRecent");
-        this.dropdown.appendChild(emptyItem);
-      }
+      const emptyItem = document.createElement("div");
+      emptyItem.className = "home-search-empty";
+      emptyItem.dataset.i18n = "search.noRecent";
+      emptyItem.textContent = t("search.noRecent");
+      this.dropdown.appendChild(emptyItem);
     }
+  },
+
+  createResultRow(text, iconName, removable = false) {
+    const item = document.createElement("div");
+    item.className = "home-search-row";
+    item.setAttribute("role", "button");
+    item.tabIndex = 0;
+
+    const icon = document.createElement("span");
+    icon.className = "material-symbols-outlined home-search-row-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = iconName;
+
+    const label = document.createElement("span");
+    label.className = "home-search-row-text";
+    label.textContent = text;
+
+    item.append(icon, label);
+
+    const activate = () => {
+      this.input.value = text;
+      this.hideDropdown();
+      homeSearch.executeSearch(text);
+    };
+
+    item.addEventListener("pointerdown", (event) => {
+      if (event.target.closest(".home-search-row-remove")) return;
+      event.preventDefault();
+      activate();
+    });
+
+    if (removable) {
+      const removeButton = document.createElement("button");
+      removeButton.className = "home-search-row-remove";
+      removeButton.type = "button";
+      removeButton.setAttribute(
+        "aria-label",
+        t("search.removeFromHistory", { text }),
+      );
+      removeButton.innerHTML =
+        '<span class="material-symbols-outlined" aria-hidden="true">close</span>';
+      removeButton.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.removeRecent(text);
+      });
+      item.appendChild(removeButton);
+    }
+
+    return item;
   },
 
   removeRecent(query) {
@@ -198,65 +197,16 @@ export const homeSearchDropdown = {
     this.updateDropdown();
   },
 
-  renderSection(title, items, icon, removable = false) {
+  renderSection(title, items, iconName, removable = false) {
     const section = document.createElement("div");
-    section.className = "dropdown-section";
+    section.className = "home-search-section";
     const titleEl = document.createElement("div");
-    titleEl.className = "dropdown-title";
+    titleEl.className = "home-search-section-title";
     titleEl.textContent = title;
     section.appendChild(titleEl);
 
-    const itemTpl = document.getElementById("tpl-search-item");
-    const removeBtnTpl = document.getElementById("tpl-search-remove-btn");
-
     items.forEach((text) => {
-      let item;
-      if (itemTpl) {
-        item = itemTpl.content.firstElementChild.cloneNode(true);
-        const iconEl = item.querySelector("i");
-        if (iconEl) iconEl.className = `fa-solid ${icon}`;
-        const textSpan =
-          item.querySelector(".search-item-text") || item.querySelector("span");
-        if (textSpan) textSpan.textContent = text;
-      } else {
-        item = document.createElement("div");
-        item.className = "dropdown-item";
-        const iconEl = document.createElement("i");
-        iconEl.className = `fa-solid ${icon}`;
-        const textSpan = document.createElement("span");
-        textSpan.textContent = text;
-        item.append(iconEl, document.createTextNode(" "), textSpan);
-      }
-
-      item.addEventListener("click", () => {
-        this.input.value = text;
-        this.hideDropdown();
-        homeSearch.executeSearch(text);
-      });
-
-      if (removable) {
-        let removeButton;
-        if (removeBtnTpl) {
-          removeButton = removeBtnTpl.content.firstElementChild.cloneNode(true);
-        } else {
-          removeButton = document.createElement("button");
-          removeButton.className = "history-remove";
-          removeButton.type = "button";
-          const xIcon = document.createElement("i");
-          xIcon.className = "fa-solid fa-xmark";
-          removeButton.appendChild(xIcon);
-        }
-        removeButton.setAttribute(
-          "aria-label",
-          t("search.removeFromHistory", { text }),
-        );
-        removeButton.addEventListener("click", (event) => {
-          event.stopPropagation();
-          this.removeRecent(text);
-        });
-        item.appendChild(removeButton);
-      }
-      section.appendChild(item);
+      section.appendChild(this.createResultRow(text, iconName, removable));
     });
 
     this.dropdown.appendChild(section);

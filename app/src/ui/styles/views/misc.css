@@ -832,9 +832,15 @@
   color: var(--text-muted);
   font-weight: 600;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--spacing-sm);
+  gap: 10px;
+}
+
+.chunk-loader > .weekbox-hourglass {
+  --m3e-loading-indicator-container-size: 46px !important;
+  --m3e-loading-indicator-active-indicator-size: 38px !important;
 }
 
 .weekbox-hourglass {
@@ -842,16 +848,31 @@
   flex: 0 0 auto;
   color: currentColor;
   vertical-align: middle;
+  --m3e-loading-indicator-active-indicator-color: var(
+    --md-sys-color-primary,
+    currentColor
+  );
+  --m3e-loading-indicator-container-size: 52px;
+  --m3e-loading-indicator-active-indicator-size: 42px;
 }
 
 .weekbox-loading {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--spacing-sm);
+  gap: 12px;
   color: var(--text-muted);
   font-weight: 600;
   text-align: center;
+}
+
+.weekbox-loading > .weekbox-hourglass,
+.mod-settings-loading > .weekbox-hourglass,
+.modal-loader > .weekbox-hourglass,
+.modal-info-loader > .weekbox-hourglass {
+  --m3e-loading-indicator-container-size: 56px !important;
+  --m3e-loading-indicator-active-indicator-size: 46px !important;
 }
 
 .weekbox-loading--section {
@@ -1244,13 +1265,20 @@
   overflow: hidden;
 }
 
-#modal-main-image {
-  max-width: 100%;
-  max-height: 100%;
+.modal-main-m3e-carousel {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  opacity: 1;
+  --m3e-carousel-item-width: 80%;
+  --m3e-carousel-large-item-max-width: 80%;
+  --m3e-carousel-small-item-min-width: 48px;
+  --m3e-carousel-small-item-max-width: 10%;
+  --m3e-carousel-item-gap: 10px;
+  --m3e-carousel-inline-gutter: 12px;
+  --m3e-carousel-block-gutter: 12px;
+  --m3e-carousel-item-shape: 18px;
+  --m3e-carousel-item-shape-pressed-morph: 12px;
+  --m3e-carousel-item-hover-elevation: none;
 }
 
 .modal-gamebanana-link {
@@ -1326,52 +1354,39 @@
   transition: none;
 }
 
-.modal-thumbnails {
+.modal-thumbs-m3e-carousel {
+  display: block;
+  width: 100%;
   height: 100px;
   background-color: var(--surface-container-low);
-  display: flex;
-  align-items: center;
-  padding: 0 var(--spacing-md);
-  gap: var(--spacing-sm);
-  overflow-x: auto;
   border-top: 1px solid var(--border-color);
+  --m3e-carousel-item-width: 132px;
+  --m3e-carousel-item-gap: 8px;
+  --m3e-carousel-inline-gutter: 14px;
+  --m3e-carousel-block-gutter: 12px;
+  --m3e-carousel-item-shape: 12px;
+  --m3e-carousel-item-shape-pressed-morph: 8px;
+  --m3e-carousel-item-hover-elevation: none;
+  --m3e-carousel-item-outline-width: 2px;
+  --m3e-carousel-item-outline-color: transparent;
 }
 
-.thumbnail-wrapper {
-  position: relative;
-  padding: 0;
-  width: 120px;
-  height: 70px;
-  border-radius: 6px;
-  overflow: hidden;
-  cursor: pointer;
-  flex-shrink: 0;
-  opacity: 0.4;
-  transition:
-    opacity 0.3s,
-    transform 0.2s;
-  border: 2px solid transparent;
-  background: transparent;
+.modal-thumbs-m3e-carousel[hidden] {
+  display: none;
 }
 
-.thumbnail-wrapper:hover {
-  opacity: 0.8;
+.modal-thumb-item {
+  opacity: 0.5;
+  transition: opacity 200ms ease;
 }
 
-.thumbnail-wrapper.active {
+.modal-thumb-item:hover {
+  opacity: 0.88;
+}
+
+.modal-thumb-item.active {
   opacity: 1;
-  border-color: var(--text-main);
-}
-
-.thumbnail-wrapper:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 3px;
-}
-
-.thumbnail-wrapper img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  --m3e-carousel-item-outline-color: var(--primary);
 }
 
 .modal-aside {

@@ -1,13 +1,11 @@
 <template id="tpl-release-notes-loading">
   <div class="weekbox-loading weekbox-loading--panel">
-    <l-hourglass
+    <m3e-loading-indicator
       class="weekbox-hourglass"
-      size="28"
-      color="currentColor"
-      speed="1.75"
-      bg-opacity="0.12"
+      variant="uncontained"
+      style="--m3e-loading-indicator-container-size: 32px; --m3e-loading-indicator-active-indicator-size: 25px;"
       aria-hidden="true"
-    ></l-hourglass>
+    ></m3e-loading-indicator>
     <span data-i18n="engines.releaseNotesLoading">Loading release notes…</span>
   </div>
 </template>

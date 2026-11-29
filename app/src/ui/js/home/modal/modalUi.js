@@ -208,10 +208,10 @@ function resetModal() {
     const row = document.getElementById(id);
     if (row) row.hidden = true;
   });
-  const mainImage = document.getElementById("modal-main-image");
-  if (mainImage) {
-    mainImage.src = "";
-    mainImage.classList.remove("fade-anim");
+  const mainCarousel = document.getElementById("modal-main-carousel");
+  if (mainCarousel) {
+    mainCarousel.replaceChildren();
+    mainCarousel.selectedIndex = 0;
   }
   const gameBananaLink = document.getElementById("modal-gamebanana-link");
   if (gameBananaLink) {

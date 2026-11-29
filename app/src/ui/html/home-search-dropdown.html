@@ -6,14 +6,12 @@
 
 <template id="tpl-search-loading-item">
   <div class="dropdown-item" style="cursor: default">
-    <l-hourglass
+    <m3e-loading-indicator
       class="weekbox-hourglass"
-      size="18"
-      color="currentColor"
-      speed="1.75"
-      bg-opacity="0.12"
+      variant="uncontained"
+      style="--m3e-loading-indicator-container-size: 20px; --m3e-loading-indicator-active-indicator-size: 16px;"
       aria-hidden="true"
-    ></l-hourglass>
+    ></m3e-loading-indicator>
     <span data-i18n="common.loading">Loading...</span>
   </div>
 </template>

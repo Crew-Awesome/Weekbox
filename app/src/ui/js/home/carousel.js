@@ -1,7 +1,6 @@
-import { FS } from "../../../backend/services/filesystem/index.js";
 import { modCatalogService } from "../../../backend/services/mod-catalog.service.js";
 import { modModal } from "./modal/index.js";
-import { getEngineLabel, getEngineLabelKey, t } from "../i18n/index.js";
+import { t } from "../i18n/index.js";
 
 const featuredLabelKeys = {
   "best of today": "home.bestOfToday",
@@ -13,6 +12,24 @@ const featuredLabelKeys = {
   "best of all time": "home.bestOfAllTime",
 };
 
+const LOOP_COPIES = 5;
+const MIDDLE_COPY = 2;
+
+function silentJumpToIndex(carouselEl, toIdx, totalSlides) {
+  const viewport = carouselEl?.shadowRoot?.querySelector("#viewport");
+  if (viewport && totalSlides > 1) {
+    const maxScroll = viewport.scrollWidth - viewport.clientWidth;
+    if (maxScroll > 0) {
+      const step = maxScroll / (totalSlides - 1);
+      viewport.scrollLeft = Math.round(toIdx * step);
+    }
+  }
+  if (carouselEl) {
+    carouselEl.selectedIndex = toIdx;
+    carouselEl.setAttribute("selected-index", String(toIdx));
+  }
+}
+
 function getFeaturedLabelKey(label) {
   return (
     featuredLabelKeys[
@@ -23,229 +40,93 @@ function getFeaturedLabelKey(label) {
   );
 }
 
-function createCarouselSlideFallback() {
-  const slide = document.createElement("div");
-  slide.className = "carousel-slide";
-  const overlay = document.createElement("div");
-  overlay.className = "carousel-overlay";
-  const engineBadge = document.createElement("div");
-  engineBadge.className = "home-engine-badge";
-  const engineImg = document.createElement("img");
-  engineImg.alt = "";
-  const engineNameSpan = document.createElement("span");
-  engineNameSpan.className = "home-engine-name";
-  engineBadge.append(engineImg, engineNameSpan);
-  const content = document.createElement("div");
-  content.className = "carousel-content";
-  const badge = document.createElement("span");
-  badge.className = "badge";
-  const h1 = document.createElement("h1");
-  const p = document.createElement("p");
-  p.className = "carousel-author";
-  const btn = document.createElement("button");
-  btn.className = "action-btn download-mod-btn";
-  btn.type = "button";
-  const icon = document.createElement("i");
-  icon.className = "fa-solid fa-download";
-  const btnLabel = document.createElement("span");
-  btnLabel.className = "btn-label";
-  btnLabel.textContent = t("common.download");
-  btn.append(icon, btnLabel);
-  content.append(badge, h1, p, btn);
-  slide.append(overlay, engineBadge, content);
-  return slide;
-}
-
-function loadCarouselImage(slide, imageUrl, fallbacks = []) {
-  const sources = [imageUrl, ...fallbacks].filter(
+function attachFallbackImage(img, primaryUrl, fallbacks = []) {
+  const sources = [primaryUrl, ...fallbacks].filter(
     (src, index, all) => src && all.indexOf(src) === index,
   );
-  let index = 0;
+  let idx = 0;
   const loadNext = () => {
-    const src = sources[index];
+    const src = sources[idx];
     if (!src) {
-      slide.style.backgroundImage = "url('assets/img/placeholder-mini.jpg')";
+      img.onerror = null;
+      img.src = "assets/img/placeholder-mini.jpg";
       return;
     }
-    const preloader = new Image();
-    preloader.onload = () => {
-      slide.style.backgroundImage = `url('${src}')`;
-      preloader.onload = null;
-      preloader.onerror = null;
-    };
-    preloader.onerror = () => {
-      preloader.onload = null;
-      preloader.onerror = null;
-      index += 1;
-      loadNext();
-    };
-    preloader.src = src;
+    img.src = src;
+  };
+  img.onerror = () => {
+    idx += 1;
+    loadNext();
   };
   loadNext();
 }
 
-function getCarouselEngineIconSource(mod, engine) {
-  if (engine?.icon) return FS.getEngineIconSource(mod.engineId);
-  if (mod.source !== "backstage") return "";
-  if (mod.engineName === "Kade Engine") return "assets/icons/kade.png";
-  return mod.icon || "";
-}
+function createM3eCarouselItem(mod, domIndex, carouselEl, controller) {
+  const item = document.createElement("m3e-carousel-item");
+  item.label = mod.title || t("common.mods");
+  item.dataset.index = String(domIndex);
 
-function populateCarouselEngine(slide, mod) {
-  const engineBadge = slide.querySelector(".home-engine-badge");
-  if (mod.source === "gamejolt") {
-    engineBadge?.setAttribute("hidden", "");
-    return;
-  }
-  const engineIcon = engineBadge?.querySelector("img");
-  const engineNameEl = engineBadge?.querySelector(".home-engine-name");
-  const engine = FS.getEngineDetails(mod.engineId);
-  const engineName = getEngineLabel(
-    mod.engineId,
-    mod.engine?.name || mod.engineName,
-  );
-  const engineLabelKey = getEngineLabelKey(mod.engineId);
-  const iconSource = getCarouselEngineIconSource(mod, engine);
-  if (engineNameEl) {
-    engineNameEl.textContent = engineName;
-    if (engineLabelKey) engineNameEl.dataset.i18n = engineLabelKey;
-  }
-  if (engineBadge) engineBadge.title = engineName;
-  if (engineIcon) {
-    engineIcon.hidden = !iconSource;
-    if (iconSource) engineIcon.src = iconSource;
-  }
-  if (engineBadge) engineBadge.hidden = !engineName && !iconSource;
-}
-
-function populateCarouselSlide(slide, mod) {
-  const badge = slide.querySelector(".badge");
-  const labelKey = getFeaturedLabelKey(mod.label);
-  if (badge) {
-    badge.textContent = labelKey ? t(labelKey) : mod.label || "";
-    if (labelKey) badge.dataset.i18n = labelKey;
-  }
-  const title = slide.querySelector("h1");
-  if (title) title.textContent = mod.title || "";
-  const author = slide.querySelector(".carousel-author");
-  if (author) {
-    author.textContent = t("home.byAuthor", { author: mod.author });
-    author.dataset.i18n = "home.byAuthor";
-    author.dataset.i18nVars = JSON.stringify({ author: mod.author });
-  }
-}
-
-function createCarouselSlide(mod, slideTpl) {
-  const slide = slideTpl
-    ? slideTpl.content.firstElementChild.cloneNode(true)
-    : createCarouselSlideFallback();
-
-  slide.style.backgroundImage = "url('assets/img/placeholder-mini.jpg')";
-  loadCarouselImage(slide, mod.featureImage || mod.image, [
+  const img = document.createElement("img");
+  img.alt = mod.title || "";
+  img.loading = "lazy";
+  attachFallbackImage(img, mod.featureImage || mod.image, [
     mod.image,
     ...(mod.imageFallbacks || []),
   ]);
-  populateCarouselEngine(slide, mod);
-  populateCarouselSlide(slide, mod);
-  return slide;
-}
 
-function appendCarouselMod(
-  mod,
-  index,
-  slideTpl,
-  track,
-  dotsContainer,
-  goToSlide,
-) {
-  const slide = createCarouselSlide(mod, slideTpl);
-  slide.querySelector(".download-mod-btn")?.addEventListener("click", () => {
-    modModal.open(mod.id);
-  });
-  track.appendChild(slide);
-  const dot = document.createElement("div");
-  dot.className = "dot";
-  dot.addEventListener("click", () => goToSlide(index));
-  dotsContainer.appendChild(dot);
-}
+  const titleSpan = document.createElement("span");
+  titleSpan.slot = "title";
+  titleSpan.textContent = mod.title || "";
 
-async function showBackstageListingFallback({
-  loadToken,
-  track,
-  dotsContainer,
-  controls,
-  goToSlide,
-}) {
-  const fallback = await modCatalogService.getBackstageCarouselFallback();
-  if (loadToken !== homeCarousel.loadToken) return true;
-  const mod = fallback.mods[0];
-  if (!mod) return false;
-  track.replaceChildren();
-  dotsContainer.replaceChildren();
-  homeCarousel.currentSlideIndex = 0;
-  homeCarousel.totalSlides = 1;
-  appendCarouselMod(
-    mod,
-    0,
-    document.getElementById("tpl-home-carousel-slide"),
-    track,
-    dotsContainer,
-    goToSlide,
+  const labelKey = getFeaturedLabelKey(mod.label);
+  const badgeText = labelKey ? t(labelKey) : mod.label || "";
+  const authorText = mod.author ? t("home.byAuthor", { author: mod.author }) : "";
+  const subtitleText = [badgeText, authorText].filter(Boolean).join(" · ");
+
+  const subtitleSpan = document.createElement("span");
+  subtitleSpan.slot = "subtitle";
+  subtitleSpan.textContent = subtitleText;
+
+  item.append(img, titleSpan, subtitleSpan);
+
+  let wasFocusedOnPress = false;
+  let pressX = 0;
+
+  item.addEventListener(
+    "pointerdown",
+    (event) => {
+      pressX = event.clientX;
+      const carouselRect = carouselEl.getBoundingClientRect();
+      const itemRect = item.getBoundingClientRect();
+      const carouselCenterX = carouselRect.left + carouselRect.width / 2;
+      const itemCenterX = itemRect.left + itemRect.width / 2;
+      const isCentered =
+        carouselRect.width > 0 &&
+        Math.abs(itemCenterX - carouselCenterX) < carouselRect.width * 0.2;
+      wasFocusedOnPress =
+        isCentered && domIndex === controller.currentSlideIndex;
+    },
+    true,
   );
-  if (controls) controls.hidden = true;
-  homeCarousel.setupMotionPause();
-  return true;
-}
 
-async function handleCarouselLoadError({
-  controller,
-  error,
-  service,
-  loadToken,
-  track,
-  dotsContainer,
-  controls,
-}) {
-  if (loadToken !== controller.loadToken) return;
-  console.error(`[WeekBox] ${service} featured carousel request failed`, error);
-  if (service === "backstage") {
-    try {
-      if (
-        await showBackstageListingFallback({
-          loadToken,
-          track,
-          dotsContainer,
-          controls,
-          goToSlide: (slideIndex) => controller.goToSlide(slideIndex),
-        })
-      ) {
+  item.addEventListener(
+    "click",
+    (event) => {
+      const moved = Math.abs(event.clientX - pressX) > 10;
+      const shouldOpen = wasFocusedOnPress && !moved;
+      wasFocusedOnPress = false;
+      if (!shouldOpen) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!moved) controller.goToSlide(domIndex);
         return;
       }
-    } catch (fallbackError) {
-      if (loadToken !== controller.loadToken) return;
-      console.warn(
-        "[WeekBox] Backstage carousel fallback failed",
-        fallbackError,
-      );
-    }
-  }
-  const slideCount = track.querySelectorAll(".carousel-slide").length;
-  if (slideCount) {
-    controller.totalSlides = slideCount;
-    controller.currentSlideIndex = Math.min(
-      controller.currentSlideIndex,
-      slideCount - 1,
-    );
-    if (controls) controls.hidden = false;
-    controller.updateDots();
-    controller.startAutoSlide();
-    return;
-  }
-  controller.currentSlideIndex = 0;
-  controller.totalSlides = 0;
-  dotsContainer.replaceChildren();
-  if (controls) controls.hidden = true;
-  track.textContent = t("home.carouselError");
+      modModal.open(mod.id);
+    },
+    true,
+  );
+
+  return item;
 }
 
 async function loadFeaturedMods(service) {
@@ -255,108 +136,164 @@ async function loadFeaturedMods(service) {
 export const homeCarousel = {
   currentSlideIndex: 0,
   slideInterval: null,
+  normalizeTimer: null,
+  wheelCooldown: 0,
   totalSlides: 0,
-  featuredGroupSize: 5,
+  baseCount: 0,
+  isLooping: false,
   loadToken: 0,
 
   async init(service = "gamebanana") {
-    const track = document.getElementById("carousel-track");
-    const dotsContainer = document.getElementById("carousel-dots");
-    if (!track || !dotsContainer) return;
-    const carousel = document.getElementById("featured-carousel");
-    const controls = document.querySelector(".carousel-controls");
+    const container = document.getElementById("featured-carousel");
+    const carouselEl = document.getElementById("featured-m3e-carousel");
+    const loadingEl = document.getElementById("featured-carousel-loading");
+    if (!carouselEl) return;
+
     const loadToken = ++this.loadToken;
     this.stopAutoSlide();
+    this.clearNormalizeTimer();
     this.totalSlides = 0;
+    this.baseCount = 0;
+    this.isLooping = false;
     this.currentSlideIndex = 0;
-    if (carousel) carousel.hidden = service === "gamejolt";
+
+    if (container) container.hidden = service === "gamejolt";
     if (service === "gamejolt") {
-      track.replaceChildren();
-      dotsContainer.replaceChildren();
-      if (controls) controls.hidden = true;
+      carouselEl.replaceChildren();
+      carouselEl.hidden = true;
+      if (loadingEl) loadingEl.hidden = true;
       return;
     }
-    track.style.transition = "none";
-    track.style.transform = "";
-    void track.offsetWidth;
-    track.style.removeProperty("transition");
-    track.replaceChildren(document.createTextNode(t("common.loading")));
-    dotsContainer.replaceChildren();
-    if (controls) controls.hidden = true;
+
+    carouselEl.replaceChildren();
+    carouselEl.hidden = true;
+    if (loadingEl) {
+      loadingEl.hidden = false;
+      const span = loadingEl.querySelector("span");
+      if (span) span.textContent = t("home.loadingFeatured");
+    }
 
     try {
-      const mods = await loadFeaturedMods(service);
+      let mods = await loadFeaturedMods(service);
       if (loadToken !== this.loadToken) return;
-      if (mods.length === 0) {
-        this.currentSlideIndex = 0;
-        this.totalSlides = 0;
-        track.style.transform = "";
-        dotsContainer.replaceChildren();
-        if (controls) controls.hidden = true;
-        track.textContent = t("home.noFeaturedMods");
+
+      if (!mods.length && service === "backstage") {
+        const fallback = await modCatalogService.getBackstageCarouselFallback();
+        if (loadToken !== this.loadToken) return;
+        mods = fallback.mods.slice(0, 5);
+      }
+
+      if (!mods.length) {
+        carouselEl.hidden = true;
+        if (loadingEl) {
+          loadingEl.hidden = false;
+          loadingEl.textContent = t("home.noFeaturedMods");
+        }
         return;
       }
 
-      track.style.transition = "none";
-      track.style.transform = "";
-      track.replaceChildren();
-      void track.offsetWidth;
-      track.style.removeProperty("transition");
-      dotsContainer.replaceChildren();
-      this.currentSlideIndex = 0;
-      this.totalSlides = mods.length;
-      if (controls)
-        controls.hidden = service === "backstage" || mods.length < 2;
+      this.baseCount = mods.length;
+      this.isLooping = mods.length >= 2;
+      const renderedMods = this.isLooping
+        ? Array.from({ length: LOOP_COPIES }, () => mods).flat()
+        : mods;
 
-      const slideTpl = document.getElementById("tpl-home-carousel-slide");
-
-      mods.forEach((mod, index) =>
-        appendCarouselMod(
-          mod,
-          index,
-          slideTpl,
-          track,
-          dotsContainer,
-          (slideIndex) => this.goToSlide(slideIndex),
-        ),
+      const items = renderedMods.map((mod, domIndex) =>
+        createM3eCarouselItem(mod, domIndex, carouselEl, this),
       );
 
-      this.setupControls();
+      this.totalSlides = renderedMods.length;
+      const startIndex = this.isLooping ? this.baseCount * MIDDLE_COPY : 0;
+      this.currentSlideIndex = startIndex;
+
+      carouselEl.replaceChildren(...items);
+      carouselEl.selectedIndex = startIndex;
+      carouselEl.setAttribute("selected-index", String(startIndex));
+      carouselEl.hidden = false;
+      if (loadingEl) loadingEl.hidden = true;
+      requestAnimationFrame(() => {
+        if (this.isLooping) {
+          silentJumpToIndex(carouselEl, startIndex, this.totalSlides);
+        }
+      });
+
+      this.setupCarouselEvents(carouselEl);
       this.setupMotionPause();
-      this.updateDots();
       this.startAutoSlide();
     } catch (error) {
-      return handleCarouselLoadError({
-        controller: this,
-        error,
-        service,
-        loadToken,
-        track,
-        dotsContainer,
-        controls,
-      });
+      if (loadToken !== this.loadToken) return;
+      console.error(`[WeekBox] ${service} featured carousel request failed`, error);
+      carouselEl.hidden = true;
+      if (loadingEl) {
+        loadingEl.hidden = false;
+        loadingEl.textContent = t("home.carouselError");
+      }
     }
   },
 
-  setupControls() {
-    const btnPrev = document.getElementById("carousel-prev");
-    const btnNext = document.getElementById("carousel-next");
-    if (btnPrev) {
-      const newPrev = btnPrev.cloneNode(true);
-      btnPrev.parentNode.replaceChild(newPrev, btnPrev);
-      newPrev.title = t("home.previousFeatured");
-      newPrev.addEventListener("click", (event) =>
-        event.shiftKey ? this.prevGroup() : this.prevSlide(),
-      );
+  clearNormalizeTimer() {
+    if (this.normalizeTimer) {
+      clearTimeout(this.normalizeTimer);
+      this.normalizeTimer = null;
     }
-    if (btnNext) {
-      const newNext = btnNext.cloneNode(true);
-      btnNext.parentNode.replaceChild(newNext, btnNext);
-      newNext.title = t("home.nextFeatured");
-      newNext.addEventListener("click", (event) =>
-        event.shiftKey ? this.nextGroup() : this.nextSlide(),
-      );
+  },
+
+  scheduleLoopNormalize(carouselEl) {
+    if (!this.isLooping || this.baseCount < 2) return;
+    const idx = this.currentSlideIndex;
+    const nearLeftEdge = idx <= 1;
+    const nearRightEdge = idx >= this.totalSlides - 2;
+    if (!nearLeftEdge && !nearRightEdge) {
+      this.clearNormalizeTimer();
+      return;
     }
+    this.clearNormalizeTimer();
+    this.normalizeTimer = setTimeout(() => {
+      this.normalizeTimer = null;
+      const current = this.currentSlideIndex;
+      if (current <= 1 || current >= this.totalSlides - 2) {
+        const normalized =
+          this.baseCount * MIDDLE_COPY +
+          (((current % this.baseCount) + this.baseCount) % this.baseCount);
+        this.currentSlideIndex = normalized;
+        silentJumpToIndex(carouselEl, normalized, this.totalSlides);
+      }
+    }, 480);
+  },
+
+  setupCarouselEvents(carouselEl) {
+    if (!carouselEl || carouselEl.dataset.changeBound) return;
+    carouselEl.dataset.changeBound = "true";
+
+    carouselEl.addEventListener("change", (event) => {
+      const nextIndex = Number(event.detail?.index);
+      if (!Number.isNaN(nextIndex)) {
+        this.currentSlideIndex = nextIndex;
+        this.scheduleLoopNormalize(carouselEl);
+        this.startAutoSlide();
+      }
+    });
+
+    carouselEl.addEventListener(
+      "wheel",
+      (event) => {
+        if (this.totalSlides <= 1) return;
+        const delta =
+          Math.abs(event.deltaX) > Math.abs(event.deltaY)
+            ? event.deltaX
+            : event.shiftKey
+              ? event.deltaY
+              : 0;
+        if (!delta) return;
+        event.preventDefault();
+        const now = Date.now();
+        if (now - this.wheelCooldown < 240) return;
+        this.wheelCooldown = now;
+        if (delta > 0) this.nextSlide();
+        else this.prevSlide();
+      },
+      { passive: false },
+    );
   },
 
   setupMotionPause() {
@@ -371,66 +308,62 @@ export const homeCarousel = {
     });
   },
 
-  updateDots() {
-    const dots =
-      document.getElementById("carousel-dots")?.querySelectorAll(".dot") || [];
-    if (dots.length === 0) return;
-    dots.forEach((d) => {
-      d.classList.remove("active");
-      d.style.display = "none";
-    });
-    const visibleDots = this.featuredGroupSize;
-    const groupStart =
-      Math.floor(this.currentSlideIndex / visibleDots) * visibleDots;
-    for (
-      let offset = 0;
-      offset < Math.min(visibleDots, this.totalSlides - groupStart);
-      offset++
-    ) {
-      const dotIndex = groupStart + offset;
-      dots[dotIndex]?.style.setProperty("display", "block");
-      dots[dotIndex]?.style.setProperty("order", String(offset + 1));
-    }
-    dots[this.currentSlideIndex]?.classList.add("active");
-  },
-
   goToSlide(index) {
-    const track = document.getElementById("carousel-track");
-    if (!track || this.totalSlides === 0) return;
-    this.currentSlideIndex = Math.max(
+    const carouselEl = document.getElementById("featured-m3e-carousel");
+    if (!carouselEl || this.totalSlides === 0) return;
+    const clamped = Math.max(
       0,
       Math.min(Number(index) || 0, this.totalSlides - 1),
     );
-    track.style.transform = `translateX(-${this.currentSlideIndex * 100}%)`;
-    this.updateDots();
+    this.currentSlideIndex = clamped;
+    if (typeof carouselEl.moveTo === "function") {
+      carouselEl.moveTo(clamped);
+    } else {
+      carouselEl.selectedIndex = clamped;
+      carouselEl.setAttribute("selected-index", String(clamped));
+    }
+    this.scheduleLoopNormalize(carouselEl);
     this.startAutoSlide();
   },
 
   nextSlide() {
-    if (this.totalSlides > 0)
-      this.goToSlide((this.currentSlideIndex + 1) % this.totalSlides);
+    if (this.totalSlides <= 1) return;
+    if (this.isLooping) {
+      let next = this.currentSlideIndex + 1;
+      if (next >= this.totalSlides - 1) {
+        const carouselEl = document.getElementById("featured-m3e-carousel");
+        const normalized =
+          this.baseCount * MIDDLE_COPY +
+          (this.currentSlideIndex % this.baseCount);
+        this.currentSlideIndex = normalized;
+        silentJumpToIndex(carouselEl, normalized, this.totalSlides);
+        next = normalized + 1;
+      }
+      this.goToSlide(next);
+      return;
+    }
+    this.goToSlide((this.currentSlideIndex + 1) % this.totalSlides);
   },
 
   prevSlide() {
-    if (this.totalSlides > 0)
-      this.goToSlide(
-        (this.currentSlideIndex - 1 + this.totalSlides) % this.totalSlides,
-      );
-  },
-
-  nextGroup() {
-    if (this.totalSlides > 0)
-      this.goToSlide(
-        (this.currentSlideIndex + this.featuredGroupSize) % this.totalSlides,
-      );
-  },
-
-  prevGroup() {
-    if (this.totalSlides > 0)
-      this.goToSlide(
-        (this.currentSlideIndex - this.featuredGroupSize + this.totalSlides) %
-          this.totalSlides,
-      );
+    if (this.totalSlides <= 1) return;
+    if (this.isLooping) {
+      let prev = this.currentSlideIndex - 1;
+      if (prev <= 0) {
+        const carouselEl = document.getElementById("featured-m3e-carousel");
+        const normalized =
+          this.baseCount * MIDDLE_COPY +
+          (this.currentSlideIndex % this.baseCount);
+        this.currentSlideIndex = normalized;
+        silentJumpToIndex(carouselEl, normalized, this.totalSlides);
+        prev = normalized - 1;
+      }
+      this.goToSlide(prev);
+      return;
+    }
+    this.goToSlide(
+      (this.currentSlideIndex - 1 + this.totalSlides) % this.totalSlides,
+    );
   },
 
   startAutoSlide() {
@@ -440,9 +373,10 @@ export const homeCarousel = {
       this.totalSlides <= 1 ||
       carousel?.matches(":hover") ||
       carousel?.contains(document.activeElement)
-    )
+    ) {
       return;
-    this.slideInterval = setInterval(() => this.nextSlide(), 5000);
+    }
+    this.slideInterval = setInterval(() => this.nextSlide(), 4500);
   },
 
   stopAutoSlide() {

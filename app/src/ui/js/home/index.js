@@ -105,98 +105,45 @@ export const homeView = {
   bindModeSwitcher() {
     this.switcherController?.abort();
     this.switcherController = new AbortController();
-    this.serviceDropdownCtrl?.destroy();
-    const serviceDropdown = document.getElementById("home-service-dropdown");
-    const serviceTrigger = document.getElementById("home-service-trigger");
-    const serviceOptions = document.getElementById("home-service-options");
-    this.serviceDropdownCtrl = setupDropdown(serviceTrigger, serviceDropdown, {
-      menuElement: serviceOptions,
-    });
-    document
-      .querySelector("[data-home-mode-switcher]")
-      ?.addEventListener(
-        "click",
-        (event) => {
-          const button = event.target.closest("[data-home-mode]");
-          if (button) void this.setMode(button.dataset.homeMode);
-        },
-        { signal: this.switcherController.signal },
-      );
-    document.addEventListener(
-      "home-search-type-changed",
-      () => this.updateModeUi(),
-      { signal: this.switcherController.signal },
-    );
-    serviceTrigger?.addEventListener(
-      "click",
-      () => {
-        if (this.mode === "bookmarks") void this.setMode("mods");
-      },
-      { signal: this.switcherController.signal },
-    );
-    serviceOptions?.addEventListener(
+    const { signal } = this.switcherController;
+
+    const providerList = document.getElementById("home-filter-provider-list");
+    providerList?.addEventListener(
       "click",
       (event) => {
         const option = event.target.closest("[data-home-service]");
-        if (option) void this.setService(option.dataset.homeService);
+        if (option) {
+          document.getElementById("home-filter-menu")?.hideAll?.();
+          void this.setService(option.dataset.homeService);
+        }
       },
-      { signal: this.switcherController.signal },
+      { signal },
     );
-    serviceOptions?.addEventListener(
-      "keydown",
-      (event) => {
-        const options = [
-          ...serviceOptions.querySelectorAll("[data-home-service]"),
-        ];
-        const currentIndex = options.indexOf(document.activeElement);
-        let nextIndex = currentIndex;
-        if (event.key === "ArrowDown")
-          nextIndex = (currentIndex + 1) % options.length;
-        else if (event.key === "ArrowUp")
-          nextIndex = (currentIndex - 1 + options.length) % options.length;
-        else if (event.key === "Home") nextIndex = 0;
-        else if (event.key === "End") nextIndex = options.length - 1;
-        else return;
-        event.preventDefault();
-        options[nextIndex]?.focus();
-      },
-      { signal: this.switcherController.signal },
+
+    document.addEventListener(
+      "home-search-type-changed",
+      () => this.updateModeUi(),
+      { signal },
     );
     document.addEventListener(
       "locale-changed",
       () => this.syncServicePicker(),
-      { signal: this.switcherController.signal },
+      { signal },
     );
     this.syncServicePicker();
   },
 
   syncServicePicker() {
-    const selectedText = document.getElementById("home-service-selected");
-    const selectedIcon = document.getElementById("home-service-icon");
     const options = [
-      ...document.querySelectorAll("#home-service-options [data-home-service]"),
+      ...document.querySelectorAll(
+        "#home-filter-provider-list [data-home-service]",
+      ),
     ];
-    const selectedOption =
-      options.find((option) => option.dataset.homeService === this.service) ||
-      options[0];
-    if (!selectedOption) return;
-
     options.forEach((option) => {
-      const selected = option === selectedOption;
-      option.classList.toggle("selected", selected);
-      option.setAttribute("aria-selected", String(selected));
+      const selected = option.dataset.homeService === this.service;
+      option.toggleAttribute("checked", selected);
+      if ("checked" in option) option.checked = selected;
     });
-    if (selectedText) {
-      selectedText.textContent =
-        selectedOption.querySelector(".home-service-option-label")?.textContent ||
-        selectedOption.textContent.trim();
-    }
-    if (selectedIcon) {
-      const icon = selectedOption.querySelector(".home-service-icon");
-      selectedIcon.replaceChildren(
-        ...[...(icon?.childNodes || [])].map((node) => node.cloneNode(true)),
-      );
-    }
   },
 
   async setService(service) {
@@ -210,19 +157,12 @@ export const homeView = {
     homeSearch.syncGameJoltSearchNotice();
     this.syncServicePicker();
     filterManager.setService(service);
-    this.serviceDropdownCtrl?.close();
     homeSearchDropdown.hideDropdown();
-    homeSearch.syncSearchType(
-      document.getElementById("mod-search-input"),
-      document.getElementById("mod-search-hint"),
-    );
+    homeSearch.syncSearchType(document.getElementById("mod-search-input"));
     if (service === "gamejolt" && homeGrid.searchType === "users") {
       homeGrid.searchType = "mods";
       homeSearch.searchType = "mods";
-      homeSearch.syncSearchType(
-        document.getElementById("mod-search-input"),
-        document.getElementById("mod-search-hint"),
-      );
+      homeSearch.syncSearchType(document.getElementById("mod-search-input"));
     }
 
     if (this.mode === "bookmarks") {
@@ -240,25 +180,18 @@ export const homeView = {
     const isBookmarks = this.mode === "bookmarks";
     const isUsersSearch = !isBookmarks && homeSearch.searchType === "users";
     filterManager.setService(isBookmarks ? "gamebanana" : this.service);
-    document.querySelectorAll("[data-home-mode]").forEach((button) => {
-      const selected = button.dataset.homeMode === this.mode;
-      button.classList.toggle("selected", selected);
-      button.setAttribute("aria-pressed", String(selected));
-    });
+    const bookmarksItem = document.getElementById("home-filter-bookmarks-item");
+    if (bookmarksItem) {
+      bookmarksItem.toggleAttribute("checked", isBookmarks);
+      if ("checked" in bookmarksItem) bookmarksItem.checked = isBookmarks;
+      bookmarksItem.hidden = isUsersSearch;
+    }
     document
-      .getElementById("home-service-trigger")
-      ?.classList.toggle("selected", !isBookmarks);
-    document
-      .querySelector('[data-home-mode="bookmarks"]')
-      ?.toggleAttribute("hidden", isUsersSearch);
-    document.getElementById("featured-carousel")?.toggleAttribute("hidden", isBookmarks || this.service === "psychonline");
-    document.querySelector(".carousel-controls")?.toggleAttribute("hidden", isBookmarks || this.service === "psychonline" || this.service === "backstage");
-    document.getElementById("grid-filters")?.removeAttribute("hidden");
-    document.getElementById("sort-filter-dropdown")?.toggleAttribute("hidden", isBookmarks);
-    const supportsUserSearch = this.service === "gamebanana" || this.service === "backstage";
-    document.getElementById("search-type-picker")?.toggleAttribute("hidden", isBookmarks || !supportsUserSearch);
+      .getElementById("featured-carousel")
+      ?.toggleAttribute("hidden", isBookmarks || this.service === "psychonline");
     const title = document.getElementById("grid-section-title");
     if (title) title.textContent = isBookmarks ? t("home.bookmarks") : t("common.mods");
+    filterManager.syncFilterIndicator();
   },
 
   async setMode(mode) {

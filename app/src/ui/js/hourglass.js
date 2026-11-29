@@ -1,15 +1,21 @@
 export function createHourglass(size = 24) {
-  const loader = document.createElement("l-hourglass");
+  const numericSize = Math.max(16, Number(size) || 24);
+  const loader = document.createElement("m3e-loading-indicator");
   loader.className = "weekbox-hourglass";
-  loader.setAttribute("size", String(size));
-  loader.setAttribute("color", "currentColor");
-  loader.setAttribute("speed", "1.75");
-  loader.setAttribute("bg-opacity", "0.12");
+  loader.setAttribute("variant", "uncontained");
+  loader.style.setProperty(
+    "--m3e-loading-indicator-container-size",
+    `${numericSize}px`,
+  );
+  loader.style.setProperty(
+    "--m3e-loading-indicator-active-indicator-size",
+    `${Math.round(numericSize * 0.78)}px`,
+  );
   loader.setAttribute("aria-hidden", "true");
   return loader;
 }
 
-export function createLoadingState(text = "", size = 28, className = "") {
+export function createLoadingState(text = "", size = 56, className = "") {
   const state = document.createElement("div");
   state.className = `weekbox-loading ${className}`.trim();
   state.setAttribute("role", "status");

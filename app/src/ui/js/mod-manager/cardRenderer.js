@@ -18,8 +18,29 @@ import {
   createVirtualGridMetrics,
   getVirtualGridRange,
 } from "./virtualGrid.util.mjs";
+import {
+  createWeekboxCard,
+  enrichGameBananaModMeta,
+} from "../components/weekboxCard.js";
 
 const MAX_MEASURED_GRID_ROWS = 512;
+
+const pendingCardMetaCallbacks = new WeakMap();
+const cardMetaObserver =
+  typeof IntersectionObserver === "function"
+    ? new IntersectionObserver(
+        (entries, observer) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            observer.unobserve(entry.target);
+            const trigger = pendingCardMetaCallbacks.get(entry.target);
+            pendingCardMetaCallbacks.delete(entry.target);
+            if (trigger) trigger();
+          }
+        },
+        { rootMargin: "200px 0px" },
+      )
+    : null;
 
 function formatVersionLabel(version) {
   if (!version) return "v 0.0.1";
@@ -100,13 +121,117 @@ function getCardEngineContext(mod, standaloneModIds, enginesById) {
   return { isExecutable, hasEngine, engine, engineBadgeHtml };
 }
 
+function resolveManagerEngineNotch(mod, isExecutable, hasEngine, engine) {
+  if (isExecutable) {
+    return {
+      icon: "assets/icons/exe.png",
+      tooltip: t("home.executables"),
+    };
+  }
+  if (mod.engineLocked || hasEngine) {
+    const engineId = mod.engineLocked ? "psychonline" : mod.engineId;
+    const engineInfo = FS.getEngineDetails(engineId);
+    const rawIcon = engineInfo?.icon || "exe.png";
+    const icon = /^(?:data|blob|https?):/i.test(rawIcon)
+      ? rawIcon
+      : `assets/icons/${rawIcon}`;
+    const versionLabel = formatVersionLabel(
+      mod.engineVersion || engine?.version,
+    );
+    return {
+      icon,
+      tooltip: `${getEngineLabel(engineId, engineInfo?.name || engineId)} · ${versionLabel}`,
+    };
+  }
+  return {
+    icon: "",
+    tooltip: t("import.unassigned"),
+  };
+}
+
 function createModManagerCard(mod, standaloneModIds, enginesById) {
   const context = getCardEngineContext(mod, standaloneModIds, enginesById);
-  const { isExecutable, hasEngine, engine, engineBadgeHtml } = context;
+  const { isExecutable, hasEngine, engine } = context;
   const isUnassigned = !isExecutable && !hasEngine;
   const eyeIcon = mod.hidden ? "fa-eye-slash" : "fa-eye";
-  const card = document.createElement("div");
-  card.className = "mod-manager-card";
+
+  const launchAsStandalone = isExecutable;
+  const launchKind = launchAsStandalone ? "standalone" : "engine";
+  const launchEngineId = engine?.id || (launchAsStandalone ? "" : mod.engineId || "");
+  const launchEngineVersion =
+    engine?.version || (launchAsStandalone ? "" : mod.engineVersion || "");
+  const launchLabel =
+    launchAsStandalone ||
+    getEngineLaunchBehavior(mod.engineId)?.scope === "exclusive-mod"
+      ? t("modManager.launchMod")
+      : t("modManager.launchEngine");
+
+  const notch = resolveManagerEngineNotch(mod, isExecutable, hasEngine, engine);
+
+  const actionsBar = document.createElement("div");
+  actionsBar.className = "wb-card__manager-actions mod-manager-actions";
+
+  const launchBtn = document.createElement("button");
+  launchBtn.type = "button";
+  launchBtn.className = "wb-card__play-btn mod-manager-launch-btn";
+  launchBtn.dataset.launchKind = launchKind;
+  launchBtn.dataset.modId = String(mod.id);
+  launchBtn.dataset.engineId = String(launchEngineId);
+  launchBtn.dataset.engineVersion = String(launchEngineVersion);
+  launchBtn.dataset.launchLabel = launchLabel;
+  launchBtn.dataset.modName = mod.name || "";
+  launchBtn.setAttribute("aria-label", `${launchLabel} ${mod.name || ""}`);
+  if (mod.hidden || isUnassigned) launchBtn.disabled = true;
+  launchBtn.innerHTML = `<i class="fa-solid fa-play" aria-hidden="true"></i><span>${launchLabel}</span>`;
+
+  const visBtn = document.createElement("button");
+  visBtn.type = "button";
+  visBtn.className = "wb-card__icon-btn mod-action-btn mod-manager-vis-btn";
+  visBtn.dataset.i18nAttr =
+    "title:modManager.toggleVisibility,aria-label:modManager.toggleVisibility";
+  visBtn.title = t("modManager.toggleVisibility");
+  visBtn.setAttribute("aria-label", t("modManager.toggleVisibility"));
+  visBtn.innerHTML = `<i class="fa-solid ${eyeIcon}" aria-hidden="true"></i>`;
+
+  const settingsBtn = document.createElement("button");
+  settingsBtn.type = "button";
+  settingsBtn.className =
+    "wb-card__icon-btn mod-action-btn mod-manager-settings-btn";
+  settingsBtn.dataset.i18nAttr = "title:modManager.settings";
+  settingsBtn.title = t("modManager.settings");
+  settingsBtn.setAttribute("aria-label", `Open settings for ${mod.name || ""}`);
+  settingsBtn.innerHTML = '<i class="fa-solid fa-gear" aria-hidden="true"></i>';
+
+  const deleteBtn = document.createElement("button");
+  deleteBtn.type = "button";
+  deleteBtn.className =
+    "wb-card__icon-btn wb-card__icon-btn--danger mod-action-btn mod-manager-delete-btn";
+  deleteBtn.dataset.id = String(mod.id);
+  deleteBtn.dataset.i18nAttr =
+    "title:modManager.delete,aria-label:modManager.delete";
+  deleteBtn.title = t("modManager.delete");
+  deleteBtn.setAttribute("aria-label", t("modManager.delete"));
+  deleteBtn.innerHTML = '<i class="fa-solid fa-trash" aria-hidden="true"></i>';
+
+  actionsBar.append(launchBtn, visBtn, settingsBtn, deleteBtn);
+
+  const cardCtrl = createWeekboxCard({
+    title: mod.name || "",
+    description: mod.description || "",
+    deferThumbnail: true,
+    icon: notch.icon,
+    iconTooltip: notch.tooltip,
+    showNotch: true,
+    author: mod.author || "",
+    authorAvatar: mod.authorAvatar || mod.userPfp || "",
+    showAuthor: true,
+    isDimmed: Boolean(mod.hidden),
+    footerNode: actionsBar,
+    className: "mod-manager-card",
+    extraImgClass: "mod-manager-cover",
+  });
+
+  const { card } = cardCtrl;
   card.dataset.modId = String(mod.id);
   card.dataset.modSearch = [
     mod.name,
@@ -121,27 +246,33 @@ function createModManagerCard(mod, standaloneModIds, enginesById) {
     mod.kind === "dependency" || mod.kind === "addon",
   );
   card.classList.toggle("is-unassigned", isUnassigned);
-  if (mod.hidden) card.style.opacity = "0.5";
-
-  const launchAsStandalone = isExecutable;
-  const launchLabel =
-    launchAsStandalone ||
-    getEngineLaunchBehavior(mod.engineId)?.scope === "exclusive-mod"
-      ? t("modManager.launchMod")
-      : t("modManager.launchEngine");
-  card.innerHTML = modManagerTemplates.cardContent(
-    launchAsStandalone ? "standalone" : "engine",
-    mod.id,
-    engine?.id || (launchAsStandalone ? "" : mod.engineId || ""),
-    engine?.version || (launchAsStandalone ? "" : mod.engineVersion || ""),
-    launchLabel,
-    mod.name,
-    mod.hidden,
-    isUnassigned,
-    eyeIcon,
-    engineBadgeHtml,
-  );
   card.classList.add("is-cover-loading");
+
+  const gbId =
+    mod.providerSource === "gamebanana" || !mod.providerSource
+      ? mod.providerId || mod.id
+      : null;
+  if (gbId) {
+    const loadMeta = () => {
+      enrichGameBananaModMeta(gbId, (meta) => {
+        if (!card.isConnected) return;
+        if (meta.description) cardCtrl.setDescription(meta.description);
+        if (meta.author || meta.authorAvatar) {
+          cardCtrl.setAuthor(
+            meta.author || mod.author,
+            meta.authorAvatar || mod.authorAvatar,
+          );
+        }
+      });
+    };
+    if (cardMetaObserver) {
+      pendingCardMetaCallbacks.set(card, loadMeta);
+      cardMetaObserver.observe(card);
+    } else {
+      loadMeta();
+    }
+  }
+
   loadModCardImage({
     mod,
     card,
@@ -155,17 +286,22 @@ function createModManagerCard(mod, standaloneModIds, enginesById) {
         options,
         modId,
       ),
-    applyDominantColor,
+    applyDominantColor: (imageEl) => {
+      cardCtrl.img.classList.add("is-loaded");
+      card.querySelector(".wb-card__thumb-skeleton")?.setAttribute("hidden", "");
+      if (imageEl?.src) cardCtrl.setHoverColorFromUrl(imageEl.src);
+    },
   });
+
   return {
     card,
     engine,
     isExecutable,
     launchAsStandalone,
-    launchBtn: card.querySelector(".mod-manager-launch-btn"),
-    deleteBtn: card.querySelector(".mod-manager-delete-btn"),
-    settingsBtn: card.querySelector(".mod-manager-settings-btn"),
-    visBtn: card.querySelector(".mod-manager-vis-btn"),
+    launchBtn,
+    deleteBtn,
+    settingsBtn,
+    visBtn,
   };
 }
 

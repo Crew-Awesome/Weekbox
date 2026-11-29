@@ -1,5 +1,6 @@
 @import "./startup-loading/startup-loading.css";
 @import "./toast/global-toast.css";
+@import "./title/title.css";
 
 @import "./dropdowns.css";
 @import "./progress.css";

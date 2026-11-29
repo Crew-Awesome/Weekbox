@@ -251,14 +251,7 @@
   <div class="empty-mods-state">{{message}}</div>
 </template>
 <template id="tpl-deleteSpinner">
-  <l-hourglass
-    class="weekbox-hourglass"
-    size="16"
-    color="currentColor"
-    speed="1.75"
-    bg-opacity="0.12"
-    aria-hidden="true"
-  ></l-hourglass>
+  <m3e-loading-indicator class="weekbox-hourglass" variant="uncontained" style="--m3e-loading-indicator-container-size: 16px; --m3e-loading-indicator-active-indicator-size: 12px;" aria-hidden="true"></m3e-loading-indicator>
 </template>
 <template id="tpl-deleteIcon">
   <i class="fa-solid fa-trash"></i>
@@ -929,14 +922,7 @@
       </header>
       <div class="engine-manager-body" id="engine-manager-modal-body">
         <div class="weekbox-loading weekbox-loading--section">
-          <l-hourglass
-            class="weekbox-hourglass"
-            size="32"
-            color="currentColor"
-            speed="1.75"
-            bg-opacity="0.12"
-            aria-hidden="true"
-          ></l-hourglass>
+          <m3e-loading-indicator class="weekbox-hourglass" variant="uncontained" style="--m3e-loading-indicator-container-size: 32px; --m3e-loading-indicator-active-indicator-size: 25px;" aria-hidden="true"></m3e-loading-indicator>
           <span data-i18n="common.loading">Loading…</span>
         </div>
       </div>
@@ -962,14 +948,7 @@
       <section class="engines-info-section">
         <div id="engine-release-notes" class="markdown-body">
           <div class="weekbox-loading weekbox-loading--panel">
-            <l-hourglass
-              class="weekbox-hourglass"
-              size="28"
-              color="currentColor"
-              speed="1.75"
-              bg-opacity="0.12"
-              aria-hidden="true"
-            ></l-hourglass>
+            <m3e-loading-indicator class="weekbox-hourglass" variant="uncontained" style="--m3e-loading-indicator-container-size: 28px; --m3e-loading-indicator-active-indicator-size: 22px;" aria-hidden="true"></m3e-loading-indicator>
             <span data-i18n="engines.releaseNotesLoading"
               >Fetching release notes…</span
             >
@@ -1101,485 +1080,244 @@
 <template id="tpl-home">
   <div class="home-container">
     <nav class="home-nav" id="home-nav">
-      <div class="nav-title-area">
-        <h2 data-i18n="home.discover">Discover</h2>
-      </div>
-      <div class="home-search-controls" id="home-search-controls">
-        <div class="search-container">
-          <i class="fa-solid fa-magnifying-glass search-icon"></i>
-          <input
-            type="text"
-            id="mod-search-input"
-            class="search-input"
-            data-i18n-attr="aria-label:home.searchGameBanana"
-            placeholder=""
-            aria-label="Search GameBanana mods"
-            autocomplete="off"
-          />
-          <span class="search-hint" id="mod-search-hint" aria-hidden="true"
-            ><span data-i18n="home.searchHint"
-              >Search mods, paste a GameBanana link, or enter a mod ID</span
-            ></span
+      <div class="home-topbar-inner">
+        <div class="home-filter-menu-wrap" id="home-filter-menu-wrap">
+          <m3e-button
+            id="home-filter-trigger-btn"
+            class="home-filter-btn"
+            variant="outlined"
+            aria-label="Filters and sorting"
+            title="Filters and sorting"
           >
-          <div
-            class="search-dropdown"
-            id="search-dropdown"
-            style="display: none"
-          ></div>
+            <m3e-menu-trigger for="home-filter-menu"></m3e-menu-trigger>
+            <span slot="icon" class="home-filter-icon-wrap" aria-hidden="true">
+              <svg viewBox="0 -960 960 960" width="22" height="22" class="cuki-svg">
+                <g class="home-filter-svg-group cuki-hover-target">
+                  <path
+                    class="home-filter-svg-path"
+                    d="M440-160q-17 0-28.5-11.5T400-200v-240L168-736q-15-20-4.5-42t36.5-22h560q26 0 36.5 22t-4.5 42L560-440v240q0 17-11.5 28.5T520-160h-80Zm40-308 198-252H282l198 252Zm0 0Z"
+                    fill="currentColor"
+                  />
+                  <rect class="cuki-hover-filter-bar1" x="260" y="-700" width="440" height="44" rx="22" fill="currentColor" opacity="0.6" />
+                  <rect class="cuki-hover-filter-bar2" x="330" y="-585" width="300" height="44" rx="22" fill="currentColor" opacity="0.6" />
+                  <rect class="cuki-hover-filter-bar3" x="400" y="-470" width="160" height="44" rx="22" fill="currentColor" opacity="0.6" />
+                </g>
+              </svg>
+            </span>
+          </m3e-button>
+          <span
+            id="home-filter-active-dot"
+            class="home-filter-active-dot"
+            aria-hidden="true"
+            hidden
+          ></span>
+
+          <m3e-menu
+            id="home-filter-menu"
+            class="home-m3e-menu"
+            position-x="after"
+            position-y="below"
+          >
+            <div class="home-m3e-menu-list">
+              <m3e-menu-item id="home-filter-sort-trigger-item">
+                <span slot="icon" class="material-symbols-outlined home-m3e-menu-icon">sort</span>
+                <m3e-menu-trigger for="home-filter-sort-menu">
+                  <span class="home-m3e-menu-label" data-i18n="home.modOrder">Sort</span>
+                </m3e-menu-trigger>
+              </m3e-menu-item>
+
+              <m3e-menu-item id="home-filter-engine-trigger-item">
+                <span slot="icon" class="material-symbols-outlined home-m3e-menu-icon">tune</span>
+                <m3e-menu-trigger for="home-filter-engine-menu">
+                  <span class="home-m3e-menu-label" id="home-filter-engine-trigger-label" data-i18n="home.engineFilter">Engine</span>
+                </m3e-menu-trigger>
+              </m3e-menu-item>
+
+              <m3e-menu-item id="home-filter-provider-trigger-item">
+                <span slot="icon" class="material-symbols-outlined home-m3e-menu-icon">hub</span>
+                <m3e-menu-trigger for="home-filter-provider-menu">
+                  <span class="home-m3e-menu-label">Provider</span>
+                </m3e-menu-trigger>
+              </m3e-menu-item>
+
+              <m3e-menu-item id="backstage-filters-button" hidden>
+                <span slot="icon" class="material-symbols-outlined home-m3e-menu-icon">filter_list</span>
+                <span class="home-m3e-menu-label">Backstage filters</span>
+                <span class="backstage-filters-indicator" aria-hidden="true" hidden></span>
+              </m3e-menu-item>
+
+              <m3e-menu-item id="gamejolt-filters-button" hidden>
+                <span slot="icon" class="material-symbols-outlined home-m3e-menu-icon">filter_list</span>
+                <span class="home-m3e-menu-label">GameJolt filters</span>
+                <span class="gamejolt-filters-indicator" aria-hidden="true" hidden></span>
+              </m3e-menu-item>
+            </div>
+          </m3e-menu>
+
+          <m3e-menu
+            id="home-filter-sort-menu"
+            class="home-m3e-submenu"
+            position-x="after"
+          >
+            <div class="home-m3e-menu-list" id="home-filter-sort-list"></div>
+          </m3e-menu>
+
+          <m3e-menu
+            id="home-filter-engine-menu"
+            class="home-m3e-submenu"
+            position-x="after"
+          >
+            <m3e-overflow
+              direction="vertical"
+              class="home-m3e-submenu-overflow"
+              thumb-color="var(--md-sys-color-primary)"
+              track-color="var(--md-sys-color-outline-variant)"
+            >
+              <div class="home-m3e-menu-list" id="home-filter-engine-list"></div>
+            </m3e-overflow>
+          </m3e-menu>
+
+          <m3e-menu
+            id="home-filter-provider-menu"
+            class="home-m3e-submenu"
+            position-x="after"
+          >
+            <div class="home-m3e-menu-list" id="home-filter-provider-list">
+              <m3e-menu-item-radio data-home-service="gamebanana" checked>
+                <img slot="icon" class="home-m3e-provider-img" src="assets/icons/gamebanana.png" alt="" />
+                <span class="home-m3e-menu-label">GameBanana</span>
+              </m3e-menu-item-radio>
+              <m3e-menu-item-radio data-home-service="psychonline">
+                <img slot="icon" class="home-m3e-provider-img" src="assets/icons/psychonline.png" alt="" />
+                <span class="home-m3e-menu-label" data-i18n="home.psychOnline">Psych Online</span>
+              </m3e-menu-item-radio>
+              <m3e-menu-item-radio data-home-service="backstage">
+                <img slot="icon" class="home-m3e-provider-img" src="assets/icons/backstage.png" alt="" />
+                <span class="home-m3e-menu-label">FunkinBackstage</span>
+              </m3e-menu-item-radio>
+              <m3e-menu-item-radio data-home-service="gamejolt">
+                <img slot="icon" class="home-m3e-provider-img" src="assets/icons/gamejolt.png" alt="" />
+                <span class="home-m3e-menu-label">GameJolt</span>
+              </m3e-menu-item-radio>
+            </div>
+          </m3e-menu>
         </div>
-        <div class="search-type-picker" id="search-type-picker">
-          <button
-            class="search-type-trigger"
-            id="search-type-trigger"
-            type="button"
-            aria-haspopup="listbox"
-            aria-expanded="false"
-            aria-controls="search-type-options"
+
+        <div class="home-search-bar-wrap" id="home-search-controls">
+          <m3e-search-view
+            id="home-search-view"
+            class="home-m3e-search-view"
+            mode="docked"
+            contained
           >
-            <i class="fa-solid fa-puzzle-piece" aria-hidden="true"></i>
-            <span id="search-type-selected" data-i18n="common.mods">Mods</span>
-            <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
-          </button>
-          <div
-            class="search-type-options"
-            id="search-type-options"
-            role="listbox"
-            data-i18n-attr="aria-label:home.searchType"
-            aria-label="Search type"
-          >
-            <button
-              class="search-type-option selected"
-              type="button"
-              role="option"
-              aria-selected="true"
-              data-search-type="mods"
-            >
-              <i class="fa-solid fa-puzzle-piece" aria-hidden="true"></i>
-              <span data-i18n="common.mods">Mods</span>
-            </button>
-            <button
-              class="search-type-option"
-              type="button"
-              role="option"
-              aria-selected="false"
-              data-search-type="users"
-            >
-              <i class="fa-solid fa-user" aria-hidden="true"></i>
-              <span data-i18n="common.users">Users</span>
-            </button>
-          </div>
+            <input
+              type="text"
+              id="mod-search-input"
+              slot="input"
+              class="home-m3e-search-input"
+              data-i18n-attr="aria-label:home.searchGameBanana"
+              placeholder="Search mods, paste a GameBanana link, or enter a mod ID"
+              aria-label="Search GameBanana mods"
+              autocomplete="off"
+            />
+            <m3e-overflow direction="vertical" class="home-search-overflow">
+              <div
+                class="home-m3e-search-dropdown"
+                id="search-dropdown"
+              ></div>
+            </m3e-overflow>
+          </m3e-search-view>
         </div>
       </div>
     </nav>
     <div class="home-content">
       <section class="carousel-container" id="featured-carousel">
-        <div class="carousel-track" id="carousel-track">
-          <div class="weekbox-loading weekbox-loading--section">
-            <l-hourglass
-              class="weekbox-hourglass"
-              size="32"
-              color="currentColor"
-              speed="1.75"
-              bg-opacity="0.12"
-              aria-hidden="true"
-            ></l-hourglass>
+        <div class="wb-title wb-title--center">
+          <div class="wb-title__line"></div>
+          <div class="wb-title__diagonal" aria-hidden="true">
+            <svg
+              class="wb-title__diagonal-svg"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+            >
+              <line
+                x1="0"
+                y1="0"
+                x2="100"
+                y2="100"
+                stroke="var(--md-sys-color-primary)"
+                stroke-width="3"
+                vector-effect="non-scaling-stroke"
+              />
+            </svg>
+          </div>
+          <div class="wb-title__text">
+            <h2 class="wb-title__heading">Featured Mods</h2>
+          </div>
+          <div class="wb-title__diagonal" aria-hidden="true">
+            <svg
+              class="wb-title__diagonal-svg"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+            >
+              <line
+                x1="0"
+                y1="100"
+                x2="100"
+                y2="0"
+                stroke="var(--md-sys-color-primary)"
+                stroke-width="3"
+                vector-effect="non-scaling-stroke"
+              />
+            </svg>
+          </div>
+          <div class="wb-title__line"></div>
+        </div>
+        <div class="featured-carousel-stage">
+          <div class="featured-carousel-loading" id="featured-carousel-loading">
+            <m3e-loading-indicator class="weekbox-hourglass" variant="uncontained" style="--m3e-loading-indicator-container-size: 32px; --m3e-loading-indicator-active-indicator-size: 25px;" aria-hidden="true"></m3e-loading-indicator>
             <span data-i18n="home.loadingFeatured">Loading featured…</span>
           </div>
-        </div>
-        <div class="carousel-controls">
-          <button class="carousel-btn" id="carousel-prev">
-            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
-          </button>
-          <div class="carousel-dots" id="carousel-dots"></div>
-          <button class="carousel-btn" id="carousel-next">
-            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-          </button>
+          <m3e-carousel
+            id="featured-m3e-carousel"
+            class="featured-m3e-carousel"
+            variant="hero-centered"
+            aria-label="Featured mods"
+            hidden
+          ></m3e-carousel>
         </div>
       </section>
 
       <section class="mods-section">
-        <header class="section-header">
-          <div class="home-grid-switcher" data-home-mode-switcher>
-            <div
-              class="pill-dropdown home-service-picker"
-              id="home-service-dropdown"
-            >
-              <button
-                class="pill-btn home-grid-switcher__tab selected dropdown-trigger"
-                id="home-service-trigger"
-                type="button"
-                aria-haspopup="listbox"
-                aria-expanded="false"
-                aria-controls="home-service-options"
+        <header class="section-header section-header--title-only">
+          <div class="wb-title wb-title--left">
+            <div class="wb-title__text">
+              <h2
+                id="grid-section-title"
+                class="wb-title__heading"
+                data-i18n="common.mods"
               >
-                <span
-                  class="home-service-icon"
-                  id="home-service-icon"
-                  aria-hidden="true"
-                >
-                  <img src="assets/icons/gamebanana.png" alt="" />
-                </span>
-                <span id="home-service-selected">GameBanana</span>
-                <i
-                  class="fa-solid fa-chevron-down filter-dropdown-chevron"
-                  aria-hidden="true"
-                ></i>
-              </button>
-              <div
-                class="custom-options-container"
-                id="home-service-options"
-                role="listbox"
-                aria-labelledby="home-service-trigger"
-                hidden
-              >
-                <button
-                  class="custom-option selected"
-                  type="button"
-                  role="option"
-                  aria-selected="true"
-                  data-home-service="gamebanana"
-                >
-                  <span class="home-service-icon" aria-hidden="true">
-                    <img src="assets/icons/gamebanana.png" alt="" />
-                  </span>
-                  <span class="home-service-option-label">GameBanana</span>
-                </button>
-                <button
-                  class="custom-option"
-                  type="button"
-                  role="option"
-                  aria-selected="false"
-                  data-home-service="psychonline"
-                >
-                  <span class="home-service-icon" aria-hidden="true">
-                    <img src="assets/icons/psychonline.png" alt="" />
-                  </span>
-                  <span
-                    class="home-service-option-label"
-                    data-i18n="home.psychOnline"
-                    >Psych Online</span
-                  >
-                </button>
-                <button
-                  class="custom-option"
-                  type="button"
-                  role="option"
-                  aria-selected="false"
-                  data-home-service="backstage"
-                >
-                  <span class="home-service-icon" aria-hidden="true">
-                    <img src="assets/icons/backstage.png" alt="" />
-                  </span>
-                  <span class="home-service-option-label">FunkinBackstage</span>
-                </button>
-                <button
-                  class="custom-option"
-                  type="button"
-                  role="option"
-                  aria-selected="false"
-                  data-home-service="gamejolt"
-                >
-                  <span class="home-service-icon" aria-hidden="true"
-                    ><img src="assets/icons/gamejolt.png" alt=""
-                  /></span>
-                  <span class="home-service-option-label">GameJolt</span>
-                </button>
-              </div>
+                Mods
+              </h2>
             </div>
-            <button
-              class="pill-btn home-grid-switcher__tab"
-              type="button"
-              data-home-mode="bookmarks"
-              aria-pressed="false"
-            >
-              <i class="fa-solid fa-bookmark" aria-hidden="true"></i>
-              <span data-i18n="home.bookmarks">Bookmarks</span>
-            </button>
-          </div>
-          <h2
-            id="grid-section-title"
-            class="visually-hidden"
-            data-i18n="common.mods"
-          >
-            Mods
-          </h2>
-          <div class="filter-pills" id="grid-filters">
-            <div class="pill-dropdown" id="engine-filter-dropdown">
-              <button
-                class="pill-btn dropdown-trigger"
-                id="engine-filter-trigger"
-                type="button"
-                aria-haspopup="listbox"
-                aria-expanded="false"
+            <div class="wb-title__diagonal" aria-hidden="true">
+              <svg
+                class="wb-title__diagonal-svg"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
               >
-                <span
-                  class="filter-engine-icon"
-                  id="engine-filter-icon"
-                  aria-hidden="true"
-                  ><i class="fa-solid fa-layer-group"></i
-                ></span>
-                <span id="engine-filter-selected" data-i18n="home.allEngines"
-                  >All engines</span
-                >
-                <i
-                  class="fa-solid fa-chevron-down filter-dropdown-chevron"
-                  aria-hidden="true"
-                ></i>
-              </button>
-              <div
-                class="custom-options-container"
-                id="engine-filter-options"
-                role="listbox"
-                data-i18n-attr="aria-label:home.engineFilter"
-                aria-label="Engine filter"
-              >
-                <button
-                  class="custom-option selected"
-                  type="button"
-                  data-category-id=""
-                  data-label="All engines"
-                  role="option"
-                  aria-selected="true"
-                >
-                  <span class="filter-engine-icon" aria-hidden="true"
-                    ><i class="fa-solid fa-layer-group"></i></span
-                  ><span data-i18n="home.allEngines">All engines</span>
-                </button>
-                <button
-                  class="custom-option"
-                  type="button"
-                  data-category-id="29202"
-                  data-label="Base Game"
-                  role="option"
-                  aria-selected="false"
-                >
-                  <span class="filter-engine-icon" aria-hidden="true"
-                    ><img src="assets/icons/vslice.png" alt="" /></span
-                  ><span data-i18n="home.baseGame">Base Game</span>
-                </button>
-                <button
-                  class="custom-option"
-                  type="button"
-                  data-category-id="28367"
-                  data-label="Psych Engine"
-                  role="option"
-                  aria-selected="false"
-                >
-                  <span class="filter-engine-icon" aria-hidden="true"
-                    ><img src="assets/icons/psych.png" alt="" /></span
-                  ><span data-i18n="home.psychEngine">Psych Engine</span>
-                </button>
-                <button
-                  class="custom-option"
-                  type="button"
-                  data-category-id="34764"
-                  data-label="Codename Engine"
-                  role="option"
-                  aria-selected="false"
-                >
-                  <span class="filter-engine-icon" aria-hidden="true"
-                    ><img src="assets/icons/codename.png" alt="" /></span
-                  ><span data-i18n="home.codenameEngine">Codename Engine</span>
-                </button>
-                <button
-                  class="custom-option"
-                  type="button"
-                  data-category-id="3827"
-                  data-label="Executables"
-                  role="option"
-                  aria-selected="false"
-                >
-                  <span class="filter-engine-icon" aria-hidden="true"
-                    ><img src="assets/icons/exe.png" alt="" /></span
-                  ><span data-i18n="home.executables">Executables</span>
-                </button>
-                <button
-                  class="custom-option"
-                  type="button"
-                  data-category-id="43798"
-                  data-label="P-Slice"
-                  role="option"
-                  aria-selected="false"
-                >
-                  <span class="filter-engine-icon" aria-hidden="true"
-                    ><img src="assets/icons/pslice.png" alt="" /></span
-                  ><span data-i18n="home.pSlice">P-Slice</span>
-                </button>
-                <button
-                  class="custom-option"
-                  type="button"
-                  data-category-id="43850"
-                  data-label="FPS Plus"
-                  role="option"
-                  aria-selected="false"
-                >
-                  <span class="filter-engine-icon" aria-hidden="true"
-                    ><img src="assets/icons/fpsplus.png" alt="" /></span
-                  ><span data-i18n="home.fpsPlus">FPS Plus</span>
-                </button>
-                <button
-                  class="custom-option"
-                  type="button"
-                  data-category-id="43788"
-                  data-label="Psych Online"
-                  role="option"
-                  aria-selected="false"
-                >
-                  <span class="filter-engine-icon" aria-hidden="true"
-                    ><img src="assets/icons/psychonline.png" alt="" /></span
-                  ><span data-i18n="home.psychOnline">Psych Online</span>
-                </button>
-                <button
-                  class="custom-option"
-                  type="button"
-                  data-category-id="43773"
-                  data-label="Other/Misc"
-                  role="option"
-                  aria-selected="false"
-                >
-                  <span class="filter-engine-icon" aria-hidden="true"
-                    ><i class="fa-solid fa-ellipsis"></i></span
-                  ><span data-i18n="home.otherMisc">Other/Misc</span>
-                </button>
-              </div>
+                <line
+                  x1="0"
+                  y1="100"
+                  x2="100"
+                  y2="0"
+                  stroke="var(--md-sys-color-primary)"
+                  stroke-width="3"
+                  vector-effect="non-scaling-stroke"
+                />
+              </svg>
             </div>
-
-            <button
-              class="pill-btn backstage-filters-button"
-              id="backstage-filters-button"
-              type="button"
-              aria-haspopup="dialog"
-              aria-controls="backstage-filters-modal"
-              hidden
-            >
-              <i class="fa-solid fa-sliders" aria-hidden="true"></i>
-              <span>Filters</span>
-              <span
-                class="backstage-filters-indicator"
-                aria-hidden="true"
-                hidden
-              ></span>
-            </button>
-
-            <button
-              class="pill-btn gamejolt-filters-button"
-              id="gamejolt-filters-button"
-              type="button"
-              aria-haspopup="dialog"
-              aria-controls="gamejolt-filters-modal"
-              hidden
-            >
-              <i class="fa-solid fa-sliders" aria-hidden="true"></i>
-              <span>Filters</span>
-              <span
-                class="gamejolt-filters-indicator"
-                aria-hidden="true"
-                hidden
-              ></span>
-            </button>
-
-            <div class="pill-dropdown" id="backstage-category-dropdown" hidden>
-              <button
-                class="pill-btn dropdown-trigger"
-                id="backstage-category-trigger"
-                type="button"
-                aria-haspopup="listbox"
-                aria-expanded="false"
-              >
-                <i class="fa-solid fa-shapes" aria-hidden="true"></i>
-                <span id="backstage-category-selected">All categories</span>
-                <i
-                  class="fa-solid fa-chevron-down filter-dropdown-chevron"
-                  aria-hidden="true"
-                ></i>
-              </button>
-              <div
-                class="custom-options-container"
-                id="backstage-category-options"
-                role="listbox"
-                aria-label="Mod category filter"
-                hidden
-              ></div>
-            </div>
-
-            <div class="pill-dropdown" id="sort-filter-dropdown">
-              <button
-                class="pill-btn dropdown-trigger"
-                id="sort-filter-trigger"
-                type="button"
-                aria-haspopup="listbox"
-                aria-expanded="false"
-              >
-                <i
-                  class="fa-solid fa-arrow-down-wide-short"
-                  aria-hidden="true"
-                ></i>
-                <span id="sort-filter-selected" data-i18n="home.discovery"
-                  >Discovery</span
-                >
-                <i
-                  class="fa-solid fa-chevron-down filter-dropdown-chevron"
-                  aria-hidden="true"
-                ></i>
-              </button>
-              <div
-                class="custom-options-container"
-                id="sort-filter-options"
-                role="listbox"
-                data-i18n-attr="aria-label:home.modOrder"
-                aria-label="Mod order"
-              >
-                <button
-                  class="custom-option"
-                  type="button"
-                  data-filter="ripe"
-                  data-label="Ripe"
-                  role="option"
-                  aria-selected="false"
-                >
-                  <span data-i18n="home.ripe">Ripe</span>
-                </button>
-                <button
-                  class="custom-option selected"
-                  type="button"
-                  data-filter="popular"
-                  data-label="Discovery"
-                  role="option"
-                  aria-selected="true"
-                >
-                  <span data-i18n="home.discovery">Discovery</span>
-                </button>
-                <button
-                  class="custom-option"
-                  type="button"
-                  data-filter="new"
-                  data-label="New"
-                  role="option"
-                  aria-selected="false"
-                >
-                  <span data-i18n="home.newest">New</span>
-                </button>
-                <button
-                  class="custom-option"
-                  type="button"
-                  data-filter="updated"
-                  data-label="Updated"
-                  role="option"
-                  aria-selected="false"
-                >
-                  <span data-i18n="home.updated">Updated</span>
-                </button>
-              </div>
-            </div>
-            <button
-              class="pill-btn"
-              id="backstage-reverse-sort"
-              type="button"
-              aria-pressed="false"
-              hidden
-            >
-              Reverse
-            </button>
+            <div class="wb-title__line"></div>
           </div>
         </header>
 
@@ -1597,14 +1335,7 @@
 
         <div class="grid-layout" id="popular-grid">
           <div class="weekbox-loading weekbox-loading--section">
-            <l-hourglass
-              class="weekbox-hourglass"
-              size="32"
-              color="currentColor"
-              speed="1.75"
-              bg-opacity="0.12"
-              aria-hidden="true"
-            ></l-hourglass>
+            <m3e-loading-indicator class="weekbox-hourglass" variant="uncontained" style="--m3e-loading-indicator-container-size: 32px; --m3e-loading-indicator-active-indicator-size: 25px;" aria-hidden="true"></m3e-loading-indicator>
             <span data-i18n="home.loadingMods"
               >Loading mods from GameBanana…</span
             >
@@ -1632,23 +1363,16 @@
         role="status"
         aria-live="polite"
       >
-        <l-hourglass
-          class="weekbox-hourglass"
-          size="32"
-          color="currentColor"
-          speed="1.75"
-          bg-opacity="0.12"
-          aria-hidden="true"
-        ></l-hourglass>
+        <m3e-loading-indicator class="weekbox-hourglass" variant="uncontained" style="--m3e-loading-indicator-container-size: 32px; --m3e-loading-indicator-active-indicator-size: 25px;" aria-hidden="true"></m3e-loading-indicator>
       </div>
       <main class="modal-main">
         <div class="modal-main-image-wrapper">
-          <img
-            id="modal-main-image"
-            src=""
-            data-i18n-attr="alt:modModal.preview"
-            alt="Mod Preview"
-          />
+          <m3e-carousel
+            id="modal-main-carousel"
+            class="modal-main-m3e-carousel"
+            variant="hero-centered"
+            aria-label="Mod previews"
+          ></m3e-carousel>
           <a
             class="modal-gamebanana-link"
             id="modal-gamebanana-link"
@@ -1663,18 +1387,16 @@
             />
           </a>
           <div class="modal-loader" id="modal-image-loader">
-            <l-hourglass
-              class="weekbox-hourglass"
-              size="32"
-              color="currentColor"
-              speed="1.75"
-              bg-opacity="0.12"
-              aria-hidden="true"
-            ></l-hourglass>
+            <m3e-loading-indicator class="weekbox-hourglass" variant="uncontained" style="--m3e-loading-indicator-container-size: 32px; --m3e-loading-indicator-active-indicator-size: 25px;" aria-hidden="true"></m3e-loading-indicator>
           </div>
           <div class="main-progress-bar" id="modal-progress-bar"></div>
         </div>
-        <div class="modal-thumbnails" id="modal-thumbnails"></div>
+        <m3e-carousel
+          class="modal-thumbs-m3e-carousel"
+          id="modal-thumbnails"
+          variant="multi-browse"
+          aria-label="Mod preview thumbnails"
+        ></m3e-carousel>
       </main>
 
       <aside class="modal-aside">
@@ -1911,14 +1633,7 @@
         role="status"
         aria-live="polite"
       >
-        <l-hourglass
-          class="weekbox-hourglass"
-          size="32"
-          color="currentColor"
-          speed="1.75"
-          bg-opacity="0.12"
-          aria-hidden="true"
-        ></l-hourglass>
+        <m3e-loading-indicator class="weekbox-hourglass" variant="uncontained" style="--m3e-loading-indicator-container-size: 32px; --m3e-loading-indicator-active-indicator-size: 25px;" aria-hidden="true"></m3e-loading-indicator>
       </div>
       <header class="mod-profile-header">
         <button
@@ -2083,14 +1798,7 @@
         </div>
         <div class="grid-layout news-view__grid" data-news-grid>
           <div class="weekbox-loading weekbox-loading--section">
-            <l-hourglass
-              class="weekbox-hourglass"
-              size="32"
-              color="currentColor"
-              speed="1.75"
-              bg-opacity="0.12"
-              aria-hidden="true"
-            ></l-hourglass>
+            <m3e-loading-indicator class="weekbox-hourglass" variant="uncontained" style="--m3e-loading-indicator-container-size: 32px; --m3e-loading-indicator-active-indicator-size: 25px;" aria-hidden="true"></m3e-loading-indicator>
             <span data-i18n="news.loading">Loading news…</span>
           </div>
         </div>
@@ -2162,9 +1870,34 @@
 </template>
 <template id="tpl-sidebar">
   <aside class="sidebar" id="sidebar">
-    <div class="sidebar__top">
-      <nav class="sidebar__nav">
-        <div class="sidebar__brand-row">
+    <div class="sidebar__back-rail">
+      <div class="sidebar__back-actions">
+        <m3e-icon-button
+          id="config-btn"
+          class="sidebar__action-btn"
+          variant="standard"
+          size="small"
+          data-i18n-attr="aria-label:nav.config,title:nav.config"
+          aria-label="Config"
+          title="Config"
+        >
+          <span class="sidebar__icon-box" style="width: 20px; height: 20px">
+            <svg viewBox="0 -960 960 960" width="20" height="20" class="cuki-svg">
+              <g class="cuki-hover-settings">
+                <path
+                  d="M433-80q-27 0-46.5-18T363-142l-9-66q-13-5-24.5-12T307-235l-62 26q-25 11-50 2t-39-32l-47-82q-14-23-8-49t27-43l53-40q-1-7-1-13.5v-27q0-6.5 1-13.5l-53-40q-21-17-27-43t8-49l47-82q14-23 39-32t50 2l62 26q11-8 23-15t24-12l9-66q4-26 23.5-44t46.5-18h94q27 0 46.5 18t23.5 44l9 66q13 5 24.5 12t22.5 15l62-26q25-11 50-2t39 32l47 82q14 23 8 49t-27 43l-53 40q1 7 1 13.5v27q0 6.5-2 13.5l53 40q21 17 27 43t-8 49l-48 82q-14 23-39 32t-50-2l-60-26q-11 8-23 15t-24 12l-9 66q-4 26-23.5 44T527-80h-94Zm7-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z"
+                  fill="currentColor"
+                />
+              </g>
+            </svg>
+          </span>
+        </m3e-icon-button>
+      </div>
+    </div>
+
+    <div class="sidebar__front-layer">
+      <div class="sidebar__top-rail">
+        <div class="sidebar__brand-wrap">
           <button
             class="sidebar__brand"
             id="sidebar-brand-btn"
@@ -2175,69 +1908,247 @@
             <img
               class="sidebar__brand-icon"
               src="assets/icons/launcher-icon.png"
-              alt=""
+              alt="WeekBox"
             />
-            <span>WeekBox</span>
-          </button>
-          <button
-            class="sidebar__collapse-btn"
-            id="sidebar-collapse-btn"
-            type="button"
-            aria-expanded="true"
-            data-i18n-attr="aria-label:sidebar.collapse,title:sidebar.collapse"
-            aria-label="Collapse sidebar"
-            title="Collapse sidebar"
-          >
-            <span class="sidebar__collapse-icons" aria-hidden="true">
-              <i
-                class="sidebar__collapse-icon sidebar__collapse-icon--collapse fa-solid fa-angles-left"
-              ></i>
-              <i
-                class="sidebar__collapse-icon sidebar__collapse-icon--expand fa-solid fa-angles-right"
-              ></i>
-            </span>
           </button>
         </div>
-        <button class="sidebar__btn active" data-tab="home">
-          <i class="fa-solid fa-house" aria-hidden="true"></i>
-          <span data-i18n="nav.home">Home</span>
-        </button>
-        <button class="sidebar__btn" data-tab="news">
-          <i class="fa-solid fa-newspaper" aria-hidden="true"></i>
-          <span data-i18n="nav.news">News</span>
-          <b id="newsletter-unread" class="sidebar__unread-badge" hidden></b>
-        </button>
-        <button class="sidebar__btn" data-tab="events">
-          <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
-          <span data-i18n="nav.events">Events</span>
-        </button>
-        <button class="sidebar__btn" id="mod-manager-btn">
-          <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
-          <span data-i18n="nav.modManager">Mods</span>
-        </button>
-        <button class="sidebar__btn" id="engine-manager-btn">
-          <i class="fa-solid fa-server" aria-hidden="true"></i>
-          <span data-i18n="nav.engineManager">Engines</span>
-        </button>
-      </nav>
+
+        <nav class="sidebar__nav">
+          <div class="sidebar__nav-slot">
+            <m3e-nav-item
+              class="sidebar__nav-item active"
+              orientation="vertical"
+              selected
+              data-tab="home"
+            >
+              <div slot="icon" class="sidebar__nav-icon-wrap">
+                <span class="sidebar__icon-box" style="width: 24px; height: 24px">
+                  <svg viewBox="0 -960 960 960" width="24" height="24" class="cuki-svg">
+                    <g class="cuki-hover-target">
+                      <path
+                        d="M240-200h120v-200q0-17 11.5-28.5T400-440h160q17 0 28.5 11.5T600-400v200h120v-360L480-740 240-560v360Zm-80 0v-360q0-19 8.5-36t23.5-28l240-180q21-16 48-16t48 16l240 180q15 11 23.5 28t8.5 36v360q0 33-23.5 56.5T720-120H560q-17 0-28.5-11.5T520-160v-200h-80v200q0 17-11.5 28.5T400-120H240q-33 0-56.5-23.5T160-200Zm320-270Z"
+                        fill="currentColor"
+                      />
+                    </g>
+                  </svg>
+                </span>
+              </div>
+              <div slot="selected-icon" class="sidebar__nav-icon-wrap">
+                <span class="sidebar__icon-box" style="width: 24px; height: 24px">
+                  <svg viewBox="0 -960 960 960" width="24" height="24" class="cuki-svg">
+                    <g class="cuki-anim-home">
+                      <path
+                        d="M160-200v-360q0-19 8.5-36t23.5-28l240-180q21-16 48-16t48 16l240 180q15 11 23.5 28t8.5 36v360q0 33-23.5 56.5T720-120H600q-17 0-28.5-11.5T560-160v-200q0-17-11.5-28.5T520-400h-80q-17 0-28.5 11.5T400-360v200q0 17-11.5 28.5T360-120H240q-33 0-56.5-23.5T160-200Z"
+                        fill="currentColor"
+                      />
+                      <circle class="cuki-home-puff" cx="480" cy="-770" r="30" fill="currentColor" />
+                    </g>
+                  </svg>
+                </span>
+              </div>
+              <span class="sidebar__nav-label" data-i18n="nav.home">Home</span>
+            </m3e-nav-item>
+          </div>
+
+          <div class="sidebar__nav-slot">
+            <m3e-nav-item
+              class="sidebar__nav-item"
+              id="mod-manager-btn"
+              orientation="vertical"
+            >
+              <div slot="icon" class="sidebar__nav-icon-wrap">
+                <span class="sidebar__icon-box" style="width: 24px; height: 24px">
+                  <svg viewBox="0 -960 960 960" width="24" height="24" class="cuki-svg">
+                    <g class="cuki-hover-target">
+                      <path
+                        d="M480-600q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47Zm0-80q33 0 56.5-23.5T560-760q0-33-23.5-56.5T480-840q-33 0-56.5 23.5T400-760q0 33 23.5 56.5T480-680Zm0-80Z"
+                        fill="currentColor"
+                      />
+                      <path
+                        d="M120-274v-286q0-32 23.5-54t55.5-20q79 12 150.5 46.5T480-498q59-55 130.5-89.5T761-634q32-2 55.5 20t23.5 54v286q0 32-21 54.5T766-195q-64 10-124 33t-112 61q-11 9-23.5 13.5T480-83q-14 0-26.5-4.5T430-101q-52-38-112-61t-124-33q-32-2-53-24.5T120-274Zm360 110q63-47 134-75t146-37v-276q-73 13-143.5 52.5T480-394q-66-66-136.5-105.5T200-552v276q75 9 146 37t134 75Z"
+                        fill="currentColor"
+                      />
+                    </g>
+                  </svg>
+                </span>
+              </div>
+              <div slot="selected-icon" class="sidebar__nav-icon-wrap">
+                <span class="sidebar__icon-box" style="width: 24px; height: 24px">
+                  <svg viewBox="0 -960 960 960" width="24" height="24" class="cuki-svg">
+                    <g class="cuki-anim-library">
+                      <g class="cuki-anim-lib-head">
+                        <path
+                          d="M480-600q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47Z"
+                          fill="currentColor"
+                        />
+                      </g>
+                      <g class="cuki-anim-lib-book">
+                        <path
+                          d="M120-274v-286q0-32 23.5-54t55.5-20q79 12 150.5 46.5T480-498q59-55 130.5-89.5T761-634q32-2 55.5 20t23.5 54v286q0 32-21 54.5T766-195q-64 10-124 33t-112 61q-11 9-23.5 13.5T480-83q-14 0-26.5-4.5T430-101q-52-38-112-61t-124-33q-32-2-53-24.5T120-274Zm360 110q63-47 134-75t146-37v-276q-73 13-143.5 52.5T480-394q-66-66-136.5-105.5T200-552v276q75 9 146 37t134 75Z"
+                          fill="currentColor"
+                        />
+                      </g>
+                    </g>
+                  </svg>
+                </span>
+              </div>
+              <span class="sidebar__nav-label" data-i18n="nav.modManager">Mods</span>
+            </m3e-nav-item>
+          </div>
+
+          <div class="sidebar__nav-slot">
+            <m3e-nav-item
+              class="sidebar__nav-item"
+              id="engine-manager-btn"
+              orientation="vertical"
+            >
+              <div slot="icon" class="sidebar__nav-icon-wrap">
+                <span class="sidebar__icon-box" style="width: 24px; height: 24px">
+                  <svg viewBox="0 -960 960 960" width="24" height="24" class="cuki-svg">
+                    <g class="cuki-hover-target">
+                      <path
+                        d="M161-366q-16-12-15.5-31.5T162-429q11-8 24-8t24 8l270 209 270-209q11-8 24-8t24 8q16 12 16.5 31.5T799-366L529-156q-22 17-49 17t-49-17L161-366Z"
+                        fill="currentColor"
+                      />
+                      <path
+                        d="M431-358L201-537q-31-24-31-63t31-63l230-179q22-17 49-17t49 17l230 179q31 24 31 63t-31 63L529-358q-22 17-49 17t-49-17Zm49-64 230-178-230-178-230 178 230 178Zm0-178Z"
+                        fill="currentColor"
+                      />
+                    </g>
+                  </svg>
+                </span>
+              </div>
+              <div slot="selected-icon" class="sidebar__nav-icon-wrap">
+                <span class="sidebar__icon-box" style="width: 24px; height: 24px">
+                  <svg viewBox="0 -960 960 960" width="24" height="24" class="cuki-svg">
+                    <g class="cuki-anim-instances">
+                      <g class="cuki-anim-layer-bottom">
+                        <path
+                          d="M161-366q-16-12-15.5-31.5T162-429q11-8 24-8t24 8l270 209 270-209q11-8 24-8t24 8q16 12 16.5 31.5T799-366L529-156q-22 17-49 17t-49-17L161-366Z"
+                          fill="currentColor"
+                        />
+                      </g>
+                      <g class="cuki-anim-layer-top">
+                        <path
+                          d="M431-358L201-537q-31-24-31-63t31-63l230-179q22-17 49-17t49 17l230 179q31 24 31 63t-31 63L529-358q-22 17-49 17t-49-17Z"
+                          fill="currentColor"
+                        />
+                      </g>
+                    </g>
+                  </svg>
+                </span>
+              </div>
+              <span class="sidebar__nav-label" data-i18n="nav.engineManager">Engines</span>
+            </m3e-nav-item>
+          </div>
+
+          <div class="sidebar__nav-slot">
+            <m3e-nav-item
+              class="sidebar__nav-item"
+              orientation="vertical"
+              data-tab="news"
+            >
+              <div slot="icon" class="sidebar__nav-icon-wrap">
+                <span class="sidebar__icon-box" style="width: 24px; height: 24px">
+                  <svg viewBox="0 -960 960 960" width="24" height="24" class="cuki-svg">
+                    <g class="cuki-hover-target">
+                      <defs>
+                        <mask id="cuki-news-mask-idle">
+                          <rect x="-200" y="-1200" width="1400" height="1400" fill="white" />
+                          <rect class="cuki-hover-rect-header" x="160" y="-640" width="640" height="120" rx="20" fill="black" />
+                          <rect class="cuki-hover-rect-box" x="160" y="-440" width="280" height="240" rx="20" fill="black" />
+                          <rect class="cuki-hover-rect-line1" x="520" y="-440" width="280" height="80" rx="16" fill="black" />
+                          <rect class="cuki-hover-rect-line2" x="520" y="-280" width="280" height="80" rx="16" fill="black" />
+                        </mask>
+                      </defs>
+                      <path
+                        mask="url(#cuki-news-mask-idle)"
+                        d="M160-120q-33 0-56.5-23.5T80-200v-616q0-7 6-9.5t11 2.5l50 50 52-53q6-6 14-6t14 6l53 53 53-53q6-6 14-6t14 6l52 53 53-53q6-6 14-6t14 6l53 53 52-53q6-6 14-6t14 6l53 53 53-53q6-6 14-6t14 6l52 53 50-50q5-5 11-2.5t6 9.5v616q0 33-23.5 56.5T800-120H160Z"
+                        fill="currentColor"
+                      />
+                    </g>
+                  </svg>
+                </span>
+              </div>
+              <div slot="selected-icon" class="sidebar__nav-icon-wrap">
+                <span class="sidebar__icon-box" style="width: 24px; height: 24px">
+                  <svg viewBox="0 -960 960 960" width="24" height="24" class="cuki-svg">
+                    <g class="cuki-anim-news-squash">
+                      <defs>
+                        <mask id="cuki-news-mask-active">
+                          <rect x="-200" y="-1200" width="1400" height="1400" fill="white" />
+                          <rect class="cuki-rect-header" x="160" y="-640" width="640" height="120" rx="20" fill="black" />
+                          <rect class="cuki-rect-box" x="160" y="-440" width="280" height="240" rx="20" fill="black" />
+                          <rect class="cuki-rect-line1" x="520" y="-440" width="280" height="80" rx="16" fill="black" />
+                          <rect class="cuki-rect-line2" x="520" y="-280" width="280" height="80" rx="16" fill="black" />
+                        </mask>
+                      </defs>
+                      <path
+                        mask="url(#cuki-news-mask-active)"
+                        d="M160-120q-33 0-56.5-23.5T80-200v-616q0-7 6-9.5t11 2.5l50 50 52-53q6-6 14-6t14 6l53 53 53-53q6-6 14-6t14 6l52 53 53-53q6-6 14-6t14 6l53 53 52-53q6-6 14-6t14 6l53 53 53-53q6-6 14-6t14 6l52 53 50-50q5-5 11-2.5t6 9.5v616q0 33-23.5 56.5T800-120H160Z"
+                        fill="currentColor"
+                      />
+                    </g>
+                  </svg>
+                </span>
+              </div>
+              <span class="sidebar__nav-label" data-i18n="nav.news">News</span>
+            </m3e-nav-item>
+            <b id="newsletter-unread" class="sidebar__unread-badge" hidden></b>
+          </div>
+
+          <div class="sidebar__nav-slot">
+            <m3e-nav-item
+              class="sidebar__nav-item"
+              orientation="vertical"
+              data-tab="events"
+            >
+              <div slot="icon" class="sidebar__nav-icon-wrap">
+                <span class="sidebar__icon-box" style="width: 24px; height: 24px">
+                  <svg viewBox="0 -960 960 960" width="24" height="24" class="cuki-svg">
+                    <g class="cuki-hover-target">
+                      <path
+                        d="M200-80q-33 0-56.5-23.5T120-160v-560q0-33 23.5-56.5T200-800h40v-80h80v80h320v-80h80v80h40q33 0 56.5 23.5T840-720v560q0 33-23.5 56.5T760-80H200Zm0-80h560v-400H200v400Zm0-480h560v-80H200v80Zm0 0v-80 80Zm280 240q-17 0-28.5-11.5T440-440q0-17 11.5-28.5T480-480q17 0 28.5 11.5T520-440q0 17-11.5 28.5T480-400Zm-160 0q-17 0-28.5-11.5T280-440q0-17 11.5-28.5T320-480q17 0 28.5 11.5T360-440q0 17-11.5 28.5T320-400Zm320 0q-17 0-28.5-11.5T600-440q0-17 11.5-28.5T640-480q17 0 28.5 11.5T680-440q0 17-11.5 28.5T640-400ZM480-240q-17 0-28.5-11.5T440-280q0-17 11.5-28.5T480-320q17 0 28.5 11.5T520-280q0 17-11.5 28.5T480-240Zm-160 0q-17 0-28.5-11.5T280-280q0-17 11.5-28.5T320-320q17 0 28.5 11.5T360-280q0 17-11.5 28.5T320-240Zm320 0q-17 0-28.5-11.5T600-280q0-17 11.5-28.5T640-320q17 0 28.5 11.5T680-280q0 17-11.5 28.5T640-240Z"
+                        fill="currentColor"
+                      />
+                    </g>
+                  </svg>
+                </span>
+              </div>
+              <div slot="selected-icon" class="sidebar__nav-icon-wrap">
+                <span class="sidebar__icon-box" style="width: 24px; height: 24px">
+                  <svg viewBox="0 -960 960 960" width="24" height="24" class="cuki-svg">
+                    <g class="cuki-anim-home">
+                      <path
+                        d="M200-80q-33 0-56.5-23.5T120-160v-560q0-33 23.5-56.5T200-800h40v-80h80v80h320v-80h80v80h40q33 0 56.5 23.5T840-720v560q0 33-23.5 56.5T760-80H200Zm280-320q17 0 28.5-11.5T520-440q0-17-11.5-28.5T480-480q-17 0-28.5 11.5T440-440q0 17 11.5 28.5T480-400Zm-160 0q17 0 28.5-11.5T360-440q0-17-11.5-28.5T320-480q-17 0-28.5 11.5T280-440q0 17 11.5 28.5T320-400Zm320 0q17 0 28.5-11.5T680-440q0-17-11.5-28.5T640-480q-17 0-28.5 11.5T600-440q0 17 11.5 28.5T640-400ZM480-240q17 0 28.5-11.5T520-280q0-17-11.5-28.5T480-320q-17 0-28.5 11.5T440-280q0 17 11.5 28.5T480-240Zm-160 0q17 0 28.5-11.5T360-280q0-17-11.5-28.5T320-320q-17 0-28.5 11.5T280-280q0 17 11.5 28.5T320-240Zm320 0q17 0 28.5-11.5T680-280q0-17-11.5-28.5T640-320q-17 0-28.5 11.5T600-280q0 17 11.5 28.5T640-240ZM200-640h560v-80H200v80Z"
+                        fill="currentColor"
+                      />
+                    </g>
+                  </svg>
+                </span>
+              </div>
+              <span class="sidebar__nav-label" data-i18n="nav.events">Events</span>
+            </m3e-nav-item>
+          </div>
+        </nav>
+      </div>
+
+      <div class="sidebar__curve">
+        <svg
+          viewBox="0 0 92 64"
+          fill="none"
+          preserveAspectRatio="none"
+          class="sidebar__curve-svg"
+        >
+          <path
+            d="M 92 0 C 92 32 20 32 20 64 L 0 64 L 0 0 Z"
+            fill="var(--md-sys-color-surface-container-low)"
+          />
+        </svg>
+      </div>
+
+      <div class="sidebar__stem"></div>
     </div>
-    <button class="sidebar__btn sidebar__btn--config" id="config-btn">
-      <i class="fa-solid fa-gear" aria-hidden="true"></i>
-      <span data-i18n="nav.config">Config</span>
-    </button>
-    <div
-      class="sidebar__resizer"
-      id="sidebar-resizer"
-      role="separator"
-      aria-orientation="vertical"
-      aria-valuemin="200"
-      aria-valuemax="500"
-      aria-valuenow="280"
-      data-i18n-attr="aria-label:sidebar.resize,title:sidebar.resize"
-      aria-label="Resize sidebar"
-      title="Resize sidebar"
-      tabindex="0"
-    ></div>
   </aside>
 </template>
 <template id="tpl-context-menu">
@@ -2425,14 +2336,7 @@
 </template>
 <template id="tpl-release-notes-loading">
   <div class="weekbox-loading weekbox-loading--panel">
-    <l-hourglass
-      class="weekbox-hourglass"
-      size="28"
-      color="currentColor"
-      speed="1.75"
-      bg-opacity="0.12"
-      aria-hidden="true"
-    ></l-hourglass>
+    <m3e-loading-indicator class="weekbox-hourglass" variant="uncontained" style="--m3e-loading-indicator-container-size: 28px; --m3e-loading-indicator-active-indicator-size: 22px;" aria-hidden="true"></m3e-loading-indicator>
     <span data-i18n="engines.releaseNotesLoading">Loading release notes…</span>
   </div>
 </template>
@@ -2464,14 +2368,7 @@
 </template>
 <template id="tpl-grid-chunk-loader">
   <div class="chunk-loader" role="status" aria-live="polite">
-    <l-hourglass
-      class="weekbox-hourglass"
-      size="20"
-      color="currentColor"
-      speed="1.75"
-      bg-opacity="0.12"
-      aria-hidden="true"
-    ></l-hourglass>
+    <m3e-loading-indicator class="weekbox-hourglass" variant="uncontained" style="--m3e-loading-indicator-container-size: 20px; --m3e-loading-indicator-active-indicator-size: 16px;" aria-hidden="true"></m3e-loading-indicator>
     <span data-i18n="home.loadingMoreMods">Loading more mods...</span>
   </div>
 </template>
@@ -2491,14 +2388,7 @@
 </template>
 <template id="tpl-search-loading-item">
   <div class="dropdown-item" style="cursor: default">
-    <l-hourglass
-      class="weekbox-hourglass"
-      size="18"
-      color="currentColor"
-      speed="1.75"
-      bg-opacity="0.12"
-      aria-hidden="true"
-    ></l-hourglass>
+    <m3e-loading-indicator class="weekbox-hourglass" variant="uncontained" style="--m3e-loading-indicator-container-size: 18px; --m3e-loading-indicator-active-indicator-size: 14px;" aria-hidden="true"></m3e-loading-indicator>
     <span data-i18n="common.loading">Loading...</span>
   </div>
 </template>

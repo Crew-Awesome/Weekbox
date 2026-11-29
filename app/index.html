@@ -29,7 +29,17 @@
     <meta http-equiv="Expires" content="0" />
 
     <link rel="stylesheet" href="assets/fontawesome/css/all.min.css" />
-    <link rel="stylesheet" href="dist/bundle.css?v=63" />
+    <link rel="stylesheet" href="dist/bundle.css?v=64" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0"
+      rel="stylesheet"
+    />
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@m3e/web@2.13.7/dist/all.min.js"
+    ></script>
   </head>
   <body>
     <div
@@ -45,29 +55,33 @@
       ></div>
 
       <div class="startup-loading__bottom">
-        <div class="startup-loading__info">
-          <p id="startup-loading-label" class="startup-loading__label">
-            <span data-i18n="app.starting">Starting WeekBox</span>
-          </p>
-          <span
-            id="startup-loading-percentage"
-            class="startup-loading__percentage"
-            >0%</span
+        <div class="startup-loading__row">
+          <m3e-shape
+            id="startup-loading-shape"
+            class="startup-loading__shape"
+            name="12-sided-cookie"
           >
-        </div>
-        <div
-          class="startup-loading__progress-container"
-          role="progressbar"
-          data-i18n-attr="aria-label:app.startupProgress"
-          aria-label="WeekBox startup progress"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          aria-valuenow="0"
-        >
-          <div
-            id="startup-loading-progress"
-            class="startup-loading__progress-bar"
-          ></div>
+            <span
+              id="startup-loading-percentage"
+              class="startup-loading__percentage"
+              >0%</span
+            >
+          </m3e-shape>
+
+          <div class="startup-loading__progress-wrap">
+            <p id="startup-loading-label" class="startup-loading__label">
+              <span data-i18n="app.starting">Starting WeekBox</span>
+            </p>
+            <m3e-linear-progress-indicator
+              id="startup-loading-progress"
+              class="startup-loading__progress-bar"
+              variant="wavy"
+              value="0"
+              max="100"
+              data-i18n-attr="aria-label:app.startupProgress"
+              aria-label="WeekBox startup progress"
+            ></m3e-linear-progress-indicator>
+          </div>
         </div>
       </div>
     </div>
@@ -77,20 +91,21 @@
 
       <main class="app-layout__content" id="main-content">
         <div class="weekbox-loading weekbox-loading--section">
-          <l-hourglass
+          <m3e-loading-indicator
             class="weekbox-hourglass"
-            size="32"
-            color="currentColor"
-            speed="1.75"
-            bg-opacity="0.12"
+            variant="uncontained"
+            style="
+              --m3e-loading-indicator-container-size: 36px;
+              --m3e-loading-indicator-active-indicator-size: 28px;
+            "
             aria-hidden="true"
-          ></l-hourglass>
+          ></m3e-loading-indicator>
           <span data-i18n="app.loadingInterface">Loading interface…</span>
         </div>
       </main>
     </div>
 
     <script src="neutralino.js"></script>
-    <script type="module" src="dist/bundle.js?v=63"></script>
+    <script type="module" src="dist/bundle.js?v=64"></script>
   </body>
 </html>

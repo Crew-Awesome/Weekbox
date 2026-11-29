@@ -24,14 +24,12 @@ export function getGameBananaSource(mod) {
 export function loadingContent() {
   return `
     <div class="mod-settings-modal mod-settings-loading" role="status">
-      <l-hourglass
+      <m3e-loading-indicator
         class="weekbox-hourglass"
-        size="24"
-        color="currentColor"
-        speed="1.75"
-        bg-opacity="0.12"
+        variant="uncontained"
+        style="--m3e-loading-indicator-container-size: 28px; --m3e-loading-indicator-active-indicator-size: 22px;"
         aria-hidden="true"
-      ></l-hourglass>
+      ></m3e-loading-indicator>
       <span>${t("modSettings.loading")}</span>
     </div>`;
 }

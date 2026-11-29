@@ -1,10 +1,11 @@
 import { modModal } from "../modal/index.js";
 import { FS } from "../../../../backend/services/filesystem/index.js";
-import {
-  applyDominantColor,
-  hasCachedDominantColor,
-} from "../../../utils/media/extract-color.util.js";
 import { t } from "../../i18n/index.js";
+import {
+  createWeekboxCard,
+  enrichGameBananaModMeta,
+  formatCompactNumber,
+} from "../../components/weekboxCard.js";
 
 const engineLabelKeys = {
   vslice: "home.baseGame",
@@ -16,54 +17,15 @@ const engineLabelKeys = {
   executable: "home.executables",
 };
 
-function getModCountStat(mod) {
-  if (mod.source === "gamejolt") {
-    return [
-      "fa-solid fa-user-group",
-      Number(mod.followers || 0).toLocaleString(),
-    ];
-  }
-  const showDownloads = mod.source === "peo" || mod.source === "backstage";
-  return [
-    showDownloads ? "fa-solid fa-download" : "fa-solid fa-eye",
-    Number(
-      showDownloads ? mod.downloads || 0 : mod.views || 0,
-    ).toLocaleString(),
-  ];
-}
-
-function appendEngineIcon(indicator, mod, engine) {
-  let source = engine?.icon ? FS.getEngineIconSource(mod.engineId) : "";
-  if (mod.source === "backstage" && mod.engineName === "Kade Engine") {
-    source = "assets/icons/kade.png";
-  } else if (!source && mod.source === "backstage") {
-    source = mod.icon || "";
-  }
-  if (source) {
-    const image = document.createElement("img");
-    image.src = source;
-    image.alt = "";
-    image.onerror = () => {
-      image.remove();
-      const fallback = document.createElement("i");
-      fallback.className = "fa-solid fa-question-circle";
-      fallback.setAttribute("aria-hidden", "true");
-      indicator.appendChild(fallback);
-    };
-    indicator.appendChild(image);
-    return;
-  }
-  const defaultIcon = document.createElement("i");
-  defaultIcon.className = "fa-solid fa-question-circle";
-  defaultIcon.setAttribute("aria-hidden", "true");
-  indicator.appendChild(defaultIcon);
-}
-
-function createEngineIndicator(mod) {
+function resolveEngineInfo(mod) {
   if (mod.source === "gamejolt") return null;
   const engine = FS.getEngineDetails(mod.engineId);
-  const indicator = document.createElement("span");
-  indicator.className = "grid-engine-indicator";
+  let iconSource = engine?.icon ? FS.getEngineIconSource(mod.engineId) : "";
+  if (mod.source === "backstage" && mod.engineName === "Kade Engine") {
+    iconSource = "assets/icons/kade.png";
+  } else if (!iconSource && mod.source === "backstage") {
+    iconSource = mod.icon || "";
+  }
   const labelKey = engine
     ? engineLabelKeys[mod.engineId]
     : mod.source === "backstage" && mod.engineName
@@ -72,56 +34,31 @@ function createEngineIndicator(mod) {
   const engineName = labelKey
     ? t(labelKey)
     : mod.engineName || engine?.name || t("home.noEngine");
-  indicator.dataset.labelKey = labelKey || "";
-  indicator.dataset.label = engineName;
-  indicator.setAttribute("role", "img");
-  indicator.setAttribute("aria-label", engineName);
-  appendEngineIcon(indicator, mod, engine);
-  return indicator;
+  return { iconSource, engineName };
+}
+
+function createStatItem(iconName, valueText, titleText) {
+  const el = document.createElement("div");
+  el.className = "wb-card__stat";
+  if (titleText) el.title = titleText;
+  const icon = document.createElement("span");
+  icon.className = "material-symbols-outlined wb-card__stat-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = iconName;
+  const val = document.createElement("span");
+  val.className = "wb-card__stat-val";
+  val.textContent = valueText;
+  el.append(icon, val);
+  return { el, val };
 }
 
 export function createCard(mod, index) {
   const isPeo = mod.source === "peo";
-  const card = document.createElement("button");
-  card.type = "button";
-  card.className = "mod-card";
-  if (mod.source === "gamejolt") card.classList.add("mod-card--gamejolt");
-  card.dataset.modId = String(mod.id);
-  card.style.setProperty(
-    "--card-index",
-    String(Math.min(Number(index) || 0, 7)),
-  );
-  if (isPeo) card.classList.add("mod-card--no-author");
+  const isGameJolt =
+    mod.source === "gamejolt" || String(mod.id).startsWith("gamejolt:");
+  const engineInfo = resolveEngineInfo(mod);
 
-  const cardBg = document.createElement("div");
-  cardBg.className = "mod-card-bg";
-  card.appendChild(cardBg);
-
-  const imageContainer = document.createElement("div");
-  imageContainer.className = "mod-image-container";
-
-  const image = document.createElement("img");
-  image.className = "mod-image";
-  const targetImgSrc = mod.image || "assets/img/placeholder-mini.jpg";
-  const imageSources = [targetImgSrc, ...(mod.imageFallbacks || [])].filter(
-    (src, index, sources) => src && sources.indexOf(src) === index,
-  );
-  let imageSourceIndex = 0;
-  image.src = targetImgSrc;
-  image.alt = "";
-  image.loading = "lazy";
-  image.decoding = "async";
-  image.onerror = () => {
-    imageSourceIndex += 1;
-    if (imageSourceIndex < imageSources.length) {
-      image.src = imageSources[imageSourceIndex];
-      return;
-    }
-    image.onerror = null;
-    image.src = "assets/img/placeholder-mini.jpg";
-  };
-  imageContainer.appendChild(image);
-
+  const overlayNodes = [];
   const wipProgress = Number(mod.wip?.progress);
   const isWip =
     mod.source === "backstage" && (mod.categoryId === "wips" || mod.wip);
@@ -129,88 +66,93 @@ export function createCard(mod, index) {
     const badge = document.createElement("span");
     badge.className = "mod-wip-badge mod-wip-badge--card";
     badge.textContent = `WIP${Number.isFinite(wipProgress) ? ` ${wipProgress}%` : ""}`;
-    badge.setAttribute(
-      "aria-label",
-      Number.isFinite(wipProgress)
-        ? `Work in progress, ${wipProgress}% complete`
-        : "Work in progress",
+    overlayNodes.push(badge);
+  }
+
+  const statsBar = document.createElement("div");
+  statsBar.className = "wb-card__stats mod-stats";
+
+  let viewsStat = null;
+  let likesStat = null;
+  let downloadsStat = null;
+
+  if (isGameJolt) {
+    const followers = createStatItem(
+      "group",
+      formatCompactNumber(mod.followers || 0),
+      `${Number(mod.followers || 0).toLocaleString()} followers`,
     );
-    imageContainer.appendChild(badge);
-  }
-
-  const engineIndicator = createEngineIndicator(mod);
-
-  // Use color cache if available, or lightweight CORS color probe if not yet cached
-  if (hasCachedDominantColor(targetImgSrc)) {
-    applyDominantColor({ src: targetImgSrc }, card, {
-      alpha: 0.5,
-      fallback: "rgba(255, 255, 255, 0.08)",
-    });
-  } else {
-    let sameOriginImage = false;
-    try {
-      sameOriginImage =
-        new URL(targetImgSrc, window.location.href).origin ===
-        window.location.origin;
-    } catch {}
-    if (sameOriginImage) {
-      const colorProbe = new Image();
-      colorProbe.src = targetImgSrc;
-      applyDominantColor(colorProbe, card, {
-        alpha: 0.5,
-        fallback: "rgba(255, 255, 255, 0.08)",
-      });
-    } else {
-      card.style.setProperty("--card-color", "rgba(255, 255, 255, 0.08)");
+    statsBar.appendChild(followers.el);
+    if (mod.timeAgo) {
+      statsBar.appendChild(createStatItem("schedule", mod.timeAgo).el);
     }
-  }
-
-  const info = document.createElement("div");
-  info.className = "mod-info";
-  const details = document.createElement("div");
-  details.className = "home-card-details";
-
-  const title = document.createElement("h3");
-  title.className = "mod-title";
-  title.textContent = mod.title;
-
-  const author = document.createElement("p");
-  author.className = "mod-author";
-  author.dataset.i18n = "home.byAuthor";
-  author.dataset.i18nVars = JSON.stringify({ author: mod.author });
-  author.textContent = t("home.byAuthor", { author: mod.author });
-  details.appendChild(title);
-  if (!isPeo) details.appendChild(author);
-
-  const stats = document.createElement("div");
-  stats.className = "mod-stats";
-
-  const cardStats = [["fa-regular fa-clock", mod.timeAgo]];
-  if (mod.source === "gamejolt") {
-    cardStats.push([
-      "fa-solid fa-user-group",
-      Number(mod.followers || 0).toLocaleString(),
-    ]);
   } else {
-    cardStats.push([
-      "fa-solid fa-heart",
-      Number(mod.likes || 0).toLocaleString(),
-    ]);
-    cardStats.push(getModCountStat(mod));
+    viewsStat = createStatItem(
+      "visibility",
+      formatCompactNumber(mod.views || 0),
+      `${Number(mod.views || 0).toLocaleString()} views`,
+    );
+    likesStat = createStatItem(
+      "favorite",
+      formatCompactNumber(mod.likes || 0),
+      `${Number(mod.likes || 0).toLocaleString()} likes`,
+    );
+    downloadsStat = createStatItem(
+      "download",
+      formatCompactNumber(mod.downloads || 0),
+      `${Number(mod.downloads || 0).toLocaleString()} downloads`,
+    );
+    statsBar.append(viewsStat.el, likesStat.el, downloadsStat.el);
   }
-  cardStats.forEach(([icon, value]) => {
-    const stat = document.createElement("span");
-    const iconElement = document.createElement("i");
-    iconElement.className = icon;
-    iconElement.setAttribute("aria-hidden", "true");
-    stat.append(iconElement, document.createTextNode(` ${value}`));
-    stats.appendChild(stat);
+
+  const cardCtrl = createWeekboxCard({
+    title: mod.title || "",
+    description: mod.description || mod.subtitle || "",
+    thumbnail: mod.image || "assets/img/placeholder-mini.jpg",
+    thumbnailFallbacks: mod.imageFallbacks || [],
+    icon: engineInfo?.iconSource || "",
+    iconTooltip: engineInfo?.engineName || "",
+    showNotch: Boolean(engineInfo),
+    author: isPeo ? "" : mod.author || "",
+    authorAvatar: mod.authorAvatar || mod.userPfp || "",
+    showAuthor: !isPeo,
+    overlayNodes,
+    footerNode: statsBar,
+    className: `mod-card${isGameJolt ? " mod-card--gamejolt" : ""}${isPeo ? " mod-card--no-author" : ""}`,
+    onClick: () => modModal.open(mod.id),
   });
 
-  info.append(details, stats);
-  card.append(imageContainer, info);
-  if (engineIndicator) card.insertBefore(engineIndicator, info);
-  card.addEventListener("click", () => modModal.open(mod.id));
+  const { card } = cardCtrl;
+  card.dataset.modId = String(mod.id);
+  card.style.setProperty(
+    "--card-index",
+    String(Math.min(Number(index) || 0, 7)),
+  );
+
+  if (!mod.source || mod.source === "gamebanana") {
+    enrichGameBananaModMeta(mod.id, (meta) => {
+      if (!card.isConnected) return;
+      if (meta.description) cardCtrl.setDescription(meta.description);
+      if (meta.author || meta.authorAvatar) {
+        cardCtrl.setAuthor(
+          meta.author || mod.author,
+          meta.authorAvatar || mod.authorAvatar,
+        );
+      }
+      if (viewsStat && meta.views > 0) {
+        viewsStat.val.textContent = formatCompactNumber(meta.views);
+        viewsStat.el.title = `${meta.views.toLocaleString()} views`;
+      }
+      if (likesStat && meta.likes > 0) {
+        likesStat.val.textContent = formatCompactNumber(meta.likes);
+        likesStat.el.title = `${meta.likes.toLocaleString()} likes`;
+      }
+      if (downloadsStat) {
+        downloadsStat.val.textContent = formatCompactNumber(meta.downloads);
+        downloadsStat.el.title = `${meta.downloads.toLocaleString()} downloads`;
+      }
+    });
+  }
 
   return card;
 }

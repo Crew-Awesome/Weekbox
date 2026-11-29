@@ -3,3 +3,4 @@
 @import "./layout/index-module.css";
 @import "./components/index-module.css";
 @import "./views/index-module.css";
+@import "./components/card/card.css";

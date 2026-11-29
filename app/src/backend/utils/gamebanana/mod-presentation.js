@@ -42,7 +42,9 @@ export function toGridMod(mod, getEngineId) {
   return {
     id: mod._idRow,
     title: mod._sName,
+    description: mod._sDescription || "",
     author: mod._aSubmitter?._sName || "Unknown",
+    authorAvatar: mod._aSubmitter?._sAvatarUrl || "",
     gameId: Number(mod._aGame?._idRow || mod._idGame || 0),
     image: getImageUrl(mod),
     likes: mod._nLikeCount || 0,
