@@ -1,13 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
     <id>com.immalloy.weekbox.app</id>
-    <launchable type="desktop-id">com.immalloy.weekbox.app.desktop</launchable>
+    <metadata_license>CC0-1.0</metadata_license>
+    <project_license>MIT</project_license>
     <name>Weekbox</name>
+    <summary>A launcher for Friday Night Funkin' instances</summary>
+    <description>
+        <p>WeekBox is an open-source desktop launcher for finding, installing, and managing mods and engines for Friday Night Funkin' (FNF) on your computer.</p>
+    </description>
+    <launchable type="desktop-id">com.immalloy.weekbox.app.desktop</launchable>
+    <url type="homepage">https://weekbox.immalloy.com/</url>
+    <url type="bugtracker">https://github.com/Crew-Awesome/Weekbox/issues</url>
     <developer id="com.immalloy.me">
         <name>ImMalloy</name>
     </developer>
-    <content_rating type="oars-1.1">
-    </content_rating>
+    <content_rating type="oars-1.1"/>
     <keywords>
         <keyword>fnf</keyword>
         <keyword>launcher</keyword>
@@ -21,38 +28,26 @@
     <recommends>
         <display_length compare="ge">360</display_length>
     </recommends>
-    <summary>A launcher for Friday Night Funkin' instances.</summary>
-
-    <metadata_license>MIT</metadata_license>
-    <project_license>MIT</project_license>
-    <url type="homepage">https://weekbox.immalloy.com/</url>
-
     <supports>
         <control>pointing</control>
         <control>keyboard</control>
         <control>touch</control>
     </supports>
-
-    <description>
-        <p>
-            A Re-Imagined Original FNF Mod Launcher
-        </p>
-    </description>
     <screenshots>
         <screenshot type="default">
-            <image>https://github.com/Crew-Awesome/Weekbox/raw/main/docs/screenshots/home.png</image>
+            <image>https://raw.githubusercontent.com/Crew-Awesome/Weekbox/main/docs/screenshots/home.png</image>
             <caption>Home: browse mods.</caption>
         </screenshot>
         <screenshot type="default">
-            <image>https://github.com/Crew-Awesome/Weekbox/raw/main/docs/screenshots/mod-details.png</image>
+            <image>https://raw.githubusercontent.com/Crew-Awesome/Weekbox/main/docs/screenshots/mod-details.png</image>
             <caption>Mods: mod details.</caption>
         </screenshot>
         <screenshot type="default">
-            <image>https://github.com/Crew-Awesome/Weekbox/raw/main/docs/screenshots/engine-release-notes.png</image>
+            <image>https://raw.githubusercontent.com/Crew-Awesome/Weekbox/main/docs/screenshots/engine-release-notes.png</image>
             <caption>Engines: read release notes and launch an engine.</caption>
         </screenshot>
         <screenshot type="default">
-            <image>https://github.com/Crew-Awesome/Weekbox/raw/main/docs/screenshots/newsletter.png</image>
+            <image>https://raw.githubusercontent.com/Crew-Awesome/Weekbox/main/docs/screenshots/newsletter.png</image>
             <caption>Newsletter: read WeekBox news and updates.</caption>
         </screenshot>
     </screenshots>
@@ -95,11 +90,10 @@
         </release>
         <release version="2.6.4" date="2026-10-25" >
             <description>
-            <ul>
-                <li>...</li>
-            </ul>
+                <ul>
+                    <li>...</li>
+                </ul>
             </description>
         </release>
     </releases>
-    <update_contact>...</update_contact>
 </component>

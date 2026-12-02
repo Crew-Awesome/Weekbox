@@ -42,8 +42,6 @@ modules:
     sources:
       - type: dir
         path: .
-      - type: file
-        path: com.immalloy.weekbox.app.manifest.xml
 
     build-commands:
       - rm -rf node_modules
@@ -69,4 +67,4 @@ modules:
           fi
         done
 
-      - install -Dm644 com.immalloy.weekbox.app.manifest.xml /app/share/metainfo/com.immalloy.weekbox.app.manifest.xml
+      - install -Dm644 packaging/linux/com.immalloy.weekbox.app.metainfo.xml /app/share/metainfo/com.immalloy.weekbox.app.metainfo.xml

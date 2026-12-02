@@ -188,6 +188,31 @@ jobs:
       - name: Build Linux packages
         run: npm run build && npm run package:linux
 
+      - name: Install AppStream metadata and align desktop ID
+        run: |
+          set -euo pipefail
+          apps=dist/packages/WeekBox.AppDir/usr/share/applications
+
+          if [ ! -f "$apps/com.immalloy.weekbox.app.desktop" ]; then
+            existing=$(find "$apps" -maxdepth 1 -name '*.desktop' | head -n1)
+            [ -n "$existing" ] || { echo "No .desktop file in AppDir"; exit 1; }
+            mv "$existing" "$apps/com.immalloy.weekbox.app.desktop"
+          fi
+
+          sed -i 's/^Icon=.*/Icon=com.immalloy.weekbox.app/' "$apps/com.immalloy.weekbox.app.desktop"
+          sed -i 's#^Exec=.*#Exec=weekbox %u#' "$apps/com.immalloy.weekbox.app.desktop"
+
+          rm -f dist/packages/WeekBox.AppDir/usr/share/metainfo/weekbox.* || true
+
+          install -Dm644 packaging/linux/com.immalloy.weekbox.app.metainfo.xml \
+            dist/packages/WeekBox.AppDir/usr/share/metainfo/com.immalloy.weekbox.app.metainfo.xml
+
+      - name: Validate AppStream metadata
+        run: |
+          sudo apt-get install -y appstream
+          appstreamcli validate --no-net \
+            dist/packages/WeekBox.AppDir/usr/share/metainfo/com.immalloy.weekbox.app.metainfo.xml
+
       - name: Install AppImage tooling
         run: |
           curl --fail --location https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage --output "$RUNNER_TEMP/appimagetool"
