@@ -53,7 +53,7 @@ jobs:
           & $iscc.FullName /DMyAppVersion=$version installer\weekbox.iss
 
       - name: Upload installer artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: weekbox-installer
           path: dist/installer
@@ -89,7 +89,7 @@ jobs:
           pkgbuild --component dist/packages/WeekBox.app --install-location /Applications "dist/release-assets/WeekBox-$version-macos-universal.pkg"
 
       - name: Upload macOS package artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: weekbox-macos-packages
           path: dist/release-assets
@@ -146,7 +146,7 @@ jobs:
             flatpak build-bundle $(pwd)/flatpak-repo $(pwd)/dist/release-assets/weekbox.flatpak com.immalloy.weekbox.app
 
       - name: Upload Linux package artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: weekbox-linux-packages
           path: dist/release-assets
