@@ -1,13 +1,13 @@
 import { FS } from "../../../backend/services/filesystem/index.js";
-import { toastSystem } from "../toasts/toastSystem.js";
+import { getModFolderName } from "../../../backend/services/filesystem/path.util.js";
+import { modBookmarks } from "../../../backend/core/state/mod-bookmarks.service.js";
+import { modFavorites } from "../../../backend/core/state/mod-favorites.service.js";
+import { formatBytes } from "../../../backend/utils/peo/formatters.js";
 import { modCatalogService } from "../../../backend/services/mod-catalog.service.js";
-import { getEngineLaunchBehavior } from "../../../backend/config/engines.config.js";
-import { applyDominantColor } from "../../utils/media/extract-color.util.js";
 import { engineUpdateModal } from "../engines/engineUpdateModal.js";
 import { modManagerTemplates } from "./templates.js";
-import { createHourglass } from "../hourglass.js";
 import { loadModCardImage, releaseModCardImage } from "./modImageLoader.js";
-import { modSettingsModal } from "./modSettingsModal.js";
+import { modModal } from "../home/modal/index.js";
 import {
   replaceProcessExitListener,
   syncLaunchButton,
@@ -149,94 +149,126 @@ function resolveManagerEngineNotch(mod, isExecutable, hasEngine, engine) {
   };
 }
 
-function createModManagerCard(mod, standaloneModIds, enginesById) {
-  const context = getCardEngineContext(mod, standaloneModIds, enginesById);
-  const { isExecutable, hasEngine, engine } = context;
-  const isUnassigned = !isExecutable && !hasEngine;
-  const eyeIcon = mod.hidden ? "fa-eye-slash" : "fa-eye";
+function formatModDate(value) {
+  if (!value) return "";
+  const numeric = Number(value);
+  const date = Number.isFinite(numeric)
+    ? new Date(numeric < 10_000_000_000 ? numeric * 1000 : numeric)
+    : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(date);
+}
 
-  const launchAsStandalone = isExecutable;
-  const launchKind = launchAsStandalone ? "standalone" : "engine";
-  const launchEngineId = engine?.id || (launchAsStandalone ? "" : mod.engineId || "");
-  const launchEngineVersion =
-    engine?.version || (launchAsStandalone ? "" : mod.engineVersion || "");
-  const launchLabel =
-    launchAsStandalone ||
-    getEngineLaunchBehavior(mod.engineId)?.scope === "exclusive-mod"
-      ? t("modManager.launchMod")
-      : t("modManager.launchEngine");
+function buildManagerMetaRow(mod) {
+  const metaRow = document.createElement("div");
+  metaRow.className = "wb-card__meta-row";
 
-  const notch = resolveManagerEngineNotch(mod, isExecutable, hasEngine, engine);
+  const sizeEl = document.createElement("div");
+  sizeEl.className = "wb-card__meta-item";
+  sizeEl.innerHTML = `<span class="material-symbols-rounded wb-card__meta-icon wb-card__meta-icon--primary" aria-hidden="true">folder_zip</span><span>${mod.fileSize > 0 ? formatBytes(mod.fileSize) : "--"}</span>`;
+  metaRow.appendChild(sizeEl);
 
+  const dateText = formatModDate(
+    mod.installedAt || mod.addedAt || mod.lastPlayedAt,
+  );
+  if (dateText) {
+    const dateEl = document.createElement("div");
+    dateEl.className = "wb-card__meta-item wb-card__meta-date";
+    dateEl.innerHTML = `<span class="material-symbols-rounded wb-card__meta-icon" aria-hidden="true">calendar_today</span><span>${dateText}</span>`;
+    metaRow.appendChild(dateEl);
+  }
+  return metaRow;
+}
+
+function buildManagerActionButtons(mod, launchInfo, isUnassigned) {
   const actionsBar = document.createElement("div");
   actionsBar.className = "wb-card__manager-actions mod-manager-actions";
 
   const launchBtn = document.createElement("button");
   launchBtn.type = "button";
   launchBtn.className = "wb-card__play-btn mod-manager-launch-btn";
-  launchBtn.dataset.launchKind = launchKind;
+  launchBtn.dataset.launchKind = launchInfo.launchKind;
   launchBtn.dataset.modId = String(mod.id);
-  launchBtn.dataset.engineId = String(launchEngineId);
-  launchBtn.dataset.engineVersion = String(launchEngineVersion);
-  launchBtn.dataset.launchLabel = launchLabel;
+  launchBtn.dataset.engineId = String(launchInfo.launchEngineId);
+  launchBtn.dataset.engineVersion = String(launchInfo.launchEngineVersion);
+  launchBtn.dataset.launchLabel = launchInfo.launchLabel;
   launchBtn.dataset.modName = mod.name || "";
-  launchBtn.setAttribute("aria-label", `${launchLabel} ${mod.name || ""}`);
+  launchBtn.setAttribute(
+    "aria-label",
+    `${launchInfo.launchLabel} ${mod.name || ""}`,
+  );
   if (mod.hidden || isUnassigned) launchBtn.disabled = true;
-  launchBtn.innerHTML = `<i class="fa-solid fa-play" aria-hidden="true"></i><span>${launchLabel}</span>`;
+  launchBtn.innerHTML = `<span class="material-symbols-rounded" aria-hidden="true">play_arrow</span><span>${launchInfo.launchLabel}</span>`;
 
   const visBtn = document.createElement("button");
   visBtn.type = "button";
-  visBtn.className = "wb-card__icon-btn mod-action-btn mod-manager-vis-btn";
+  visBtn.className = `wb-card__icon-btn mod-action-btn mod-manager-vis-btn${mod.hidden ? "" : " is-visible"}`;
   visBtn.dataset.i18nAttr =
     "title:modManager.toggleVisibility,aria-label:modManager.toggleVisibility";
   visBtn.title = t("modManager.toggleVisibility");
   visBtn.setAttribute("aria-label", t("modManager.toggleVisibility"));
-  visBtn.innerHTML = `<i class="fa-solid ${eyeIcon}" aria-hidden="true"></i>`;
+  visBtn.innerHTML = `<span class="material-symbols-rounded" aria-hidden="true">${mod.hidden ? "visibility_off" : "visibility"}</span>`;
 
-  const settingsBtn = document.createElement("button");
-  settingsBtn.type = "button";
-  settingsBtn.className =
-    "wb-card__icon-btn mod-action-btn mod-manager-settings-btn";
-  settingsBtn.dataset.i18nAttr = "title:modManager.settings";
-  settingsBtn.title = t("modManager.settings");
-  settingsBtn.setAttribute("aria-label", `Open settings for ${mod.name || ""}`);
-  settingsBtn.innerHTML = '<i class="fa-solid fa-gear" aria-hidden="true"></i>';
+  const folderBtn = document.createElement("button");
+  folderBtn.type = "button";
+  folderBtn.className = "wb-card__icon-btn mod-action-btn mod-manager-folder-btn";
+  folderBtn.title = t("modManager.openFolder") !== "modManager.openFolder"
+    ? t("modManager.openFolder")
+    : "Open folder in File Explorer";
+  folderBtn.setAttribute("aria-label", folderBtn.title);
+  folderBtn.innerHTML =
+    '<span class="material-symbols-rounded" aria-hidden="true">folder_open</span>';
 
-  const deleteBtn = document.createElement("button");
-  deleteBtn.type = "button";
-  deleteBtn.className =
-    "wb-card__icon-btn wb-card__icon-btn--danger mod-action-btn mod-manager-delete-btn";
-  deleteBtn.dataset.id = String(mod.id);
-  deleteBtn.dataset.i18nAttr =
-    "title:modManager.delete,aria-label:modManager.delete";
-  deleteBtn.title = t("modManager.delete");
-  deleteBtn.setAttribute("aria-label", t("modManager.delete"));
-  deleteBtn.innerHTML = '<i class="fa-solid fa-trash" aria-hidden="true"></i>';
+  actionsBar.append(launchBtn, visBtn, folderBtn);
+  return { actionsBar, launchBtn, visBtn, folderBtn };
+}
 
-  actionsBar.append(launchBtn, visBtn, settingsBtn, deleteBtn);
+function attachManagerCardMeta(mod, card, cardCtrl) {
+  const gbId =
+    mod.providerSource === "gamebanana" || !mod.providerSource
+      ? mod.providerId || mod.id
+      : null;
+  if (!gbId) return;
 
-  const cardCtrl = createWeekboxCard({
-    title: mod.name || "",
-    description: mod.description || "",
-    deferThumbnail: true,
-    icon: notch.icon,
-    iconTooltip: notch.tooltip,
-    showNotch: true,
-    author: mod.author || "",
-    authorAvatar: mod.authorAvatar || mod.userPfp || "",
-    showAuthor: true,
-    isDimmed: Boolean(mod.hidden),
-    footerNode: actionsBar,
-    className: "mod-manager-card",
-    extraImgClass: "mod-manager-cover",
-  });
+  const loadMeta = () => {
+    enrichGameBananaModMeta(gbId, (meta) => {
+      if (!card.isConnected) return;
+      if (meta.description) cardCtrl.setDescription(meta.description);
+      if (meta.author || meta.authorAvatar) {
+        cardCtrl.setAuthor(
+          meta.author || mod.author,
+          meta.authorAvatar || mod.authorAvatar,
+        );
+      }
+    });
+  };
+  if (cardMetaObserver) {
+    pendingCardMetaCallbacks.set(card, loadMeta);
+    cardMetaObserver.observe(card);
+  } else {
+    loadMeta();
+  }
+}
 
+function resolveManagerLaunchInfo(mod, isExecutable, engine) {
+  return {
+    launchKind: isExecutable ? "standalone" : "engine",
+    launchEngineId: engine?.id || (isExecutable ? "" : mod.engineId || ""),
+    launchEngineVersion:
+      engine?.version || (isExecutable ? "" : mod.engineVersion || ""),
+    launchLabel: "Play",
+  };
+}
+
+function finalizeManagerCardElement(mod, cardCtrl, isUnassigned) {
   const { card } = cardCtrl;
+  const tags = Array.isArray(mod.tags) ? mod.tags.map((tag) => `#${tag}`) : [];
   card.dataset.modId = String(mod.id);
-  card.dataset.modSearch = [
-    mod.name,
-    ...(Array.isArray(mod.tags) ? mod.tags.map((tag) => `#${tag}`) : []),
-  ]
+  card.dataset.modSearch = [mod.name, ...tags]
     .filter(Boolean)
     .join(" ")
     .toLocaleLowerCase();
@@ -248,31 +280,7 @@ function createModManagerCard(mod, standaloneModIds, enginesById) {
   card.classList.toggle("is-unassigned", isUnassigned);
   card.classList.add("is-cover-loading");
 
-  const gbId =
-    mod.providerSource === "gamebanana" || !mod.providerSource
-      ? mod.providerId || mod.id
-      : null;
-  if (gbId) {
-    const loadMeta = () => {
-      enrichGameBananaModMeta(gbId, (meta) => {
-        if (!card.isConnected) return;
-        if (meta.description) cardCtrl.setDescription(meta.description);
-        if (meta.author || meta.authorAvatar) {
-          cardCtrl.setAuthor(
-            meta.author || mod.author,
-            meta.authorAvatar || mod.authorAvatar,
-          );
-        }
-      });
-    };
-    if (cardMetaObserver) {
-      pendingCardMetaCallbacks.set(card, loadMeta);
-      cardMetaObserver.observe(card);
-    } else {
-      loadMeta();
-    }
-  }
-
+  attachManagerCardMeta(mod, card, cardCtrl);
   loadModCardImage({
     mod,
     card,
@@ -292,15 +300,60 @@ function createModManagerCard(mod, standaloneModIds, enginesById) {
       if (imageEl?.src) cardCtrl.setHoverColorFromUrl(imageEl.src);
     },
   });
+}
+
+function createModManagerCard(mod, standaloneModIds, enginesById, onSelectMod) {
+  const { isExecutable, hasEngine, engine } = getCardEngineContext(
+    mod,
+    standaloneModIds,
+    enginesById,
+  );
+  const isUnassigned = !isExecutable && !hasEngine;
+  const launchInfo = resolveManagerLaunchInfo(mod, isExecutable, engine);
+
+  const footerWrap = document.createElement("div");
+  footerWrap.className = "wb-card__footer-stack";
+  const { actionsBar, launchBtn, visBtn, folderBtn } =
+    buildManagerActionButtons(mod, launchInfo, isUnassigned);
+  footerWrap.append(buildManagerMetaRow(mod), actionsBar);
+
+  const notch = resolveManagerEngineNotch(mod, isExecutable, hasEngine, engine);
+  const isBookmarked = modBookmarks.has({
+    id: mod.originalId || mod.providerId || mod.id,
+    source: mod.providerSource || "gamebanana",
+  });
+  const isFavorite = modFavorites.has(mod);
+
+  const cardCtrl = createWeekboxCard({
+    title: mod.name || "",
+    description: mod.description || "",
+    deferThumbnail: true,
+    icon: notch.icon,
+    iconTooltip: notch.tooltip,
+    hasWarning: isUnassigned,
+    warningTooltip: isUnassigned ? t("import.unassigned") : "",
+    showNotch: true,
+    isFavorite,
+    isBookmarked,
+    author: mod.author || "",
+    authorAvatar: mod.authorAvatar || mod.userPfp || "",
+    showAuthor: true,
+    isDimmed: Boolean(mod.hidden),
+    footerNode: footerWrap,
+    className: "mod-manager-card",
+    extraImgClass: "mod-manager-cover",
+    onClick: () => onSelectMod?.(mod, isExecutable),
+  });
+
+  finalizeManagerCardElement(mod, cardCtrl, isUnassigned);
 
   return {
-    card,
+    card: cardCtrl.card,
     engine,
     isExecutable,
-    launchAsStandalone,
+    launchAsStandalone: isExecutable,
     launchBtn,
-    deleteBtn,
-    settingsBtn,
+    folderBtn,
     visBtn,
   };
 }
@@ -309,21 +362,15 @@ function bindModManagerCardActions({
   context,
   mod,
   getAllMods,
-  installedEngines,
-  gridContainer,
-  onModDeleted,
-  onSettingsSaved,
   refreshLaunchButtons,
   refreshChangeButtons,
 }) {
   const {
     card,
     engine,
-    isExecutable,
     launchAsStandalone,
     launchBtn,
-    deleteBtn,
-    settingsBtn,
+    folderBtn,
     visBtn,
   } = context;
   launchBtn.addEventListener("click", async () => {
@@ -356,69 +403,11 @@ function bindModManagerCardActions({
     }
   });
 
-  deleteBtn.addEventListener("click", async () => {
-    if (FS.isModLockedForChanges(mod, getAllMods())) return;
-    deleteBtn.disabled = true;
-    deleteBtn.innerHTML = modManagerTemplates.deleteSpinner();
-    try {
-      await FS.removeInstalledMod(mod.id);
-      onModDeleted(mod.id);
-      card.style.transform = "scale(0.8) translateY(10px)";
-      card.style.opacity = "0";
-      setTimeout(() => {
-        if (!card.isConnected || !gridContainer.isConnected) return;
-        card.remove();
-        if (gridContainer.children.length === 0 && gridContainer.parentNode) {
-          gridContainer.outerHTML = modManagerTemplates.emptyState(
-            t("modManager.noModsInstalled"),
-          );
-        }
-      }, 300);
-      document.dispatchEvent(
-        new CustomEvent("mods-updated", {
-          detail: { source: "mod-manager", action: "deleted", modId: mod.id },
-        }),
-      );
-    } catch (error) {
-      console.error(
-        `[WeekBox] Could not delete mod ${mod.id} (${mod.name})`,
-        error,
-      );
-      const toastId = `mod-delete-error-${String(mod.id).replace(
-        /[^a-z0-9_-]/gi,
-        "_",
-      )}`;
-      toastSystem.show(toastId, {
-        title: t("modManager.errorRemovingMod"),
-        message: error?.message || t("modManager.errorRemovingMod"),
-        badgeHtml: '<i class="fa-solid fa-xmark" aria-hidden="true"></i>',
-        showProgress: false,
-        duration: 10000,
-      });
-      toastSystem.setState(toastId, "error", {
-        badgeHtml: '<i class="fa-solid fa-xmark" aria-hidden="true"></i>',
-      });
-      deleteBtn.disabled = false;
-      deleteBtn.innerHTML = modManagerTemplates.deleteIcon();
-    }
-  });
-
-  settingsBtn.addEventListener("click", async () => {
-    if (settingsBtn.disabled) return;
-    settingsBtn.disabled = true;
-    settingsBtn.replaceChildren(createHourglass(18));
-    try {
-      await modSettingsModal.open({
-        mod,
-        isExecutable,
-        installedEngines,
-        onSaved: onSettingsSaved,
-        readOnly: false,
-        fileLocked: FS.isModLockedForChanges(mod, getAllMods()),
-      });
-    } finally {
-      settingsBtn.disabled = false;
-      settingsBtn.innerHTML = '<i class="fa-solid fa-gear"></i>';
+  folderBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const folderName = getModFolderName(mod);
+    if (folderName && FS.modsPath && typeof Neutralino !== "undefined") {
+      void Neutralino.os.open(`${FS.modsPath}/${folderName}`);
     }
   });
 
@@ -428,11 +417,13 @@ function bindModManagerCardActions({
     const isNowHidden = !mod.hidden;
     mod.hidden = isNowHidden;
     card.classList.toggle("is-hidden", isNowHidden);
+    card.classList.toggle("wb-card--dimmed", isNowHidden);
     launchBtn.disabled = isNowHidden;
-    card.style.opacity = isNowHidden ? "0.5" : "1";
-    visBtn.querySelector("i").className = isNowHidden
-      ? "fa-solid fa-eye-slash"
-      : "fa-solid fa-eye";
+    visBtn.classList.toggle("is-visible", !isNowHidden);
+    const visIcon = visBtn.querySelector(".material-symbols-rounded");
+    if (visIcon) {
+      visIcon.textContent = isNowHidden ? "visibility_off" : "visibility";
+    }
     try {
       await FS.setModHidden(mod.id, isNowHidden);
       document.dispatchEvent(
@@ -443,11 +434,12 @@ function bindModManagerCardActions({
     } catch {
       mod.hidden = !isNowHidden;
       card.classList.toggle("is-hidden", mod.hidden);
+      card.classList.toggle("wb-card--dimmed", mod.hidden);
       launchBtn.disabled = mod.hidden;
-      card.style.opacity = mod.hidden ? "0.5" : "1";
-      visBtn.querySelector("i").className = mod.hidden
-        ? "fa-solid fa-eye-slash"
-        : "fa-solid fa-eye";
+      visBtn.classList.toggle("is-visible", !mod.hidden);
+      if (visIcon) {
+        visIcon.textContent = mod.hidden ? "visibility_off" : "visibility";
+      }
     } finally {
       visBtn.disabled = false;
     }
@@ -500,21 +492,8 @@ export const cardRenderer = {
         if (!mod) return;
         const locked = FS.isModLockedForChanges(mod, currentAllMods);
         const message = t("modManager.closeEngineBeforeChange");
-        const deleteBtn = card.querySelector(".mod-manager-delete-btn");
-        const settingsBtn = card.querySelector(".mod-manager-settings-btn");
         const visibilityBtn = card.querySelector(".mod-manager-vis-btn");
-        if (!deleteBtn || !settingsBtn || !visibilityBtn) return;
-        deleteBtn.disabled = locked;
-        deleteBtn.title = locked ? message : t("modManager.delete");
-        deleteBtn.setAttribute(
-          "aria-label",
-          locked ? message : t("modManager.delete"),
-        );
-        settingsBtn.disabled = false;
-        settingsBtn.title = locked
-          ? t("modManager.settingsReadOnly")
-          : t("modManager.settings");
-        settingsBtn.setAttribute("aria-label", settingsBtn.title);
+        if (!visibilityBtn) return;
         visibilityBtn.disabled = locked;
         visibilityBtn.title = locked
           ? message
@@ -577,15 +556,21 @@ export const cardRenderer = {
     };
 
     const makeCard = (mod, index) => {
-      const context = createModManagerCard(mod, standaloneModIds, enginesById);
+      const context = createModManagerCard(
+        mod,
+        standaloneModIds,
+        enginesById,
+        (selectedMod, isExe) =>
+          modModal.openInstalled(selectedMod, {
+            isExecutable: isExe,
+            installedEngines,
+            onUpdated: onSettingsSaved,
+          }),
+      );
       bindModManagerCardActions({
         context,
         mod,
         getAllMods: () => currentAllMods,
-        installedEngines,
-        gridContainer,
-        onModDeleted,
-        onSettingsSaved,
         refreshLaunchButtons,
         refreshChangeButtons,
       });

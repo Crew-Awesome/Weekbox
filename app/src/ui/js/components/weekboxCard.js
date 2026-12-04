@@ -45,6 +45,37 @@ export function formatCompactNumber(value) {
   return num.toLocaleString();
 }
 
+function parseGameBananaRecord(rec) {
+  return {
+    title: rec._sName || "",
+    description: htmlToPlainText(rec._sDescription || rec._sText || ""),
+    likes: Number(rec._nLikeCount || 0),
+    views: Number(rec._nViewCount || 0),
+    downloads: Number(rec._nDownloadCount || 0),
+    author: rec._aSubmitter?._sName || "",
+    authorAvatar: rec._aSubmitter?._sAvatarUrl || "",
+  };
+}
+
+function storeGameBananaRecords(records, chunk) {
+  const byId = new Map();
+  for (const rec of records) {
+    if (!rec?._idRow) continue;
+    const key = String(rec._idRow);
+    const parsed = parseGameBananaRecord(rec);
+    if (metaCache.size >= 400) {
+      const oldest = metaCache.keys().next().value;
+      if (oldest) metaCache.delete(oldest);
+    }
+    metaCache.set(key, parsed);
+    byId.set(key, parsed);
+  }
+  for (const [id, callbacks] of chunk) {
+    const data = byId.get(id);
+    if (data) callbacks.forEach((cb) => cb(data));
+  }
+}
+
 async function flushGameBananaMetaBatch() {
   batchTimer = null;
   const entries = [...pendingMeta.entries()];
@@ -59,31 +90,7 @@ async function flushGameBananaMetaBatch() {
       const response = await nativeFetch(url);
       if (!response?.ok) continue;
       const records = await response.json();
-      if (!Array.isArray(records)) continue;
-      const byId = new Map();
-      for (const rec of records) {
-        if (rec?._idRow) {
-          const parsed = {
-            title: rec._sName || "",
-            description: htmlToPlainText(rec._sDescription || rec._sText || ""),
-            likes: Number(rec._nLikeCount || 0),
-            views: Number(rec._nViewCount || 0),
-            downloads: Number(rec._nDownloadCount || 0),
-            author: rec._aSubmitter?._sName || "",
-            authorAvatar: rec._aSubmitter?._sAvatarUrl || "",
-          };
-          if (metaCache.size >= 400) {
-            const oldest = metaCache.keys().next().value;
-            if (oldest) metaCache.delete(oldest);
-          }
-          metaCache.set(String(rec._idRow), parsed);
-          byId.set(String(rec._idRow), parsed);
-        }
-      }
-      for (const [id, callbacks] of chunk) {
-        const data = byId.get(id);
-        if (data) callbacks.forEach((cb) => cb(data));
-      }
+      if (Array.isArray(records)) storeGameBananaRecords(records, chunk);
     } catch {}
   }
 }
@@ -122,99 +129,196 @@ const colorIntersectionObserver =
       )
     : null;
 
-export function createWeekboxCard({
-  title = "",
-  description = "",
-  thumbnail = "",
-  thumbnailFallbacks = [],
-  deferThumbnail = false,
-  icon = "",
-  iconTooltip = "",
-  showNotch = true,
-  author = "",
-  authorAvatar = "",
-  showAuthor = true,
-  isDimmed = false,
-  overlayNodes = [],
-  footerNode = null,
-  className = "",
-  extraImgClass = "",
-  onClick = null,
+function attachCardNotchClipDefs(card, thumbClipId, cardClipId) {
+  const clipSvg = document.createElementNS(SVG_NS, "svg");
+  clipSvg.setAttribute("class", "wb-card__clip-svg");
+  clipSvg.setAttribute("aria-hidden", "true");
+  const defs = document.createElementNS(SVG_NS, "defs");
+
+  const thumbClip = document.createElementNS(SVG_NS, "clipPath");
+  thumbClip.setAttribute("id", thumbClipId);
+  thumbClip.setAttribute("clipPathUnits", "userSpaceOnUse");
+  const thumbPathEl = document.createElementNS(SVG_NS, "path");
+  thumbClip.appendChild(thumbPathEl);
+
+  const cardClip = document.createElementNS(SVG_NS, "clipPath");
+  cardClip.setAttribute("id", cardClipId);
+  cardClip.setAttribute("clipPathUnits", "userSpaceOnUse");
+  const cardPathEl = document.createElementNS(SVG_NS, "path");
+  cardClip.appendChild(cardPathEl);
+
+  defs.append(thumbClip, cardClip);
+  clipSvg.appendChild(defs);
+  card.appendChild(clipSvg);
+  return { thumbPathEl, cardPathEl };
+}
+
+function createThumbBadges({ isFavorite, isBookmarked }) {
+  if (!isFavorite && !isBookmarked) return null;
+  const badges = document.createElement("div");
+  badges.className = "wb-card__thumb-badges";
+  if (isBookmarked) {
+    const bm = document.createElement("span");
+    bm.className =
+      "material-symbols-rounded filled wb-card__thumb-badge wb-card__thumb-badge--bookmark";
+    bm.textContent = "bookmark";
+    bm.title = "Bookmarked mod";
+    badges.appendChild(bm);
+  }
+  if (isFavorite) {
+    const fav = document.createElement("span");
+    fav.className =
+      "material-symbols-rounded filled wb-card__thumb-badge wb-card__thumb-badge--favorite";
+    fav.textContent = "favorite";
+    fav.title = "Favorite mod";
+    badges.appendChild(fav);
+  }
+  return badges;
+}
+
+function createCardTooltip(targetId, text) {
+  const tooltip = document.createElement("m3e-tooltip");
+  tooltip.setAttribute("for", targetId);
+  tooltip.setAttribute("position", "below");
+  tooltip.textContent = text;
+  return tooltip;
+}
+
+function createNotchIconBox({ clipPrefix, icon, iconTooltip, hasWarning }) {
+  const iconBox = document.createElement("div");
+  iconBox.className = "wb-card__notch-icon";
+  iconBox.id = `${clipPrefix}-engine`;
+  iconBox.setAttribute("role", "img");
+  iconBox.setAttribute("aria-label", iconTooltip || "Engine");
+  iconBox.title = iconTooltip || "";
+
+  if (icon) {
+    const iconImg = document.createElement("img");
+    iconImg.src = icon;
+    iconImg.alt = iconTooltip || "Engine";
+    iconImg.loading = "lazy";
+    iconImg.decoding = "async";
+    iconImg.draggable = false;
+    if (hasWarning) iconImg.classList.add("has-warning");
+    iconImg.onerror = () => {
+      iconImg.remove();
+      iconBox.innerHTML =
+        '<span class="material-symbols-rounded" aria-hidden="true">deployed_code</span>';
+    };
+    iconBox.appendChild(iconImg);
+  } else if (!hasWarning) {
+    iconBox.innerHTML =
+      '<span class="material-symbols-rounded" aria-hidden="true">help</span>';
+  }
+  return iconBox;
+}
+
+function createCardNotch({
+  clipPrefix,
+  icon,
+  iconTooltip,
+  hasWarning,
+  warningTooltip,
 }) {
-  const clipPrefix = nextCardClipId();
-  const thumbClipId = `${clipPrefix}-thumb-clip`;
-  const cardClipId = `${clipPrefix}-bg-clip`;
+  const notch = document.createElement("div");
+  notch.className = "wb-card__notch";
+  const iconBox = createNotchIconBox({
+    clipPrefix,
+    icon,
+    iconTooltip,
+    hasWarning,
+  });
+  notch.appendChild(iconBox);
 
-  const card = document.createElement("div");
-  card.className = `wb-card${showNotch ? " wb-card--notched" : ""}${isDimmed ? " wb-card--dimmed" : ""}${onClick ? " wb-card--clickable" : ""}${className ? ` ${className}` : ""}`;
-  if (onClick) {
-    card.setAttribute("role", "button");
-    card.tabIndex = 0;
+  if (hasWarning) {
+    const warnEl = document.createElement("div");
+    warnEl.className = "wb-card__notch-warning";
+    warnEl.id = `${clipPrefix}-warning`;
+    warnEl.setAttribute("aria-label", "Engine warning");
+    warnEl.addEventListener("click", (event) => event.stopPropagation());
+    warnEl.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2.5c-.7 0-1.34.37-1.69.97l-9.15 15.84c-.36.63-.37 1.4-.01 2.03.35.63 1.01 1.02 1.73 1.02h18.24c.72 0 1.38-.39 1.73-1.02.36-.63.35-1.4-.01-2.03L13.69 3.47c-.35-.6-.99-.97-1.69-.97zm0 13.5c-.69 0-1.25.56-1.25 1.25s.56 1.25 1.25 1.25 1.25-.56 1.25-1.25-.56-1.25-1.25-1.25zm-1-6.5c0-.55.45-1 1-1s1 .45 1 1v4c0 .55-.45 1-1 1s-1-.45-1-1v-4z"/></svg>`;
+    notch.appendChild(warnEl);
+    if (warningTooltip) {
+      notch.appendChild(createCardTooltip(warnEl.id, warningTooltip));
+    }
   }
-
-  let thumbPathEl = null;
-  let cardPathEl = null;
-  if (showNotch) {
-    const clipSvg = document.createElementNS(SVG_NS, "svg");
-    clipSvg.setAttribute("class", "wb-card__clip-svg");
-    clipSvg.setAttribute("aria-hidden", "true");
-    const defs = document.createElementNS(SVG_NS, "defs");
-
-    const thumbClip = document.createElementNS(SVG_NS, "clipPath");
-    thumbClip.setAttribute("id", thumbClipId);
-    thumbClip.setAttribute("clipPathUnits", "userSpaceOnUse");
-    thumbPathEl = document.createElementNS(SVG_NS, "path");
-    thumbClip.appendChild(thumbPathEl);
-
-    const cardClip = document.createElementNS(SVG_NS, "clipPath");
-    cardClip.setAttribute("id", cardClipId);
-    cardClip.setAttribute("clipPathUnits", "userSpaceOnUse");
-    cardPathEl = document.createElementNS(SVG_NS, "path");
-    cardClip.appendChild(cardPathEl);
-
-    defs.append(thumbClip, cardClip);
-    clipSvg.appendChild(defs);
-    card.appendChild(clipSvg);
+  if (iconTooltip) {
+    notch.appendChild(createCardTooltip(iconBox.id, iconTooltip));
   }
+  return notch;
+}
 
-  const hoverBg = document.createElement("div");
-  hoverBg.className = "wb-card__hover-bg";
-  hoverBg.style.backgroundColor = getWeekboxFallbackHoverColor();
-  if (showNotch) {
-    hoverBg.style.clipPath = `url(#${cardClipId})`;
-    hoverBg.style.webkitClipPath = `url(#${cardClipId})`;
-  }
-  card.appendChild(hoverBg);
+function setupAuthorControl(showAuthor) {
+  const authorRow = document.createElement("div");
+  authorRow.className = "wb-card__author";
+  const authorAvatarEl = document.createElement("span");
+  authorAvatarEl.className = "wb-card__author-avatar";
+  authorAvatarEl.setAttribute("aria-hidden", "true");
+  const authorNameEl = document.createElement("span");
+  authorNameEl.className = "wb-card__author-name mod-author";
+  authorRow.append(authorAvatarEl, authorNameEl);
 
-  const mediaWrap = document.createElement("div");
-  mediaWrap.className = "wb-card__media-wrap";
+  const setAuthor = (nextAuthor, nextAvatar) => {
+    const cleanAuthor = String(nextAuthor || "").trim();
+    if (!showAuthor || !cleanAuthor) {
+      authorRow.hidden = true;
+      return;
+    }
+    authorRow.hidden = false;
+    authorNameEl.textContent = cleanAuthor;
+    authorAvatarEl.replaceChildren();
+    if (!nextAvatar) {
+      authorAvatarEl.innerHTML =
+        '<span class="material-symbols-rounded">person</span>';
+      return;
+    }
+    const av = document.createElement("img");
+    av.src = nextAvatar;
+    av.alt = "";
+    av.loading = "lazy";
+    av.onerror = () => {
+      av.remove();
+      authorAvatarEl.innerHTML =
+        '<span class="material-symbols-rounded">person</span>';
+    };
+    authorAvatarEl.appendChild(av);
+  };
 
-  const thumb = document.createElement("div");
-  thumb.className = "wb-card__thumb";
-  if (showNotch) {
-    thumb.style.clipPath = `url(#${thumbClipId})`;
-    thumb.style.webkitClipPath = `url(#${thumbClipId})`;
-  }
+  return { authorRow, setAuthor };
+}
 
-  const skeleton = document.createElement("div");
-  skeleton.className = "wb-card__thumb-skeleton";
-  thumb.appendChild(skeleton);
+function attachCardInteractions(card, onClick) {
+  if (!onClick) return;
+  card.setAttribute("role", "button");
+  card.tabIndex = 0;
+  card.addEventListener("click", (event) => {
+    if (event.target.closest("button, a, input, select")) return;
+    onClick(event);
+  });
+  card.addEventListener("keydown", (event) => {
+    if ((event.key === "Enter" || event.key === " ") && event.target === card) {
+      event.preventDefault();
+      onClick(event);
+    }
+  });
+}
 
+function setupThumbnailControl({ card, thumb, skeleton, hoverBg, extraImgClass, title }) {
   const img = document.createElement("img");
   img.className = `wb-card__thumb-img${extraImgClass ? ` ${extraImgClass}` : ""}`;
   img.alt = title;
   img.loading = "lazy";
   img.decoding = "async";
   img.draggable = false;
+  thumb.appendChild(img);
 
   const applyHoverColorFromUrl = (url) => {
     if (!url || url.endsWith("placeholder-mini.jpg")) return;
     const trigger = () => {
       void extractWeekboxColor(url, 0.15).then((color) => {
-        if (card.isConnected && color) {
-          hoverBg.style.backgroundColor = color;
-          card.style.setProperty("--card-color", color);
-        }
+        if (!card.isConnected || !color) return;
+        hoverBg.style.backgroundColor = color;
+        card.style.setProperty("--card-color", color);
       });
     };
     if (colorIntersectionObserver) {
@@ -255,114 +359,46 @@ export function createWeekboxCard({
     applyHoverColorFromUrl(targetSrc);
   };
 
-  if (!deferThumbnail) {
-    setThumbnail(thumbnail, thumbnailFallbacks);
-  }
-  thumb.appendChild(img);
+  return { img, setThumbnail, applyHoverColorFromUrl };
+}
 
-  for (const overlay of overlayNodes) {
-    if (overlay) thumb.appendChild(overlay);
-  }
-
-  mediaWrap.appendChild(thumb);
-
-  if (showNotch) {
-    const notch = document.createElement("div");
-    notch.className = "wb-card__notch";
-
-    const iconBox = document.createElement("div");
-    iconBox.className = "wb-card__notch-icon";
-    iconBox.id = `${clipPrefix}-engine`;
-    iconBox.setAttribute("role", "img");
-    iconBox.setAttribute("aria-label", iconTooltip || "Engine");
-    iconBox.title = iconTooltip || "";
-
-    if (icon) {
-      const iconImg = document.createElement("img");
-      iconImg.src = icon;
-      iconImg.alt = iconTooltip || "Engine";
-      iconImg.loading = "lazy";
-      iconImg.decoding = "async";
-      iconImg.draggable = false;
-      iconImg.onerror = () => {
-        iconImg.remove();
-        iconBox.innerHTML =
-          '<i class="fa-solid fa-question-circle" aria-hidden="true"></i>';
-      };
-      iconBox.appendChild(iconImg);
-    } else {
-      iconBox.innerHTML =
-        '<i class="fa-solid fa-question-circle" aria-hidden="true"></i>';
-    }
-
-    notch.appendChild(iconBox);
-
-    if (iconTooltip) {
-      const tooltip = document.createElement("m3e-tooltip");
-      tooltip.setAttribute("for", iconBox.id);
-      tooltip.setAttribute("position", "below");
-      tooltip.textContent = iconTooltip;
-      notch.appendChild(tooltip);
-    }
-
-    mediaWrap.appendChild(notch);
-  }
-
-  card.appendChild(mediaWrap);
+function createCardContentSection(options) {
+  const {
+    title = "",
+    description = "",
+    author = "",
+    authorAvatar = "",
+    showAuthor = true,
+    isNsfw = false,
+    footerNode = null,
+  } = options;
 
   const content = document.createElement("div");
   content.className = "wb-card__content home-card-details";
 
+  const titleRow = document.createElement("div");
+  titleRow.className = "wb-card__title-row";
   const titleEl = document.createElement("strong");
   titleEl.className = "wb-card__title mod-title";
   titleEl.title = title;
   titleEl.textContent = title;
-  content.appendChild(titleEl);
+  titleRow.appendChild(titleEl);
+  if (isNsfw) {
+    const nsfwBadge = document.createElement("span");
+    nsfwBadge.className = "wb-card__nsfw-badge";
+    nsfwBadge.textContent = "NSFW";
+    titleRow.appendChild(nsfwBadge);
+  }
+  content.appendChild(titleRow);
 
   const descEl = document.createElement("p");
   descEl.className = "wb-card__description";
   const cleanDesc = htmlToPlainText(description);
-  if (cleanDesc) {
-    descEl.textContent = cleanDesc;
-  } else {
-    descEl.hidden = true;
-  }
+  if (cleanDesc) descEl.textContent = cleanDesc;
+  else descEl.hidden = true;
   content.appendChild(descEl);
 
-  const authorRow = document.createElement("div");
-  authorRow.className = "wb-card__author";
-  const authorAvatarEl = document.createElement("span");
-  authorAvatarEl.className = "wb-card__author-avatar";
-  authorAvatarEl.setAttribute("aria-hidden", "true");
-  const authorNameEl = document.createElement("span");
-  authorNameEl.className = "wb-card__author-name mod-author";
-  authorRow.append(authorAvatarEl, authorNameEl);
-
-  const setAuthor = (nextAuthor, nextAvatar) => {
-    const cleanAuthor = String(nextAuthor || "").trim();
-    if (!showAuthor || !cleanAuthor) {
-      authorRow.hidden = true;
-      return;
-    }
-    authorRow.hidden = false;
-    authorNameEl.textContent = cleanAuthor;
-    authorAvatarEl.replaceChildren();
-    if (nextAvatar) {
-      const av = document.createElement("img");
-      av.src = nextAvatar;
-      av.alt = "";
-      av.loading = "lazy";
-      av.onerror = () => {
-        av.remove();
-        authorAvatarEl.innerHTML =
-          '<span class="material-symbols-outlined">person</span>';
-      };
-      authorAvatarEl.appendChild(av);
-    } else {
-      authorAvatarEl.innerHTML =
-        '<span class="material-symbols-outlined">person</span>';
-    }
-  };
+  const { authorRow, setAuthor } = setupAuthorControl(showAuthor);
   setAuthor(author, authorAvatar);
   content.appendChild(authorRow);
 
@@ -372,26 +408,83 @@ export function createWeekboxCard({
     footerWrap.appendChild(footerNode);
     content.appendChild(footerWrap);
   }
+  return { content, titleEl, descEl, setAuthor };
+}
 
-  card.appendChild(content);
+function getCardRootClassName(options) {
+  const parts = ["wb-card"];
+  if (options.showNotch !== false) parts.push("wb-card--notched");
+  if (options.isDimmed) parts.push("wb-card--dimmed");
+  if (options.onClick) parts.push("wb-card--clickable");
+  if (options.className) parts.push(options.className);
+  return parts.join(" ");
+}
 
+export function createWeekboxCard(options = {}) {
+  const showNotch = options.showNotch !== false;
+  const clipPrefix = nextCardClipId();
+  const thumbClipId = `${clipPrefix}-thumb-clip`;
+  const cardClipId = `${clipPrefix}-bg-clip`;
+
+  const card = document.createElement("div");
+  card.className = getCardRootClassName(options);
+  attachCardInteractions(card, options.onClick || null);
+
+  const clipPaths = showNotch
+    ? attachCardNotchClipDefs(card, thumbClipId, cardClipId)
+    : null;
+
+  const hoverBg = document.createElement("div");
+  hoverBg.className = "wb-card__hover-bg";
+  hoverBg.style.backgroundColor = getWeekboxFallbackHoverColor();
   if (showNotch) {
-    observeNotchClip(thumb, thumbPathEl, getThumbnailNotchPath);
-    observeNotchClip(card, cardPathEl, getCardNotchPath);
+    hoverBg.style.clipPath = `url(#${cardClipId})`;
+    hoverBg.style.webkitClipPath = `url(#${cardClipId})`;
+  }
+  card.appendChild(hoverBg);
+
+  const mediaWrap = document.createElement("div");
+  mediaWrap.className = "wb-card__media-wrap";
+
+  const thumb = document.createElement("div");
+  thumb.className = "wb-card__thumb";
+  if (showNotch) {
+    thumb.style.clipPath = `url(#${thumbClipId})`;
+    thumb.style.webkitClipPath = `url(#${thumbClipId})`;
   }
 
-  if (onClick) {
-    card.addEventListener("click", (event) => {
-      if (event.target.closest("button, a, input, select")) return;
-      onClick(event);
-    });
-    card.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        if (event.target !== card) return;
-        event.preventDefault();
-        onClick(event);
-      }
-    });
+  const skeleton = document.createElement("div");
+  skeleton.className = "wb-card__thumb-skeleton";
+  thumb.appendChild(skeleton);
+
+  const { img, setThumbnail, applyHoverColorFromUrl } = setupThumbnailControl({
+    card,
+    thumb,
+    skeleton,
+    hoverBg,
+    extraImgClass: options.extraImgClass || "",
+    title: options.title || "",
+  });
+
+  if (!options.deferThumbnail) {
+    setThumbnail(options.thumbnail || "", options.thumbnailFallbacks || []);
+  }
+  (options.overlayNodes || []).filter(Boolean).forEach((o) => thumb.appendChild(o));
+  const badges = createThumbBadges(options);
+  if (badges) thumb.appendChild(badges);
+  mediaWrap.appendChild(thumb);
+
+  if (showNotch) {
+    mediaWrap.appendChild(createCardNotch({ ...options, clipPrefix }));
+  }
+  card.appendChild(mediaWrap);
+
+  const { content, titleEl, descEl, setAuthor } = createCardContentSection(options);
+  card.appendChild(content);
+
+  if (clipPaths) {
+    observeNotchClip(thumb, clipPaths.thumbPathEl, getThumbnailNotchPath);
+    observeNotchClip(card, clipPaths.cardPathEl, getCardNotchPath);
   }
 
   return {

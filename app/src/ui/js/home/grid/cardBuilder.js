@@ -1,5 +1,7 @@
 import { modModal } from "../modal/index.js";
 import { FS } from "../../../../backend/services/filesystem/index.js";
+import { modBookmarks } from "../../../../backend/core/state/mod-bookmarks.service.js";
+import { modFavorites } from "../../../../backend/core/state/mod-favorites.service.js";
 import { t } from "../../i18n/index.js";
 import {
   createWeekboxCard,
@@ -42,7 +44,7 @@ function createStatItem(iconName, valueText, titleText) {
   el.className = "wb-card__stat";
   if (titleText) el.title = titleText;
   const icon = document.createElement("span");
-  icon.className = "material-symbols-outlined wb-card__stat-icon";
+  icon.className = "material-symbols-rounded wb-card__stat-icon";
   icon.setAttribute("aria-hidden", "true");
   icon.textContent = iconName;
   const val = document.createElement("span");
@@ -52,29 +54,26 @@ function createStatItem(iconName, valueText, titleText) {
   return { el, val };
 }
 
-export function createCard(mod, index) {
-  const isPeo = mod.source === "peo";
-  const isGameJolt =
-    mod.source === "gamejolt" || String(mod.id).startsWith("gamejolt:");
-  const engineInfo = resolveEngineInfo(mod);
-
-  const overlayNodes = [];
-  const wipProgress = Number(mod.wip?.progress);
+function buildCardOverlayNodes(mod) {
   const isWip =
     mod.source === "backstage" && (mod.categoryId === "wips" || mod.wip);
-  if (isWip) {
-    const badge = document.createElement("span");
-    badge.className = "mod-wip-badge mod-wip-badge--card";
-    badge.textContent = `WIP${Number.isFinite(wipProgress) ? ` ${wipProgress}%` : ""}`;
-    overlayNodes.push(badge);
-  }
+  if (!isWip) return [];
+  const wipProgress = Number(mod.wip?.progress);
+  const badge = document.createElement("span");
+  badge.className = "mod-wip-badge mod-wip-badge--card";
+  badge.textContent = `WIP${Number.isFinite(wipProgress) ? ` ${wipProgress}%` : ""}`;
+  return [badge];
+}
 
+function updateStatEl(stat, value, suffix) {
+  if (!stat || !(value >= 0)) return;
+  stat.val.textContent = formatCompactNumber(value);
+  stat.el.title = `${value.toLocaleString()} ${suffix}`;
+}
+
+function buildCardStats(mod, isGameJolt) {
   const statsBar = document.createElement("div");
   statsBar.className = "wb-card__stats mod-stats";
-
-  let viewsStat = null;
-  let likesStat = null;
-  let downloadsStat = null;
 
   if (isGameJolt) {
     const followers = createStatItem(
@@ -86,41 +85,80 @@ export function createCard(mod, index) {
     if (mod.timeAgo) {
       statsBar.appendChild(createStatItem("schedule", mod.timeAgo).el);
     }
-  } else {
-    viewsStat = createStatItem(
-      "visibility",
-      formatCompactNumber(mod.views || 0),
-      `${Number(mod.views || 0).toLocaleString()} views`,
-    );
-    likesStat = createStatItem(
-      "favorite",
-      formatCompactNumber(mod.likes || 0),
-      `${Number(mod.likes || 0).toLocaleString()} likes`,
-    );
-    downloadsStat = createStatItem(
-      "download",
-      formatCompactNumber(mod.downloads || 0),
-      `${Number(mod.downloads || 0).toLocaleString()} downloads`,
-    );
-    statsBar.append(viewsStat.el, likesStat.el, downloadsStat.el);
+    return { statsBar };
   }
 
-  const cardCtrl = createWeekboxCard({
+  const viewsStat = createStatItem(
+    "visibility",
+    formatCompactNumber(mod.views || 0),
+    `${Number(mod.views || 0).toLocaleString()} views`,
+  );
+  const likesStat = createStatItem(
+    "favorite",
+    formatCompactNumber(mod.likes || 0),
+    `${Number(mod.likes || 0).toLocaleString()} likes`,
+  );
+  const downloadsStat = createStatItem(
+    "download",
+    formatCompactNumber(mod.downloads || 0),
+    `${Number(mod.downloads || 0).toLocaleString()} downloads`,
+  );
+  statsBar.append(viewsStat.el, likesStat.el, downloadsStat.el);
+  return { statsBar, viewsStat, likesStat, downloadsStat };
+}
+
+function attachHomeCardMetaEnrichment(card, cardCtrl, mod, stats) {
+  if (mod.source && mod.source !== "gamebanana") return;
+  enrichGameBananaModMeta(mod.id, (meta) => {
+    if (!card.isConnected) return;
+    if (meta.description) cardCtrl.setDescription(meta.description);
+    if (meta.author || meta.authorAvatar) {
+      cardCtrl.setAuthor(
+        meta.author || mod.author,
+        meta.authorAvatar || mod.authorAvatar,
+      );
+    }
+    if (meta.views > 0) updateStatEl(stats.viewsStat, meta.views, "views");
+    if (meta.likes > 0) updateStatEl(stats.likesStat, meta.likes, "likes");
+    updateStatEl(stats.downloadsStat, meta.downloads, "downloads");
+  });
+}
+
+function buildHomeWeekboxOptions(mod, isPeo, isGameJolt, overlayNodes, stats) {
+  const engineInfo = resolveEngineInfo(mod);
+  return {
     title: mod.title || "",
     description: mod.description || mod.subtitle || "",
     thumbnail: mod.image || "assets/img/placeholder-mini.jpg",
     thumbnailFallbacks: mod.imageFallbacks || [],
     icon: engineInfo?.iconSource || "",
     iconTooltip: engineInfo?.engineName || "",
-    showNotch: Boolean(engineInfo),
+    hasWarning: Boolean(mod.hasEngineWarning),
+    warningTooltip: mod.engineWarningMessage || "",
+    showNotch: Boolean(engineInfo || mod.hasEngineWarning),
+    isNsfw: Boolean(mod.isNsfw || mod.nsfw),
+    isFavorite: modFavorites.has(mod),
+    isBookmarked: modBookmarks.has(mod),
     author: isPeo ? "" : mod.author || "",
     authorAvatar: mod.authorAvatar || mod.userPfp || "",
     showAuthor: !isPeo,
     overlayNodes,
-    footerNode: statsBar,
+    footerNode: stats.statsBar,
     className: `mod-card${isGameJolt ? " mod-card--gamejolt" : ""}${isPeo ? " mod-card--no-author" : ""}`,
     onClick: () => modModal.open(mod.id),
-  });
+  };
+}
+
+export function createCard(mod, index) {
+  const isPeo = mod.source === "peo";
+  const isGameJolt =
+    mod.source === "gamejolt" || String(mod.id).startsWith("gamejolt:");
+  const overlayNodes = buildCardOverlayNodes(mod);
+  const stats = buildCardStats(mod, isGameJolt);
+
+  const cardCtrl = createWeekboxCard(
+    buildHomeWeekboxOptions(mod, isPeo, isGameJolt, overlayNodes, stats),
+  );
 
   const { card } = cardCtrl;
   card.dataset.modId = String(mod.id);
@@ -128,31 +166,7 @@ export function createCard(mod, index) {
     "--card-index",
     String(Math.min(Number(index) || 0, 7)),
   );
-
-  if (!mod.source || mod.source === "gamebanana") {
-    enrichGameBananaModMeta(mod.id, (meta) => {
-      if (!card.isConnected) return;
-      if (meta.description) cardCtrl.setDescription(meta.description);
-      if (meta.author || meta.authorAvatar) {
-        cardCtrl.setAuthor(
-          meta.author || mod.author,
-          meta.authorAvatar || mod.authorAvatar,
-        );
-      }
-      if (viewsStat && meta.views > 0) {
-        viewsStat.val.textContent = formatCompactNumber(meta.views);
-        viewsStat.el.title = `${meta.views.toLocaleString()} views`;
-      }
-      if (likesStat && meta.likes > 0) {
-        likesStat.val.textContent = formatCompactNumber(meta.likes);
-        likesStat.el.title = `${meta.likes.toLocaleString()} likes`;
-      }
-      if (downloadsStat) {
-        downloadsStat.val.textContent = formatCompactNumber(meta.downloads);
-        downloadsStat.el.title = `${meta.downloads.toLocaleString()} downloads`;
-      }
-    });
-  }
+  attachHomeCardMetaEnrichment(card, cardCtrl, mod, stats);
 
   return card;
 }
