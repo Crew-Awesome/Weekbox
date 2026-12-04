@@ -255,8 +255,43 @@
 .home-m3e-search-view {
   width: 100%;
   height: 46px;
-  border-radius: 24px;
-  border: 1px solid var(--md-sys-color-outline-variant);
+  box-sizing: border-box;
+  border-radius: 9999px;
+  border: 1px solid var(--outline-variant);
+  box-shadow: 0 4px 15px rgb(0 0 0 / 15%);
+  --m3e-search-bar-container-height: 44px;
+  --m3e-search-bar-container-shape: 9999px;
+  --m3e-search-bar-container-color: var(--surface-control);
+  --m3e-search-bar-input-color: var(--text-main);
+  --m3e-search-bar-supporting-text-color: var(--text-muted);
+  --m3e-search-bar-leading-icon-color: var(--text-muted);
+  --m3e-search-bar-trailing-icon-color: var(--text-muted);
+  --m3e-search-bar-icon-size: 20px;
+  --m3e-search-bar-input-text-font-size: 0.95rem;
+  --m3e-search-bar-input-text-font-weight: 500;
+  --m3e-search-bar-supporting-text-font-size: 0.95rem;
+  --m3e-search-bar-supporting-text-font-weight: 400;
+  --m3e-search-view-docked-header-container-height: 46px;
+  --m3e-search-view-container-color: var(--surface-container-low);
+  --m3e-search-view-docked-container-shape: 24px;
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.home-m3e-search-view:hover {
+  border-color: var(--outline);
+  --m3e-search-bar-container-color: var(--surface-control-hover);
+}
+
+.home-m3e-search-view:focus-within,
+.home-m3e-search-view[open] {
+  border-color: var(--text-main);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent),
+    0 15px 35px rgb(0 0 0 / 48%);
+  --m3e-search-bar-container-color: var(--surface-container-lowest);
+  --m3e-search-bar-leading-icon-color: var(--text-main);
 }
 
 .home-m3e-search-input {
@@ -266,14 +301,15 @@
   border: 0;
   outline: 0;
   font-family: inherit;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   font-weight: 500;
-  color: var(--md-sys-color-on-surface);
+  color: var(--text-main);
   box-sizing: border-box;
 }
 
 .home-m3e-search-input::placeholder {
-  color: var(--md-sys-color-on-surface-variant);
+  color: var(--text-muted);
+  font-weight: 400;
 }
 
 .home-search-overflow {

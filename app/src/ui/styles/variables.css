@@ -101,6 +101,13 @@
   --md-sys-color-on-secondary-container: var(--on-secondary-container);
   --md-sys-color-tertiary: var(--tertiary);
   --md-sys-color-on-tertiary: var(--on-tertiary);
+  --md-sys-color-tertiary-container: var(--tertiary-container);
+  --md-sys-color-on-tertiary-container: var(--on-tertiary-container);
+  --md-sys-color-error: #ffb4ab;
+  --md-sys-color-on-error: #690005;
+  --md-sys-color-error-container: var(--error-container);
+  --md-sys-color-on-error-container: var(--on-error-container);
+  --md-sys-color-scrim: var(--scrim);
   --md-sys-color-surface: var(--surface);
   --md-sys-color-surface-dim: var(--surface-dim);
   --md-sys-color-surface-bright: var(--surface-bright);
@@ -144,6 +151,8 @@
   --on-tertiary: #ffffff;
   --error: #ba1a1a;
   --on-error: #ffffff;
+  --md-sys-color-error: #ba1a1a;
+  --md-sys-color-on-error: #ffffff;
   --primary-container: hsl(var(--accent-hue) 76% 90%);
   --secondary-container: hsl(var(--accent-hue) 30% 86%);
   --tertiary-container: hsl(calc(var(--accent-hue) + 55) 70% 90%);

@@ -1,20 +1,17 @@
 import { FS } from "../../../backend/services/filesystem/index.js";
+import { router } from "../../../backend/core/routing/router.service.js";
+import { appEvents } from "../../../backend/core/routing/events.service.js";
 import { ENGINE_DETAILS } from "../../../backend/config/engines.config.js";
 import { engineUpdateService } from "../engines/engineUpdateService.js";
 import { engineUpdateToast } from "../engines/engineUpdateToast.js";
 import { applyDominantColor } from "../../utils/media/extract-color.util.js";
 import { networkStatus } from "../../../backend/core/system/network-status.service.js";
-import { sidebar } from "../sidebar.js";
-import { getEngineLabel, getEngineLabelKey, i18n, t } from "../i18n/index.js";
+import { getEngineLabel, getEngineLabelKey, t } from "../i18n/index.js";
 import { errorHandler } from "../errors/errorHandler.js";
 import { engineReleaseService } from "../../../backend/services/engine-release.service.js";
 import { extractVersionFallback } from "../engines/utils.js";
 import { customEngineModal } from "./customEngineModal.js";
 import { renderDownloadPicker } from "./download-picker.js";
-import {
-  activateCheckoutDialog,
-  deactivateCheckoutDialog,
-} from "../home/modal/dialogFocus.js";
 import {
   getEngineOrder,
   getEngineVersionOrder,
@@ -30,8 +27,6 @@ import {
   configureEngineVersionActions,
   openRenameInstalledVersion,
 } from "./version-actions.js";
-
-const MODAL_OPEN_GUARD_MS = 350;
 
 function normalizeEngineVersions(releases) {
   return releases
@@ -103,81 +98,52 @@ export const engineManagerModal = {
   pickerRequestId: 0,
   loadRequestId: 0,
   isPickerOpen: false,
-  openingGuardUntil: 0,
+  eventBound: false,
+  ready: Promise.resolve(),
   async init() {
-    if (!document.getElementById("engine-manager-modal")) {
-      const tpl = document.getElementById("tpl-engine-manager");
-      if (!tpl) return;
-      document.body.appendChild(tpl.content.cloneNode(true));
-      i18n.apply(document.getElementById("engine-manager-modal"));
-      document
-        .getElementById("engine-manager-close-btn")
-        ?.addEventListener("click", () => this.close());
-      document
-        .getElementById("engine-manager-modal")
-        ?.addEventListener("click", (e) => {
-          if (
-            e.target.id === "engine-manager-modal" &&
-            performance.now() >= this.openingGuardUntil
-          ) {
-            this.close();
-          }
-        });
+    if (!this.eventBound) {
       networkStatus.addEventListener("change", () => {
-        if (
-          document
-            .getElementById("engine-manager-modal")
-            ?.classList.contains("show")
-        ) {
+        if (document.getElementById("engine-manager-modal")) {
           void this.loadInstalledEngines();
         }
       });
       document.addEventListener("weekbox-process-exit", () => {
-        if (
-          document
-            .getElementById("engine-manager-modal")
-            ?.classList.contains("show")
-        ) {
+        if (document.getElementById("engine-manager-modal")) {
           void this.loadInstalledEngines();
         }
       });
+      this.eventBound = true;
     }
   },
-  async open(engineId = null) {
+  async mount() {
     await this.init();
     if (!FS.isInitialized) await FS.init();
     const modal = document.getElementById("engine-manager-modal");
     if (!modal) return;
-    sidebar.setActive(sidebar.engineManagerBtn);
-    this.openingGuardUntil = performance.now() + MODAL_OPEN_GUARD_MS;
-    modal.style.display = "flex";
-    activateCheckoutDialog(
-      modal,
-      modal.querySelector(".mod-manager-content"),
-      modal.querySelector("#engine-manager-close-btn"),
-      () => this.close(),
-    );
-    requestAnimationFrame(() => modal.classList.add("show"));
     await this.loadInstalledEngines();
+  },
+  async open(engineId = null) {
+    if (router.currentViewId !== "engine-manager") {
+      await router.navigate("engine-manager");
+    }
+    await this.ready;
     if (engineId) await this.showInstallMethodChooser(engineId, "installed");
   },
-  close() {
+  destroy() {
     this.loadRequestId += 1;
     this.isPickerOpen = false;
     this.pickerRequestId += 1;
     this.clearSortableInteractions();
-    const modal = document.getElementById("engine-manager-modal");
-    if (!modal) return;
-    sidebar.syncActive();
-    deactivateCheckoutDialog(modal);
-    modal.classList.remove("show");
-    setTimeout(() => {
-      modal.style.display = "none";
-      if (this.resizeObserver) {
-        this.resizeObserver.disconnect();
-        this.resizeObserver = null;
-      }
-    }, 260);
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+  },
+  close() {
+    this.destroy();
+    if (router.currentViewId === "engine-manager") {
+      void router.navigate("home");
+    }
   },
   clearSortableInteractions() {
     for (const cleanup of this.sortableCleanups.splice(0)) cleanup();
@@ -189,7 +155,7 @@ export const engineManagerModal = {
       const engines = await FS.getInstalledEngines();
       if (requestId !== this.loadRequestId || this.isPickerOpen) return;
       const modal = document.getElementById("engine-manager-modal");
-      if (!modal || modal.style.display === "none") return;
+      if (!modal) return;
       this.render(engines);
     } catch (error) {
       if (requestId !== this.loadRequestId || this.isPickerOpen) return;
@@ -1064,3 +1030,14 @@ export const engineManagerModal = {
     requestAnimationFrame(updateCarousel);
   },
 };
+
+export function registerEngineManagerView() {
+  appEvents.addEventListener("view:loaded", (event) => {
+    if (event.detail === "engine-manager") {
+      engineManagerModal.ready = engineManagerModal.mount();
+    } else {
+      engineManagerModal.destroy();
+      engineManagerModal.ready = Promise.resolve();
+    }
+  });
+}

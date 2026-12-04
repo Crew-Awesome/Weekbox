@@ -12,6 +12,8 @@ import { appUpdater } from "../updates/app-updater.service.js";
 import { homeView, registerHomeView } from "../../../ui/js/home/index.js";
 import { registerEnginesView } from "../../../ui/js/engines/index.js";
 import { registerNewsView } from "../../../ui/js/news.js";
+import { registerModManagerView } from "../../../ui/js/mod-manager/index.js";
+import { registerEngineManagerView } from "../../../ui/js/engine-manager/index.js";
 import { modBookmarks } from "../state/mod-bookmarks.service.js";
 import { downloadEngine } from "../../../ui/js/engines/downloadEngine.js";
 import { downloadMod } from "../../../ui/js/home/modal/downloadMod.js";
@@ -511,6 +513,8 @@ async function startApp() {
     startupStep = "loading the WeekBox interface";
     startupLoader.setPhase(t("startup.loadingNavigation"), 64);
     registerHomeView();
+    registerModManagerView();
+    registerEngineManagerView();
     registerEnginesView();
     registerNewsView();
     await Promise.race([

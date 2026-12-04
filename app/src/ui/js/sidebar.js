@@ -1,6 +1,4 @@
 import { router } from "../../backend/core/routing/router.service.js";
-import { modManagerModal } from "./mod-manager/index.js";
-import { engineManagerModal } from "./engine-manager/index.js";
 import { engineUpdateService } from "./engines/engineUpdateService.js";
 import { configModal } from "./config/index.js";
 import { networkStatus } from "../../backend/core/system/network-status.service.js";
@@ -31,11 +29,7 @@ export const sidebar = {
     };
     networkStatus.addEventListener("change", this.networkStatusListener);
     this.processExitListener = () => {
-      if (
-        !["mod-manager-modal", "engine-manager-modal", "config-modal"].some(
-          (id) => document.getElementById(id)?.classList.contains("show"),
-        )
-      ) {
+      if (!document.getElementById("config-modal")?.classList.contains("show")) {
         this.syncActive();
       }
     };
@@ -65,7 +59,13 @@ export const sidebar = {
     }
   },
   syncActive(viewId = router.currentViewId) {
-    if (!["home", "news", "events"].includes(viewId)) return;
+    if (
+      !["home", "mod-manager", "engine-manager", "news", "events"].includes(
+        viewId,
+      )
+    ) {
+      return;
+    }
     const button = [...this.tabButtons].find(
       (candidate) => candidate.dataset.tab === viewId,
     );
@@ -87,18 +87,6 @@ export const sidebar = {
         void router.navigate(viewToLoad);
       });
     });
-    if (this.modManagerBtn) {
-      this.modManagerBtn.addEventListener("click", () => {
-        this.setActive(this.modManagerBtn);
-        void modManagerModal.open();
-      });
-    }
-    if (this.engineManagerBtn) {
-      this.engineManagerBtn.addEventListener("click", () => {
-        this.setActive(this.engineManagerBtn);
-        void engineManagerModal.open();
-      });
-    }
     if (this.configBtn) {
       this.configBtn.addEventListener("click", () => {
         this.setActive(this.configBtn);

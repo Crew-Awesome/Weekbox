@@ -20,7 +20,8 @@ router = {
       ];
       const parser = new DOMParser();
       const requiredTemplateIds = [
-        "tpl-mainModal",
+        "tpl-mod-manager",
+        "tpl-engine-manager",
         "tpl-config-modal",
         "tpl-home",
         "tpl-sidebar",
