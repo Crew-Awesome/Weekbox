@@ -62,6 +62,7 @@ export function toModDetails(data, baseUrl) {
     likes: Number(data.favoritedCount) || 0,
     views: Number(data.downloadHits || data.downloadsHits) || 0,
     downloads: Number(data.downloadHits || data.downloadsHits) || 0,
+    submittedAt: Date.parse(data.submitted) || 0,
     timeAgo: timeAgo(data.submitted),
     submittedTimeAgo: timeAgo(data.submitted),
     modifiedTimeAgo: "",

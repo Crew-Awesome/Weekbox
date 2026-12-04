@@ -26,6 +26,35 @@ function applyOptionalMetadata(mod, values, keys) {
   }
 }
 
+async function computeDirectorySize(rootPath, readDirectory) {
+  if (!rootPath || typeof Neutralino === "undefined") return 0;
+  let total = 0;
+  const stack = [rootPath];
+  while (stack.length) {
+    const current = stack.pop();
+    let entries;
+    try {
+      entries = await readDirectory(current);
+    } catch {
+      continue;
+    }
+    for (const entry of entries || []) {
+      const name = entry?.entry;
+      if (!name || name === "." || name === "..") continue;
+      const fullPath = `${current}/${name}`;
+      if (entry.type === "DIRECTORY") {
+        stack.push(fullPath);
+      } else if (entry.type === "FILE") {
+        try {
+          const stats = await Neutralino.filesystem.getStats(fullPath);
+          total += Number(stats?.size) || 0;
+        } catch {}
+      }
+    }
+  }
+  return total;
+}
+
 var _ModRepository = class _ModRepository {
   constructor({ api, getStoragePaths, readDirectory }) {
     this.api = api;
@@ -67,16 +96,38 @@ var _ModRepository = class _ModRepository {
         migrated = true;
       }
     }
-    if (migrated) await this.saveAll(mods);
     const validFolders = new Set(
       entries
         .filter((entry) => entry.type === "DIRECTORY")
         .map((entry) => entry.entry),
     );
-    return mods.filter((mod) => {
+    const installedMods = mods.filter((mod) => {
       const folderName = getModFolderName(mod);
       return folderName && validFolders.has(folderName);
     });
+    for (const mod of installedMods) {
+      const folderName = getModFolderName(mod);
+      const folderPath = `${modsPath}/${folderName}`;
+      if (!(Number(mod.fileSize) > 0)) {
+        const size = await computeDirectorySize(folderPath, this.readDirectory);
+        if (size > 0) {
+          mod.fileSize = size;
+          migrated = true;
+        }
+      }
+      if (!(Number(mod.installedAt) > 0)) {
+        try {
+          const stats = await Neutralino.filesystem.getStats(folderPath);
+          const timestamp = Number(stats?.createdAt || stats?.modifiedAt) || 0;
+          if (timestamp > 0) {
+            mod.installedAt = timestamp;
+            migrated = true;
+          }
+        } catch {}
+      }
+    }
+    if (migrated) await this.saveAll(mods);
+    return installedMods;
   }
   async saveAll(mods) {
     await this.api.writeAtomic(this.filePath, JSON.stringify(mods, null, 2));
@@ -84,8 +135,53 @@ var _ModRepository = class _ModRepository {
   async add(modId, modName, metadata = {}) {
     const mods = await this.getAll();
     if (mods.some((mod) => sameId(mod.id, modId))) return;
-    mods.push({ name: modName, id: modId, hidden: false, ...metadata });
+    const record = { name: modName, id: modId, hidden: false, ...metadata };
+    if (!(Number(record.installedAt) > 0)) record.installedAt = Date.now();
+    if (!(Number(record.fileSize) > 0)) {
+      const modsDir = this.getStoragePaths?.()?.modsPath;
+      const folderName = getModFolderName(record);
+      if (modsDir && folderName) {
+        const size = await computeDirectorySize(
+          `${modsDir}/${folderName}`,
+          this.readDirectory,
+        );
+        if (size > 0) record.fileSize = size;
+      }
+    }
+    mods.push(record);
     await this.saveAll(mods);
+  }
+  async updateDescription(modId, description) {
+    const mods = await this.getAll();
+    const mod = mods.find((item) => sameId(item.id, modId));
+    if (!mod) return null;
+    mod.description = typeof description === "string" ? description.trim() : "";
+    await this.saveAll(mods);
+    return mod;
+  }
+  async mergeMetadata(modId, patch = {}) {
+    if (!patch || typeof patch !== "object") return null;
+    const mods = await this.getAll();
+    const mod = mods.find((item) => sameId(item.id, modId));
+    if (!mod) return null;
+    let changed = false;
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === undefined || value === null || value === "") continue;
+      if (Array.isArray(value) && !value.length) continue;
+      const current = mod[key];
+      const missing =
+        current === undefined ||
+        current === null ||
+        current === "" ||
+        current === 0 ||
+        (Array.isArray(current) && !current.length);
+      if (missing) {
+        mod[key] = value;
+        changed = true;
+      }
+    }
+    if (changed) await this.saveAll(mods);
+    return mod;
   }
   async setHidden(modId, hidden) {
     const mods = await this.getAll();

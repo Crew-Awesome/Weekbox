@@ -11,6 +11,9 @@ const NON_DEPENDENCY_REQUIREMENTS = new Set(EXCLUDED_ENGINE_SUBMISSIONS.keys());
 
 function buildToolTimingDetails(api, data) {
   return {
+    submittedAt: Number(data._tsDateAdded || 0) * 1000 || 0,
+    modifiedAt: Number(data._tsDateModified || 0) * 1000 || 0,
+    updatedAt: Number(data._tsDateUpdated || 0) * 1000 || 0,
     timeAgo: api.getTimeAgo(data._tsDateAdded),
     submittedTimeAgo: api.getTimeAgo(data._tsDateAdded),
     modifiedTimeAgo: data._tsDateModified
@@ -126,14 +129,7 @@ export function buildModDetails(
     description: data._sText || "<p>No description available.</p>",
     likes: data._nLikeCount || 0,
     views: data._nViewCount || 0,
-    timeAgo: api.getTimeAgo(data._tsDateAdded),
-    submittedTimeAgo: api.getTimeAgo(data._tsDateAdded),
-    modifiedTimeAgo: data._tsDateModified
-      ? api.getTimeAgo(data._tsDateModified)
-      : "",
-    updatedTimeAgo: data._tsDateUpdated
-      ? api.getTimeAgo(data._tsDateUpdated)
-      : "",
+    ...buildToolTimingDetails(api, data),
     images,
     ...getModDownloadDetails(api, downloadOptions, loadingDownloads),
     downloadOptions,

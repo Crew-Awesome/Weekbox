@@ -130,6 +130,8 @@ function toDetails(data) {
     fileSize: downloadOptions[0]?.fileSize || 0,
     fileSizeStr: downloadOptions[0]?.fileSizeStr || "No download available",
     sourceUrl: `https://funkinbackstage.net/mods/${encodeURIComponent(data.id)}`,
+    submittedAt: Date.parse(data.uploaded) || 0,
+    updatedAt: Date.parse(data.updated) || 0,
     submittedTimeAgo: data.uploaded ? timeAgo(data.uploaded) : "",
     updatedTimeAgo: data.updated ? timeAgo(data.updated) : "",
     modifiedTimeAgo: "",
