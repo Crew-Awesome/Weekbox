@@ -1,14 +1,14 @@
 import { FS } from "../../../backend/services/filesystem/index.js";
+import { modBookmarks } from "../../../backend/core/state/mod-bookmarks.service.js";
+import { modFavorites } from "../../../backend/core/state/mod-favorites.service.js";
+import { router } from "../../../backend/core/routing/router.service.js";
+import { appEvents } from "../../../backend/core/routing/events.service.js";
 import { dependenciesRenderer } from "./dependenciesRenderer.js";
 import { cardRenderer } from "./cardRenderer.js";
 import { modSettingsModal } from "./modSettingsModal.js";
+import { modModal } from "../home/modal/index.js";
 import { modManagerTemplates } from "./templates.js";
-import { sidebar } from "../sidebar.js";
 import { t } from "../i18n/index.js";
-import {
-  activateCheckoutDialog,
-  deactivateCheckoutDialog,
-} from "../home/modal/dialogFocus.js";
 import { createLoadingState } from "../hourglass.js";
 import {
   filterModsBySearch,
@@ -19,8 +19,11 @@ import {
   prepareModManagerRenderer,
 } from "./modManagerRendererLifecycle.util.mjs";
 import { setupModManagerModal } from "./modalSetup.js";
-
-const MODAL_OPEN_GUARD_MS = 350;
+import {
+  renderCriteriaMenus,
+  renderSearchDropdown,
+  syncTopbarState,
+} from "./topbarHelpers.js";
 
 function sameId(left, right) {
   return String(left) === String(right);
@@ -32,6 +35,8 @@ export const modManagerModal = {
   searchQuery: "",
   searchFilterFrame: 0,
   searchTagCounts: null,
+  searchSuggestionGen: 0,
+  viewAbortController: null,
   activeView: "mods",
   cachedMods: null,
   cachedStandaloneMods: null,
@@ -46,38 +51,26 @@ export const modManagerModal = {
   preloaded: false,
   pendingInstalls: new Map(),
   engineTooltip: null,
-  openingGuardUntil: 0,
-  closeTimer: 0,
   gridRenderer: null,
   dependenciesRenderer: null,
+  ready: Promise.resolve(),
 
   async init() {
     setupModManagerModal(this);
   },
-  async open() {
+  async mount() {
     await this.init();
     if (!FS.isInitialized) await FS.init();
 
     const modal = document.getElementById("mod-manager-modal");
     if (!modal) return;
 
-    if (this.closeTimer) {
-      clearTimeout(this.closeTimer);
-      this.closeTimer = 0;
-    }
-    sidebar.setActive(sidebar.modManagerBtn);
-    this.openingGuardUntil = performance.now() + MODAL_OPEN_GUARD_MS;
-    modal.style.display = "flex";
-    activateCheckoutDialog(
-      modal,
-      modal.querySelector(".mod-manager-content"),
-      modal.querySelector("#mod-manager-search-input"),
-      () => this.close(),
-    );
-    requestAnimationFrame(() => modal.classList.add("show"));
+    const searchInput = document.getElementById("mod-manager-search-input");
+    if (searchInput) searchInput.value = this.searchQuery;
+    this.syncActiveFilterChips?.();
     this.renderPendingInstallCards();
 
-    if (!this.preloaded) {
+    if (!this.preloaded || !this.cachedMods) {
       const container = document.getElementById("mod-manager-modal-body");
       if (container && !container.children.length) {
         container.replaceChildren(
@@ -89,11 +82,28 @@ export const modManagerModal = {
         );
       }
       await this.preload();
-      if (this.cachedMods) this.showCachedView();
-      else await this.loadInstalledMods();
-    } else if (!this.showCachedView()) {
-      await this.loadInstalledMods();
+      if (this.cachedMods) {
+        this.render(
+          this.cachedMods,
+          this.cachedStandaloneMods || [],
+          this.cachedInstalledEngines || [],
+        );
+      } else {
+        await this.loadInstalledMods();
+      }
+    } else {
+      this.render(
+        this.cachedMods,
+        this.cachedStandaloneMods || [],
+        this.cachedInstalledEngines || [],
+      );
     }
+  },
+  async open() {
+    if (router.currentViewId !== "mod-manager") {
+      await router.navigate("mod-manager");
+    }
+    await this.ready;
   },
 
   async preload() {
@@ -111,30 +121,29 @@ export const modManagerModal = {
     return this.preloadPromise;
   },
 
-  close() {
+  destroy() {
     this.loadRequestId += 1;
     this.renderGeneration += 1;
+    this.viewAbortController?.abort();
+    this.viewAbortController = null;
     if (this.loadPromise) {
       this.cachedMods = null;
       this.searchTagCounts = null;
       this.cachedStandaloneMods = null;
       this.cachedInstalledEngines = null;
-      this.cachedViews = { mods: null, dependencies: null };
     }
+    this.cachedViews = { mods: null, dependencies: null };
     modSettingsModal.close();
-    const modal = document.getElementById("mod-manager-modal");
-    if (!modal) return;
     this.gridRenderer?.setActive(false);
     this.dependenciesRenderer?.setActive(false);
     this.engineTooltip?.classList.remove("is-visible");
-    sidebar.syncActive();
-    deactivateCheckoutDialog(modal);
-    modal.classList.remove("show");
-    if (this.closeTimer) clearTimeout(this.closeTimer);
-    this.closeTimer = setTimeout(() => {
-      this.closeTimer = 0;
-      if (!modal.classList.contains("show")) modal.style.display = "none";
-    }, 260);
+  },
+
+  close() {
+    this.destroy();
+    if (router.currentViewId === "mod-manager") {
+      void router.navigate("home");
+    }
   },
 
   async loadInstalledMods(force = false) {
@@ -198,7 +207,7 @@ export const modManagerModal = {
       this.loadPromise = null;
       if (
         refreshAgain &&
-        document.getElementById("mod-manager-modal")?.classList.contains("show")
+        document.getElementById("mod-manager-modal")
       ) {
         void this.loadInstalledMods(true);
       }
@@ -206,41 +215,121 @@ export const modManagerModal = {
   },
 
   syncActiveView() {
-    const isModsView = this.activeView === "mods";
-    const dependenciesToggle = document.getElementById(
-      "mod-manager-dependencies-toggle",
-    );
-    if (dependenciesToggle) {
-      dependenciesToggle.setAttribute("aria-pressed", String(!isModsView));
-      const currentLabel = isModsView
-        ? t("common.mods")
-        : t("modManager.dependencies");
-      const nextLabel = isModsView
-        ? t("modManager.dependencies")
-        : t("common.mods");
-      const label = dependenciesToggle.querySelector("span");
-      label.textContent = currentLabel;
-      label.dataset.hoverLabel = nextLabel;
-      dependenciesToggle.setAttribute(
-        "aria-label",
-        t("modManager.showView", { view: nextLabel }),
-      );
-    }
-    document
-      .querySelector(".mod-manager-header-actions")
-      ?.classList.toggle("dependencies-view", !isModsView);
-    document
-      .querySelector(".mod-manager-search")
-      ?.classList.toggle("is-hidden", !isModsView);
+    this.syncCriteriaUi();
   },
 
-  syncViewToggleIcon() {
-    const grid = document.getElementById("mod-manager-grid-container");
-    const toggleIcon = document.querySelector("#mod-manager-view-toggle i");
-    if (!grid || !toggleIcon) return;
-    toggleIcon.className = grid.classList.contains("list-view")
-      ? "fa-solid fa-table-cells-large"
-      : "fa-solid fa-list";
+  syncViewToggleIcon() {},
+
+  getFilterPredicates() {
+    return {
+      isFavorite: (mod) => modFavorites.has(mod),
+      isBookmarked: (mod) =>
+        modBookmarks.has({
+          id: mod.originalId || mod.providerId || mod.id,
+          source: mod.providerSource || "gamebanana",
+        }),
+    };
+  },
+
+  getVisibleFilteredMods() {
+    return filterModsBySearch(
+      getFilteredMods(
+        this.cachedMods || [],
+        this.cachedStandaloneMods || [],
+        this.typeFilters,
+        this.sortMode,
+        this.getFilterPredicates(),
+      ),
+      this.searchQuery,
+    );
+  },
+
+  syncCriteriaUi() {
+    const mods = this.cachedMods || [];
+    const filteredCount = this.getVisibleFilteredMods().length;
+    renderCriteriaMenus({
+      mods,
+      standaloneMods: this.cachedStandaloneMods || [],
+      installedEngines: this.cachedInstalledEngines || [],
+      typeFilters: this.typeFilters,
+      sortMode: this.sortMode,
+    });
+    syncTopbarState({
+      mods,
+      filteredCount,
+      typeFilters: this.typeFilters,
+      sortMode: this.sortMode,
+      searchQuery: this.searchQuery,
+    });
+  },
+
+  applyCriteriaChange() {
+    if (!this.syncModGrid()) {
+      void this.render(
+        this.cachedMods || [],
+        this.cachedStandaloneMods || [],
+        this.cachedInstalledEngines || [],
+      );
+      return;
+    }
+    this.syncCriteriaUi();
+  },
+
+  setTypeFilter(filterValue, checked) {
+    if (!filterValue) return;
+    const include = new Set(this.typeFilters?.include || []);
+    const exclude = (this.typeFilters?.exclude || []).filter(
+      (item) => item !== filterValue,
+    );
+    if (checked) include.add(filterValue);
+    else include.delete(filterValue);
+    this.typeFilters = { include: [...include], exclude };
+    this.applyCriteriaChange();
+  },
+
+  clearAllCriteria() {
+    this.typeFilters = { include: [], exclude: [] };
+    this.sortMode = "added-desc";
+    this.searchQuery = "";
+    const input = document.getElementById("mod-manager-search-input");
+    if (input) input.value = "";
+    this.applyCriteriaChange();
+  },
+
+  async openModById(modId) {
+    const mod = (this.cachedMods || []).find((m) => sameId(m.id, modId));
+    if (!mod) return;
+    const isExecutable = (this.cachedStandaloneMods || []).some((s) =>
+      sameId(s.id, modId),
+    );
+    await modModal.openInstalled(mod, {
+      isExecutable,
+      installedEngines: this.cachedInstalledEngines || [],
+      onUpdated: () => this.loadInstalledMods(true),
+    });
+  },
+
+  async launchModById(modId) {
+    const selector = `.mod-manager-launch-btn[data-mod-id="${CSS.escape(String(modId))}"]`;
+    const renderedBtn = document.querySelector(selector);
+    if (renderedBtn && !renderedBtn.disabled) {
+      renderedBtn.click();
+      return;
+    }
+    const mod = (this.cachedMods || []).find((m) => sameId(m.id, modId));
+    if (!mod || mod.hidden) return;
+    const isExecutable = (this.cachedStandaloneMods || []).some((s) =>
+      sameId(s.id, modId),
+    );
+    const engines = this.cachedInstalledEngines || [];
+    const engine =
+      engines.find(
+        (e) => e.id === mod.engineId && e.version === mod.engineVersion,
+      ) || engines.find((e) => e.id === mod.engineId);
+    if (FS.getModLaunchState(mod, engine, isExecutable) === "unavailable") {
+      return;
+    }
+    await FS.toggleModLaunch(mod, engine, isExecutable, () => {});
   },
 
   showCachedView() {
@@ -264,18 +353,9 @@ export const modManagerModal = {
     const grid = document.getElementById("mod-manager-grid-container");
     if (!grid || this.activeView !== "mods") return;
     if (this.gridRenderer) {
-      this.gridRenderer.setItems(
-        filterModsBySearch(
-          getFilteredMods(
-            this.cachedMods || [],
-            this.cachedStandaloneMods || [],
-            this.typeFilters,
-            this.sortMode,
-          ),
-          this.searchQuery,
-        ),
-      );
+      this.gridRenderer.setItems(this.getVisibleFilteredMods());
     }
+    this.syncCriteriaUi();
     this.updateSearchSuggestions();
   },
 
@@ -284,28 +364,16 @@ export const modManagerModal = {
     const grid = document.getElementById("mod-manager-grid-container");
     if (!grid || !this.cachedMods) return false;
 
-    const filteredMods = getFilteredMods(
-      this.cachedMods,
-      this.cachedStandaloneMods || [],
-      this.typeFilters,
-      this.sortMode,
-    );
-    this.gridRenderer?.setItems(
-      filterModsBySearch(filteredMods, this.searchQuery),
-    );
+    this.gridRenderer?.setItems(this.getVisibleFilteredMods());
     this.renderActiveFilters();
+    this.syncCriteriaUi();
     this.updateSearchSuggestions();
     return true;
   },
 
   hideSearchSuggestions() {
-    const input = document.getElementById("mod-manager-search-input");
-    const suggestions = document.getElementById(
-      "mod-manager-search-suggestions",
-    );
-    if (!suggestions) return;
-    suggestions.hidden = true;
-    input?.setAttribute("aria-expanded", "false");
+    const searchView = document.getElementById("mod-manager-search-view");
+    if (searchView?.open) searchView.open = false;
   },
 
   updateSearchSuggestions() {
@@ -314,50 +382,15 @@ export const modManagerModal = {
       "mod-manager-search-suggestions",
     );
     if (!input || !suggestions) return;
-
-    const query = input.value.trim().toLocaleLowerCase().replace(/^#+/, "");
-    if (!this.searchTagCounts) {
-      this.searchTagCounts = new Map();
-      (this.cachedMods || []).forEach((mod) => {
-        (Array.isArray(mod.tags) ? mod.tags : []).forEach((tag) => {
-          const normalized = String(tag || "")
-            .trim()
-            .replace(/^#+/, "")
-            .toLocaleLowerCase();
-          if (normalized) {
-            this.searchTagCounts.set(
-              normalized,
-              (this.searchTagCounts.get(normalized) || 0) + 1,
-            );
-          }
-        });
-      });
-    }
-
-    const matches = [...this.searchTagCounts.entries()]
-      .filter(([tag]) => !query || tag.includes(query))
-      .sort(
-        ([tagA, countA], [tagB, countB]) =>
-          countB - countA || tagA.localeCompare(tagB),
-      )
-      .slice(0, 8);
-    suggestions.replaceChildren(
-      ...matches.map(([tag]) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.dataset.tag = `#${tag}`;
-        button.setAttribute("role", "option");
-        button.innerHTML =
-          '<i class="fa-solid fa-hashtag" aria-hidden="true"></i>';
-        const label = document.createElement("span");
-        label.textContent = `#${tag}`;
-        button.append(label);
-        return button;
-      }),
-    );
-    const visible = document.activeElement === input && matches.length > 0;
-    suggestions.hidden = !visible;
-    input.setAttribute("aria-expanded", String(visible));
+    const generation = ++this.searchSuggestionGen;
+    renderSearchDropdown({
+      container: suggestions,
+      mods: this.cachedMods || [],
+      standaloneMods: this.cachedStandaloneMods || [],
+      query: input.value,
+      generation,
+      getGeneration: () => this.searchSuggestionGen,
+    });
   },
 
   renderActiveFilters() {
@@ -396,7 +429,7 @@ export const modManagerModal = {
     const modal = document.getElementById("mod-manager-modal");
     const grid = document.getElementById("mod-manager-grid-container");
     if (
-      !modal?.classList.contains("show") ||
+      !modal ||
       !grid ||
       this.activeView !== "mods"
     ) {
@@ -474,6 +507,7 @@ export const modManagerModal = {
         standaloneMods,
         selectedFilters,
         this.sortMode,
+        this.getFilterPredicates(),
       ),
       this.searchQuery,
     );
@@ -580,15 +614,6 @@ export const modManagerModal = {
     const gridContainer = document.createElement("div");
     gridContainer.id = "mod-manager-grid-container";
     gridContainer.className = "mod-manager-grid";
-    const isListView =
-      localStorage.getItem("weekbox_mod_manager_view") === "list";
-    if (isListView) gridContainer.classList.add("list-view");
-
-    const toggleIcon = document.querySelector("#mod-manager-view-toggle i");
-    if (toggleIcon)
-      toggleIcon.className = isListView
-        ? "fa-solid fa-table-cells-large"
-        : "fa-solid fa-list";
 
     container.appendChild(gridContainer);
     try {
@@ -607,17 +632,8 @@ export const modManagerModal = {
             (mod) => !sameId(mod.id, deletedId),
           );
           this.gridRenderer?.setAllMods(this.cachedMods);
-          this.gridRenderer?.setItems(
-            filterModsBySearch(
-              getFilteredMods(
-                this.cachedMods,
-                this.cachedStandaloneMods,
-                this.typeFilters,
-                this.sortMode,
-              ),
-              this.searchQuery,
-            ),
-          );
+          this.gridRenderer?.setItems(this.getVisibleFilteredMods());
+          this.syncCriteriaUi();
         },
         () => {
           this.loadInstalledMods(true);
@@ -644,3 +660,14 @@ export const modManagerModal = {
     }
   },
 };
+
+export function registerModManagerView() {
+  appEvents.addEventListener("view:loaded", (event) => {
+    if (event.detail === "mod-manager") {
+      modManagerModal.ready = modManagerModal.mount();
+    } else {
+      modManagerModal.destroy();
+      modManagerModal.ready = Promise.resolve();
+    }
+  });
+}

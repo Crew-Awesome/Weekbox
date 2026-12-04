@@ -28,7 +28,13 @@ export function filterModsBySearch(mods, query) {
     : mods;
 }
 
-export function getFilteredMods(mods, standaloneMods, filters, sortMode) {
+export function getFilteredMods(
+  mods,
+  standaloneMods,
+  filters,
+  sortMode,
+  predicates = {},
+) {
   const modList = Array.isArray(mods) ? mods : [];
   const standaloneIds = new Set(
     (Array.isArray(standaloneMods) ? standaloneMods : []).map((mod) =>
@@ -40,6 +46,8 @@ export function getFilteredMods(mods, standaloneMods, filters, sortMode) {
     const isExecutable = standaloneIds.has(String(mod.id));
     if (filter.startsWith("engine:"))
       return mod.engineId === filter.slice("engine:".length);
+    if (filter === "favorites") return Boolean(predicates.isFavorite?.(mod));
+    if (filter === "bookmarks") return Boolean(predicates.isBookmarked?.(mod));
     if (filter === "kind:mod")
       return !["dependency", "addon"].includes(mod.kind) && !isExecutable;
     if (filter === "kind:dependency") return mod.kind === "dependency";
@@ -75,6 +83,9 @@ export function getFilteredMods(mods, standaloneMods, filters, sortMode) {
         difference = String(right.engineId || "").localeCompare(
           String(left.engineId || ""),
         );
+      else if (sortMode === "size-desc")
+        difference =
+          (Number(right.fileSize) || 0) - (Number(left.fileSize) || 0);
       else {
         const positionDifference =
           order.get(String(left.id)) - order.get(String(right.id));
