@@ -1449,49 +1449,6 @@
   scrollbar-width: thin;
 }
 
-.modal-tab {
-  min-width: 0;
-  min-height: 40px;
-  max-width: 100%;
-  flex: 0 1 auto;
-  padding: 8px 10px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 8px 8px 0 0;
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 700;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-  transition:
-    color 150ms ease,
-    background-color 150ms ease,
-    border-color 150ms ease,
-    transform 150ms ease;
-}
-
-.modal-tab:hover,
-.modal-tab.is-active {
-  background: var(--bg-hover);
-  color: var(--text-main);
-}
-
-.modal-tab.is-active {
-  border-bottom-color: var(--text-main);
-}
-
-.modal-tab:active {
-  transform: scale(0.96);
-}
-
-.modal-tab:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
-
 .modal-tab-panels {
   display: flex;
   min-height: 0;
@@ -1525,28 +1482,6 @@
 .modal-credit-groups {
   display: grid;
   gap: var(--spacing-md);
-}
-
-.modal-credit-group {
-  overflow: hidden;
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  background: var(--bg-panel);
-}
-
-.modal-credit-group-title {
-  margin: 0;
-  padding: 11px 14px;
-  border-bottom: 1px solid var(--border-color);
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.modal-credit-list {
-  display: grid;
 }
 
 .gamejolt-track-row {
@@ -1756,39 +1691,9 @@
   border-radius: 4px;
 }
 
-.modal-detail-row strong,
-.modal-detail-metric strong {
+.modal-detail-row strong {
   color: var(--text-main);
   font-variant-numeric: tabular-nums;
-}
-
-.modal-detail-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.modal-detail-metric {
-  display: grid;
-  grid-template-columns: 20px 1fr;
-  gap: 8px;
-  align-items: center;
-  padding: 13px 14px;
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  background: var(--bg-panel);
-  color: var(--text-muted);
-  font-size: 0.8rem;
-}
-
-.modal-detail-metric i {
-  color: var(--text-main);
-  text-align: center;
-}
-
-.modal-detail-metric strong {
-  grid-column: 2;
-  font-size: 0.95rem;
 }
 
 .modal-requirements {
@@ -1953,83 +1858,11 @@
   gap: 8px;
 }
 
-.modal-download-btn {
-  background-color: var(--primary);
-  color: var(--on-primary);
-  border: none;
-  padding: 14px;
-  border-radius: 8px;
-  font-size: 1rem;
-  font-weight: 800;
-  cursor: pointer;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  transition:
-    transform 0.1s,
-    background-color 0.2s;
-  flex: 1;
-}
-
-.modal-bookmark-btn {
-  width: 48px;
-  min-width: 48px;
-  flex: 0 0 48px;
-  border: 0;
-  border-radius: 8px;
-  background-color: var(--surface-container-high);
-  color: var(--tertiary);
-  padding: 14px;
-  cursor: pointer;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 1rem;
-  font-weight: 800;
-  transition:
-    background-color 0.2s,
-    border-color 0.2s,
-    color 0.2s,
-    transform 0.1s;
-}
-
-.modal-bookmark-btn:hover,
-.modal-bookmark-btn[aria-pressed="true"] {
-  background-color: var(--tertiary-container);
-  border-color: var(--tertiary);
-  color: var(--on-tertiary-container);
-}
-
-.modal-bookmark-btn:active {
-  transform: scale(0.96);
-}
-
-.modal-bookmark-btn:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.modal-bookmark-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
 .modal-download-state {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-}
-
-.modal-download-btn:active {
-  transform: scale(0.96);
-}
-
-.modal-download-btn:disabled {
-  background-color: var(--bg-hover);
-  color: var(--text-muted);
-  cursor: not-allowed;
 }
 
 .toast-mod-control {

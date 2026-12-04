@@ -9,14 +9,30 @@ import { t } from "../../i18n/index.js";
 import {
   ensureModal,
   hideModal,
+  renderModalDescription,
   resetModal,
   resetProfileModal,
+  safeExternalUrl,
+  setAvatarImage,
+  setModalDownloadButton,
   setModalInfoLoading,
   showModal,
   showProfileData,
   showModData,
+  updateBackstageDetailRows,
   updateDownloadStatus,
+  updateFavoriteButton,
+  updateModalAuthor,
+  updateModalDates,
+  updateModalGameBananaLink,
+  updateModalHeaderDivider,
+  updateModalMetrics,
+  updateModalRequirements,
 } from "./modalUi.js";
+import {
+  populateInstalledModModal,
+  resetInstalledModControls,
+} from "./installedModEditor.js";
 
 function showProviderDetailsError() {
   setModalInfoLoading(false);
@@ -79,6 +95,57 @@ const modModal = {
       );
     } catch {}
   },
+  async openInstalled(
+    mod,
+    {
+      isExecutable = false,
+      installedEngines = [],
+      onUpdated = null,
+      onClosed = null,
+    } = {},
+  ) {
+    if (!mod) return;
+    stopModalAudio();
+    this.onClosed = onClosed;
+    const requestId = ++this.requestId;
+    this.activeModId = mod.id;
+    this.profileReturnModId = null;
+    if (!document.getElementById("mod-modal")) {
+      await this.init();
+    }
+    if (requestId !== this.requestId || !document.getElementById("mod-modal")) {
+      return;
+    }
+    showModal();
+    modModalCarousel.stopAutoPlay();
+    modModalCarousel.images = [];
+    modModalCarousel.currentIndex = 0;
+    resetModal();
+    await populateInstalledModModal({
+      mod,
+      isExecutable,
+      installedEngines,
+      onUpdated,
+      openAuthor: (authorId, source) => this.openAuthor(authorId, source),
+      closeModal: () => this.close(),
+      openEngineDownload: (engineId) => engineManagerModal.open(engineId),
+      ui: {
+        setModalDownloadButton,
+        setModalInfoLoading,
+        renderModalDescription,
+        updateFavoriteButton,
+        updateModalAuthor,
+        updateModalDates,
+        updateModalMetrics,
+        updateModalGameBananaLink,
+        updateModalRequirements,
+        updateModalHeaderDivider,
+        updateBackstageDetailRows,
+        safeExternalUrl,
+        setAvatarImage,
+      },
+    });
+  },
   async open(modId, { onClosed = null } = {}) {
     stopModalAudio();
     this.onClosed = onClosed;
@@ -117,8 +184,8 @@ const modModal = {
         hasRenderedProfile = true;
         return;
       }
-      updateDownloadStatus(data2, installedCount, () =>
-        this.installWithDependencies(data2),
+      updateDownloadStatus(data2, installedCount, (option) =>
+        this.installWithDependencies(data2, option),
       );
     };
     let data;
@@ -149,8 +216,8 @@ const modModal = {
       installedCount = await FS.getInstalledModCount(data.id);
       await this.populateData(data, installedCount);
     } else
-      updateDownloadStatus(data, installedCount, () =>
-        this.installWithDependencies(data),
+      updateDownloadStatus(data, installedCount, (option) =>
+        this.installWithDependencies(data, option),
       );
   },
   async openSubmission(submission, { onClosed = null } = {}) {
@@ -287,21 +354,25 @@ const modModal = {
     this.profileReturnModId = null;
     modModalCarousel.stopAutoPlay();
     stopModalAudio();
+    resetInstalledModControls();
     const onClosed = this.onClosed;
     this.onClosed = null;
     hideModal("mod-modal", onClosed);
     hideModal("mod-profile-modal");
   },
   async populateData(data, installedCount) {
-    showModData(data, installedCount, () => this.installWithDependencies(data));
+    showModData(data, installedCount, (option) =>
+      this.installWithDependencies(data, option),
+    );
     modModalCarousel.setup(data.images);
   },
-  async installWithDependencies(data) {
+  async installWithDependencies(data, selectedOption = null) {
     return this.installWorkflow.install(data, {
+      selectedOption,
       openMod: (modId) => this.open(modId),
       onInstalled: (mod, installedCount) =>
-        updateDownloadStatus(mod, installedCount, () =>
-          this.installWithDependencies(mod),
+        updateDownloadStatus(mod, installedCount, (option) =>
+          this.installWithDependencies(mod, option),
         ),
     });
   },

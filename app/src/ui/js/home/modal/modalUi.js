@@ -11,9 +11,14 @@ import { modModal } from "./index.js";
 import { renderModalContributors } from "./contributorsRenderer.js";
 import { homeCarousel } from "../carousel.js";
 import { getEngineLabel, i18n, t } from "../../i18n/index.js";
-import { setButtonLoading } from "../../hourglass.js";
 import { modBookmarks } from "../../../../backend/core/state/mod-bookmarks.service.js";
+import { modFavorites } from "../../../../backend/core/state/mod-favorites.service.js";
 import { sanitizeReleaseDom } from "../../engines/releaseNotes.js";
+import {
+  formatExactDate,
+  formatLongTimeAgo,
+} from "../../../../backend/utils/formatters.js";
+import { resetInstalledModControls } from "./installedModEditor.js";
 
 const WEEKBOX_AVATAR = "assets/icons/launcher-icon.png";
 const MODAL_OPEN_GUARD_MS = 350;
@@ -53,19 +58,39 @@ function setAvatarImage(image, url) {
   };
 }
 
-function setModalDownloadButton(button, iconClass, text, disabled = false) {
+function setModalDownloadButton(
+  button,
+  iconName,
+  text,
+  {
+    disabled = false,
+    variant = "filled",
+    subtitle = "",
+    showTrailing = false,
+    filledIcon = true,
+  } = {},
+) {
   if (!button) return;
   button.disabled = disabled;
-  const state = document.createElement("span");
-  state.className = "modal-download-state";
-  const icon = document.createElement("i");
-  icon.className = iconClass;
-  icon.setAttribute("aria-hidden", "true");
-  const label = document.createElement("span");
-  label.className = "modal-download-label";
-  label.textContent = text;
-  state.append(icon, label);
-  button.replaceChildren(state);
+  button.toggleAttribute("disabled", disabled);
+  button.setAttribute("variant", variant);
+  const iconEl = document.getElementById("modal-download-btn-icon");
+  const labelEl = document.getElementById("modal-download-btn-label");
+  const subEl = document.getElementById("modal-download-btn-sub");
+  const trailingEl = document.getElementById("modal-download-btn-trailing");
+  if (iconEl) {
+    iconEl.textContent = iconName;
+    iconEl.classList.toggle("filled", filledIcon);
+    iconEl.classList.toggle("mdm-spin", iconName === "progress_activity");
+  }
+  if (labelEl) labelEl.textContent = text;
+  if (subEl) {
+    subEl.textContent = subtitle;
+    subEl.hidden = !subtitle;
+  }
+  if (trailingEl) {
+    trailingEl.hidden = !showTrailing;
+  }
 }
 
 function setModalTab(tabName = "description") {
@@ -74,6 +99,8 @@ function setModalTab(tabName = "description") {
   modal.querySelectorAll(".modal-tab").forEach((tab) => {
     const selected = tab.dataset.modalTab === tabName;
     tab.classList.toggle("is-active", selected);
+    tab.toggleAttribute("selected", selected);
+    if ("selected" in tab) tab.selected = selected;
     tab.setAttribute("aria-selected", String(selected));
   });
   modal.querySelectorAll(".modal-tab-panel").forEach((panel) => {
@@ -85,8 +112,30 @@ function setModalTab(tabName = "description") {
 
 function bindModalTabs(modal) {
   modal.querySelectorAll(".modal-tab").forEach((tab) => {
-    tab.onclick = () => setModalTab(tab.dataset.modalTab);
+    tab.onclick = () => {
+      const targetTab = tab.dataset.modalTab;
+      setModalTab(targetTab);
+      requestAnimationFrame(() => setModalTab(targetTab));
+    };
   });
+  const overflow = modal.querySelector("#modal-info-overflow");
+  const stickyHeader = modal.querySelector("#modal-sticky-header");
+  if (overflow && stickyHeader && !overflow.dataset.stickyBound) {
+    overflow.dataset.stickyBound = "true";
+    overflow.addEventListener(
+      "scroll",
+      () => {
+        const top = overflow.scrollTop;
+        const isScrolled = stickyHeader.classList.contains("is-scrolled");
+        if (!isScrolled && top > 140) {
+          stickyHeader.classList.add("is-scrolled");
+        } else if (isScrolled && top < 40) {
+          stickyHeader.classList.remove("is-scrolled");
+        }
+      },
+      { passive: true },
+    );
+  }
 }
 
 async function ensureModal(onClose, onProfileBack) {
@@ -181,11 +230,85 @@ function hideModal(modalId = "mod-modal", onHidden) {
   modalHideTimers.set(modal, nextHideTimer);
 }
 
+function resetModalAuthorAndActions() {
+  const authorAvatar = document.getElementById("modal-author-avatar");
+  const authorAvatarFallback = document.getElementById(
+    "modal-author-avatar-fallback",
+  );
+  if (authorAvatar) {
+    authorAvatar.hidden = true;
+    authorAvatar.removeAttribute("src");
+  }
+  if (authorAvatarFallback) authorAvatarFallback.hidden = false;
+  const authorRow = document.getElementById("modal-author-row");
+  if (authorRow) authorRow.hidden = false;
+  const authorEl = document.getElementById("modal-author");
+  if (authorEl) {
+    authorEl.parentElement?.querySelector(".mod-wip-badge--modal")?.remove();
+    authorEl.hidden = false;
+    authorEl.disabled = true;
+    authorEl.onclick = null;
+  }
+  const gameBananaLink = document.getElementById("modal-gamebanana-link");
+  if (gameBananaLink) {
+    gameBananaLink.onclick = null;
+    gameBananaLink.hidden = true;
+    gameBananaLink.setAttribute("aria-label", t("home.openOnGameBanana"));
+    gameBananaLink.title = t("home.openOnGameBanana");
+  }
+  const button = document.getElementById("modal-download-btn");
+  if (button) {
+    button.onclick = null;
+    setModalDownloadButton(button, "download", t("common.download"), {
+      disabled: true,
+      variant: "filled",
+    });
+  }
+  const bookmarkButton = document.getElementById("modal-bookmark-btn");
+  if (bookmarkButton) {
+    bookmarkButton.onclick = null;
+    bookmarkButton.disabled = true;
+    bookmarkButton.toggleAttribute("disabled", true);
+    bookmarkButton.setAttribute("aria-pressed", "false");
+    bookmarkButton.setAttribute("aria-label", t("modModal.addBookmark"));
+    bookmarkButton.title = t("modModal.addBookmark");
+  }
+  const favoriteButton = document.getElementById("modal-favorite-btn");
+  if (favoriteButton) {
+    favoriteButton.onclick = null;
+    favoriteButton.disabled = true;
+    favoriteButton.toggleAttribute("disabled", true);
+    favoriteButton.setAttribute("aria-pressed", "false");
+    favoriteButton.setAttribute("aria-label", "Add to favorites");
+    favoriteButton.title = "Add to favorites";
+  }
+  const uninstallButton = document.getElementById("modal-uninstall-btn");
+  if (uninstallButton) {
+    uninstallButton.onclick = null;
+    uninstallButton.hidden = true;
+    uninstallButton.disabled = false;
+  }
+  const engineBadge = document.getElementById("modal-engine-badge");
+  if (engineBadge) engineBadge.hidden = true;
+  const engineName = document.getElementById("modal-engine-name");
+  if (engineName) engineName.textContent = "";
+}
+
 function resetModal() {
   setModalBackdrop(document.getElementById("mod-modal"), "");
   setModalInfoLoading(true);
   setModalTab("description");
-  ["modal-title", "modal-author", "modal-description"].forEach((id) => {
+  const overflow = document.getElementById("modal-info-overflow");
+  if (overflow) overflow.scrollTop = 0;
+  document
+    .getElementById("modal-sticky-header")
+    ?.classList.remove("is-scrolled");
+  [
+    "modal-title",
+    "modal-author",
+    "modal-description",
+    "modal-carousel-caption-title",
+  ].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.textContent = "";
   });
@@ -193,6 +316,7 @@ function resetModal() {
     "modal-time",
     "modal-modified-time",
     "modal-updated-time",
+    "modal-installed-time",
     "modal-likes",
     "modal-views",
     "modal-filesize",
@@ -204,77 +328,49 @@ function resetModal() {
     const el = document.getElementById(id);
     if (el) el.hidden = false;
   });
-  ["modal-category-row", "modal-rating-row"].forEach((id) => {
+  [
+    "modal-category-row",
+    "modal-rating-row",
+    "modal-date-pills-wrap",
+    "modal-hdr-submitted",
+    "modal-hdr-updated",
+    "modal-hdr-installed",
+    "modal-installed-date",
+    "modal-header-divider",
+    "modal-thumbs-dock",
+    "modal-downloads-section",
+    "modal-external-page-link",
+    "modal-requirements-section",
+  ].forEach((id) => {
     const row = document.getElementById(id);
     if (row) row.hidden = true;
   });
+  [
+    "modal-downloads-list",
+    "modal-credit-groups",
+    "modal-requirements",
+    "modal-thumbnails",
+  ].forEach((id) => {
+    document.getElementById(id)?.replaceChildren();
+  });
+  const idValue = document.getElementById("modal-id-value");
+  if (idValue) idValue.textContent = "#--";
   const mainCarousel = document.getElementById("modal-main-carousel");
   if (mainCarousel) {
     mainCarousel.replaceChildren();
     mainCarousel.selectedIndex = 0;
   }
-  const gameBananaLink = document.getElementById("modal-gamebanana-link");
-  if (gameBananaLink) {
-    gameBananaLink.removeAttribute("href");
-    gameBananaLink.onclick = (event) => event.preventDefault();
-    gameBananaLink.hidden = true;
-    const gbImg = gameBananaLink.querySelector("img");
-    if (gbImg) {
-      gbImg.src = "https://images.gamebanana.com/static/img/banana.png";
-    }
-    gameBananaLink.setAttribute("aria-label", t("home.openOnGameBanana"));
-    gameBananaLink.title = t("home.openOnGameBanana");
-  }
-  const authorEl = document.getElementById("modal-author");
-  if (authorEl) {
-    authorEl.parentElement?.querySelector(".mod-wip-badge--modal")?.remove();
-    authorEl.hidden = false;
-    authorEl.disabled = true;
-    authorEl.onclick = null;
-  }
-  const creditGroups = document.getElementById("modal-credit-groups");
   const creditEmpty = document.getElementById("modal-no-credits");
-  if (creditGroups) creditGroups.replaceChildren();
   if (creditEmpty) creditEmpty.hidden = false;
-  const requirements = document.getElementById("modal-requirements");
-  const requirementsSection = document.getElementById(
-    "modal-requirements-section",
-  );
-  if (requirements) requirements.replaceChildren();
-  if (requirementsSection) requirementsSection.hidden = true;
   const viewsIcon = document.getElementById("modal-views-icon");
-  if (viewsIcon) viewsIcon.className = "fa-solid fa-eye";
-  const thumbs = document.getElementById("modal-thumbnails");
-  if (thumbs) thumbs.replaceChildren();
+  if (viewsIcon) viewsIcon.textContent = "visibility";
   const progressBar = document.getElementById("modal-progress-bar");
   if (progressBar) {
     progressBar.style.transition = "none";
     progressBar.style.width = "0%";
   }
-  const button = document.getElementById("modal-download-btn");
-  if (button) {
-    button.onclick = null;
-    setModalDownloadButton(
-      button,
-      "fa-solid fa-download",
-      t("common.download"),
-      true,
-    );
-  }
-  const bookmarkButton = document.getElementById("modal-bookmark-btn");
-  if (bookmarkButton) {
-    bookmarkButton.onclick = null;
-    bookmarkButton.disabled = true;
-    bookmarkButton.setAttribute("aria-pressed", "false");
-    bookmarkButton.setAttribute("aria-label", t("modModal.addBookmark"));
-    bookmarkButton.title = t("modModal.addBookmark");
-    bookmarkButton.querySelector("i")?.classList.remove("fa-solid");
-    bookmarkButton.querySelector("i")?.classList.add("fa-regular");
-  }
-  const engineBadge = document.getElementById("modal-engine-badge");
-  if (engineBadge) engineBadge.hidden = true;
-  const engineName = document.getElementById("modal-engine-name");
-  if (engineName) engineName.textContent = "";
+  resetModalAuthorAndActions();
+  resetInstalledModControls();
 }
 
 function updateBookmarkButton(data) {
@@ -282,15 +378,31 @@ function updateBookmarkButton(data) {
   if (!button) return;
   const saved = modBookmarks.has(data);
   const label = t(saved ? "modModal.removeBookmark" : "modModal.addBookmark");
-  button.disabled = !data?.id;
+  const disabled = !data?.id;
+  button.disabled = disabled;
+  button.toggleAttribute("disabled", disabled);
   button.setAttribute("aria-pressed", String(saved));
   button.setAttribute("aria-label", label);
   button.title = label;
-  const icon = button.querySelector("i");
-  icon?.classList.toggle("fa-solid", saved);
-  icon?.classList.toggle("fa-regular", !saved);
   button.onclick = () => {
     void modBookmarks.toggle(data).then(() => updateBookmarkButton(data));
+  };
+}
+
+function updateFavoriteButton(data) {
+  const button = document.getElementById("modal-favorite-btn");
+  if (!button) return;
+  const saved = modFavorites.has(data);
+  const label = saved ? "Remove from favorites" : "Add to favorites";
+  const disabled = !data?.id;
+  button.disabled = disabled;
+  button.toggleAttribute("disabled", disabled);
+  button.setAttribute("aria-pressed", String(saved));
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.onclick = () => {
+    modFavorites.toggle(data);
+    updateFavoriteButton(data);
   };
 }
 
@@ -493,7 +605,7 @@ function showProfileData(
   return profileGrid;
 }
 
-function updateModalGameBananaLink(link, data) {
+function getProviderLinkMeta(data) {
   const sourceUrl = safeExternalUrl(
     data.source === "peo" ||
       data.source === "backstage" ||
@@ -501,69 +613,148 @@ function updateModalGameBananaLink(link, data) {
       ? data.sourceUrl
       : data.gameBananaUrl,
   );
-  if (sourceUrl) link.href = sourceUrl;
-  else link.removeAttribute("href");
-  link.hidden = !sourceUrl;
-  const image = link.querySelector("img");
-  if (image)
-    image.src =
-      data.source === "peo"
-        ? "assets/icons/psychonline.png"
-        : data.source === "backstage"
-          ? "assets/icons/backstage.png"
-          : data.source === "gamejolt"
-            ? "assets/icons/gamejolt.png"
-            : "assets/icons/gamebanana.png";
   if (data.source === "peo") {
-    link.setAttribute(
-      "aria-label",
-      t("modModal.openOnPsychOnline", { title: data.title }),
-    );
-    link.title = t("modModal.openOnPsychOnline", { title: data.title });
+    return {
+      sourceUrl,
+      icon: "assets/icons/psychonline.png",
+      pageLabel: "Psych Online Page",
+      ariaLabel: t("modModal.openOnPsychOnline", { title: data.title || "" }),
+    };
   }
   if (data.source === "backstage") {
-    link.setAttribute("aria-label", `Open ${data.title} on FunkinBackstage`);
-    link.title = `Open ${data.title} on FunkinBackstage`;
-  } else if (data.source === "gamejolt") {
-    link.setAttribute("aria-label", `Open ${data.title} on GameJolt`);
-    link.title = `Open ${data.title} on GameJolt`;
-  } else if (data.source !== "peo") {
-    const label = t("dependencies.openOnGameBanana", {
-      title: data.title || "",
-    });
-    link.setAttribute("aria-label", label);
-    link.title = label;
+    return {
+      sourceUrl,
+      icon: "assets/icons/backstage.png",
+      pageLabel: "Funkin' Backstage Page",
+      ariaLabel: `Open ${data.title || ""} on FunkinBackstage`,
+    };
   }
+  if (data.source === "gamejolt") {
+    return {
+      sourceUrl,
+      icon: "assets/icons/gamejolt.png",
+      pageLabel: "GameJolt Page",
+      ariaLabel: `Open ${data.title || ""} on GameJolt`,
+    };
+  }
+  return {
+    sourceUrl,
+    icon: "assets/icons/gamebanana.png",
+    pageLabel: "GameBanana Mod Page",
+    ariaLabel: t("dependencies.openOnGameBanana", {
+      title: data.title || "",
+    }),
+  };
+}
+
+function updateModalGameBananaLink(link, data) {
+  const { sourceUrl, icon, pageLabel, ariaLabel } = getProviderLinkMeta(data);
+  link.hidden = !sourceUrl;
+  link.setAttribute("aria-label", ariaLabel);
+  link.title = ariaLabel;
   link.onclick = (event) => {
     event.preventDefault();
     if (sourceUrl) Neutralino.os.open(sourceUrl).catch(() => {});
   };
+
+  const extLink = document.getElementById("modal-external-page-link");
+  const extIcon = document.getElementById("modal-external-page-icon");
+  const extLabel = document.getElementById("modal-external-page-label");
+  if (extLink) {
+    extLink.hidden = !sourceUrl;
+    if (sourceUrl) extLink.href = sourceUrl;
+    else extLink.removeAttribute("href");
+    if (extIcon) extIcon.src = icon;
+    if (extLabel) extLabel.textContent = pageLabel;
+    extLink.onclick = (event) => {
+      event.preventDefault();
+      if (sourceUrl) Neutralino.os.open(sourceUrl).catch(() => {});
+    };
+  }
+
+  const idValue = document.getElementById("modal-id-value");
+  if (idValue) {
+    const cleanId =
+      data.sourceId ||
+      String(data.id || "").replace(/^(?:mod|tool|peo|backstage|gamejolt):/, "");
+    idValue.textContent = cleanId ? `#${cleanId}` : "#--";
+  }
+}
+
+function updateModalHeaderDivider() {
+  const divider = document.getElementById("modal-header-divider");
+  const extBtn = document.getElementById("modal-gamebanana-link");
+  const engBtn = document.getElementById("modal-engine-badge");
+  if (divider) {
+    divider.hidden = Boolean(extBtn?.hidden || engBtn?.hidden);
+  }
 }
 
 function updateModalAuthor(data) {
+  const authorRow = document.getElementById("modal-author-row");
   const author = document.getElementById("modal-author");
+  const avatarImg = document.getElementById("modal-author-avatar");
+  const avatarFallback = document.getElementById(
+    "modal-author-avatar-fallback",
+  );
+  if (authorRow) authorRow.hidden = Boolean(data.hideAuthor);
   if (!author) return;
-  author.textContent = data.author
-    ? t("home.byAuthor", { author: data.author })
-    : "";
+  author.textContent = data.author || "Unknown";
   author.hidden = Boolean(data.hideAuthor);
   author.disabled = !data.authorId;
   author.onclick = data.authorId
     ? () =>
         modModal.openAuthor(data.authorId, data.authorSource || "gamebanana")
     : null;
+
+  if (avatarImg && avatarFallback) {
+    const authorLower = String(data.author || "").trim().toLowerCase();
+    const matchedCredit = (Array.isArray(data.credits) ? data.credits : [])
+      .flatMap((group) => group.authors || [])
+      .find(
+        (member) =>
+          member.name?.trim().toLowerCase() === authorLower &&
+          member.avatar &&
+          !isFallbackAvatar(member.avatar),
+      );
+    const avatarUrl =
+      (!isFallbackAvatar(data.authorAvatar) && data.authorAvatar) ||
+      matchedCredit?.avatar ||
+      "";
+    if (avatarUrl) {
+      avatarImg.src = avatarUrl;
+      avatarImg.hidden = false;
+      avatarFallback.hidden = true;
+      avatarImg.onerror = () => {
+        avatarImg.onerror = null;
+        avatarImg.hidden = true;
+        avatarFallback.hidden = false;
+      };
+    } else {
+      avatarImg.hidden = true;
+      avatarImg.removeAttribute("src");
+      avatarFallback.hidden = false;
+    }
+  }
 }
 
 function updateModalProviderTabs(data) {
   const tab = document.getElementById("modal-tab-contributors");
+  const icon = document.getElementById("modal-tab-contributors-icon");
+  const tooltip = document.getElementById("modal-tab-contributors-tooltip");
   if (!tab) return;
   const songs =
     data.source === "gamejolt" && Array.isArray(data.songs) ? data.songs : [];
   const showMusic = data.source === "gamejolt" && songs.length > 0;
   tab.hidden = data.source === "gamejolt" && !showMusic;
-  tab.textContent = showMusic ? "Music" : t("modModal.tabContributors");
-  if (showMusic) tab.removeAttribute("data-i18n");
-  else tab.dataset.i18n = "modModal.tabContributors";
+  const label = showMusic ? "Music" : t("modModal.tabContributors");
+  tab.setAttribute("aria-label", label);
+  if (icon) icon.textContent = showMusic ? "music_note" : "group";
+  if (tooltip) {
+    tooltip.textContent = label;
+    if (showMusic) tooltip.removeAttribute("data-i18n");
+    else tooltip.dataset.i18n = "modModal.tabContributors";
+  }
 }
 
 function updateModalRequirements(data) {
@@ -596,7 +787,14 @@ function updateModalRequirements(data) {
 function showModData(data, installedCount, onDownload) {
   setModalInfoLoading(false);
   const titleEl = document.getElementById("modal-title");
-  if (titleEl) titleEl.textContent = data.title;
+  if (titleEl) {
+    titleEl.textContent = data.title;
+    titleEl.title = data.title || "";
+  }
+  const captionTitleEl = document.getElementById(
+    "modal-carousel-caption-title",
+  );
+  if (captionTitleEl) captionTitleEl.textContent = data.title || "";
   updateModalProviderTabs(data);
   updateBackstageDetailRows(data);
   updateModalAuthor(data);
@@ -607,8 +805,6 @@ function showModData(data, installedCount, onDownload) {
     openAuthor: (authorId, source) => modModal.openAuthor(authorId, source),
   });
   updateModalRequirements(data);
-  const timeEl = document.getElementById("modal-time");
-  if (timeEl) timeEl.textContent = data.submittedTimeAgo || data.timeAgo;
   updateModalDates(data);
   updateModalMetrics(data);
   const description = document.getElementById("modal-description");
@@ -619,20 +815,124 @@ function showModData(data, installedCount, onDownload) {
   const gameBananaLink = document.getElementById("modal-gamebanana-link");
   if (gameBananaLink) updateModalGameBananaLink(gameBananaLink, data);
   updateBookmarkButton(data);
+  updateFavoriteButton(data);
   updateModalEngineBadge(data);
+  updateModalHeaderDivider();
   updateDownloadStatus(data, installedCount, onDownload);
 }
 
+function setDateStatCard(cardId, valueId, longText, exactDate, hideIfEmpty) {
+  const card = document.getElementById(cardId);
+  const valEl = document.getElementById(valueId);
+  if (valEl) valEl.textContent = longText || "--";
+  if (card) {
+    if (hideIfEmpty) card.hidden = !longText;
+    if (exactDate) card.title = exactDate;
+  }
+}
+
+function setHeaderDatePill(pillId, textId, tipId, prefix, longText, exactDate) {
+  const pill = document.getElementById(pillId);
+  const textEl = document.getElementById(textId);
+  const tipEl = document.getElementById(tipId);
+  if (pill) pill.hidden = !longText;
+  if (textEl) textEl.textContent = longText || "";
+  if (tipEl) {
+    tipEl.textContent = longText ? `${prefix}: ${exactDate || longText}` : "";
+  }
+}
+
+function resolveDateDisplay(timestamp, fallbackText, locale) {
+  return {
+    longText: formatLongTimeAgo(timestamp) || fallbackText || "",
+    exactDate: formatExactDate(timestamp, locale),
+  };
+}
+
 function updateModalDates(data) {
-  [
-    ["modal-modified-date", "modal-modified-time", data.modifiedTimeAgo],
-    ["modal-updated-date", "modal-updated-time", data.updatedTimeAgo],
-  ].forEach(([dateId, timeId, value]) => {
-    const dateEl = document.getElementById(dateId);
-    const timeEl = document.getElementById(timeId);
-    if (timeEl) timeEl.textContent = value || "--";
-    if (dateEl) dateEl.hidden = !value;
-  });
+  const locale = i18n.lang || undefined;
+  const submitted = resolveDateDisplay(
+    data.submittedAt,
+    data.submittedTimeAgo || data.timeAgo,
+    locale,
+  );
+  const updatedTs = data.updatedAt || data.modifiedAt || 0;
+  const updated = resolveDateDisplay(
+    updatedTs,
+    data.updatedTimeAgo || data.modifiedTimeAgo,
+    locale,
+  );
+  const modified = resolveDateDisplay(
+    data.modifiedAt,
+    data.modifiedTimeAgo,
+    locale,
+  );
+  const installed = resolveDateDisplay(data.installedAt, "", locale);
+
+  setDateStatCard(
+    "modal-submitted-date",
+    "modal-time",
+    submitted.longText,
+    submitted.exactDate,
+    false,
+  );
+  setDateStatCard(
+    "modal-updated-date",
+    "modal-updated-time",
+    updated.longText,
+    updated.exactDate,
+    true,
+  );
+  setDateStatCard(
+    "modal-modified-date",
+    "modal-modified-time",
+    modified.longText,
+    modified.exactDate,
+    true,
+  );
+  setDateStatCard(
+    "modal-installed-date",
+    "modal-installed-time",
+    installed.longText,
+    installed.exactDate,
+    true,
+  );
+
+  const sameEpoch =
+    Boolean(data.submittedAt && updatedTs) && updatedTs === data.submittedAt;
+  const showUpdated = Boolean(
+    updated.longText && updated.longText !== submitted.longText && !sameEpoch,
+  );
+
+  setHeaderDatePill(
+    "modal-hdr-submitted",
+    "modal-hdr-submitted-text",
+    "modal-hdr-submitted-tooltip",
+    t("modModal.submitted") || "Submitted",
+    submitted.longText,
+    submitted.exactDate,
+  );
+  setHeaderDatePill(
+    "modal-hdr-updated",
+    "modal-hdr-updated-text",
+    "modal-hdr-updated-tooltip",
+    t("modModal.updated") || "Updated",
+    showUpdated ? updated.longText : "",
+    updated.exactDate,
+  );
+  setHeaderDatePill(
+    "modal-hdr-installed",
+    "modal-hdr-installed-text",
+    "modal-hdr-installed-tooltip",
+    "Downloaded",
+    installed.longText,
+    installed.exactDate,
+  );
+
+  const pillsWrap = document.getElementById("modal-date-pills-wrap");
+  if (pillsWrap) {
+    pillsWrap.hidden = !submitted.longText && !showUpdated && !installed.longText;
+  }
 }
 
 function updateModalMetrics(data) {
@@ -649,22 +949,24 @@ function updateModalMetrics(data) {
         ? data.followers
         : (data.downloads ?? data.views);
     viewsEl.textContent = Number(count || 0).toLocaleString();
-    const label = viewsEl
-      .closest(".modal-detail-metric")
-      ?.querySelector("span");
+    const label = document.getElementById("modal-views-label");
     if (label) {
       label.textContent =
-        data.source === "gamejolt" ? "Followers" : t("modModal.views");
+        data.source === "gamejolt"
+          ? "Followers"
+          : data.source === "peo" || data.source === "backstage"
+            ? "Downloads"
+            : t("modModal.views");
     }
   }
   const viewsIcon = document.getElementById("modal-views-icon");
   if (viewsIcon) {
-    viewsIcon.className =
+    viewsIcon.textContent =
       data.source === "peo" || data.source === "backstage"
-        ? "fa-solid fa-download"
+        ? "download"
         : data.source === "gamejolt"
-          ? "fa-solid fa-user-group"
-          : "fa-solid fa-eye";
+          ? "group"
+          : "visibility";
   }
 }
 
@@ -680,12 +982,81 @@ function updateModalEngineBadge(data) {
       if (iconSource) engineIcon.src = iconSource;
       engineIcon.alt = "";
     }
-    if (engineName)
-      engineName.textContent = getEngineLabel(data.engineId, engine.name);
-    if (engineBadge) engineBadge.hidden = false;
+    const label = getEngineLabel(data.engineId, engine.name);
+    if (engineName) engineName.textContent = label;
+    if (engineBadge) {
+      engineBadge.setAttribute("aria-label", label);
+      engineBadge.hidden = false;
+    }
   } else if (engineBadge) {
     engineBadge.hidden = true;
   }
+}
+
+function updateModalDownloadsList(data, onDownload) {
+  const section = document.getElementById("modal-downloads-section");
+  const heading = document.getElementById("modal-downloads-heading");
+  const list = document.getElementById("modal-downloads-list");
+  if (!section || !list) return;
+  list.replaceChildren();
+  const options = Array.isArray(data.downloadOptions)
+    ? data.downloadOptions
+    : [];
+  if (data.loadingDownloads || options.length <= 1) {
+    section.hidden = true;
+    return;
+  }
+  section.hidden = false;
+  if (heading) heading.textContent = `Available Downloads (${options.length})`;
+  options.forEach((option) => {
+    const card = document.createElement("div");
+    card.className = "mdm-download-card";
+
+    const top = document.createElement("div");
+    top.className = "mdm-download-card-top";
+
+    const copy = document.createElement("div");
+    copy.className = "mdm-download-card-copy";
+
+    const name = document.createElement("span");
+    name.className = "mdm-download-card-name";
+    name.textContent = option.label || option.fileName || "Download";
+    name.title = name.textContent;
+    copy.appendChild(name);
+
+    if (option.description) {
+      const desc = document.createElement("span");
+      desc.className = "mdm-download-card-desc";
+      desc.textContent = option.description;
+      copy.appendChild(desc);
+    }
+
+    const meta = document.createElement("div");
+    meta.className = "mdm-download-card-meta";
+    if (option.fileSizeStr) {
+      const size = document.createElement("span");
+      size.className = "mdm-download-card-size";
+      size.textContent = option.fileSizeStr;
+      meta.appendChild(size);
+    }
+    if (option.type) {
+      const badge = document.createElement("span");
+      badge.textContent = String(option.type).toUpperCase();
+      meta.appendChild(badge);
+    }
+    if (meta.children.length) copy.appendChild(meta);
+
+    const dlBtn = document.createElement("m3e-button");
+    dlBtn.setAttribute("variant", "filled");
+    dlBtn.className = "mdm-file-download-btn";
+    dlBtn.innerHTML = `<span slot="icon" class="material-symbols-rounded" aria-hidden="true">download</span><span>${t("common.download")}</span>`;
+    dlBtn.onclick = () => onDownload?.(option);
+
+    top.append(copy, dlBtn);
+    card.appendChild(top);
+
+    list.appendChild(card);
+  });
 }
 
 function updateDownloadStatus(data, installedCount, onDownload) {
@@ -701,39 +1072,63 @@ function updateDownloadStatus(data, installedCount, onDownload) {
       fileSizeEl.textContent = t("modModal.noDownloadAvailable");
     }
   }
+  updateModalDownloadsList(data, onDownload);
+
   const button = document.getElementById("modal-download-btn");
   if (!button) return;
   if (data.loadingDownloads) {
     button.onclick = null;
-    setButtonLoading(button, t("modModal.checkingDownloads"));
-    button.disabled = true;
+    setModalDownloadButton(
+      button,
+      "progress_activity",
+      t("modModal.checkingDownloads"),
+      { disabled: true, variant: "tonal", filledIcon: false },
+    );
   } else if (data.downloadOptions?.length) {
     if (isInstalled) {
-      setModalDownloadButton(
-        button,
-        "fa-solid fa-check",
-        installedLabel,
-        false,
-      );
+      setModalDownloadButton(button, "check_circle", installedLabel, {
+        disabled: false,
+        variant: "filled",
+        subtitle: data.fileSizeStr || "",
+      });
+      button.onclick = () => onDownload?.();
     } else if (data.downloadOptions.length > 1) {
       setModalDownloadButton(
         button,
-        "fa-solid fa-list",
+        "format_list_bulleted",
         t("modModal.chooseDownload"),
-        false,
+        {
+          disabled: false,
+          variant: "filled",
+          subtitle: `${data.downloadOptions.length} files available • Choose in Details`,
+          showTrailing: true,
+          filledIcon: false,
+        },
       );
+      button.onclick = () => {
+        setModalTab("details");
+        const overflow = document.getElementById("modal-info-overflow");
+        if (overflow) overflow.scrollTo({ top: 0, behavior: "smooth" });
+      };
     } else {
       setModalDownloadButton(
         button,
-        "fa-solid fa-download",
+        "download",
         data.downloadButtonLabel || t("common.download"),
-        false,
+        {
+          disabled: false,
+          variant: "filled",
+          subtitle: data.fileSizeStr || "",
+        },
       );
+      button.onclick = () => onDownload?.(data.downloadOptions[0]);
     }
-    button.onclick = onDownload;
   } else if (isInstalled) {
     button.onclick = null;
-    setModalDownloadButton(button, "fa-solid fa-check", installedLabel, true);
+    setModalDownloadButton(button, "check_circle", installedLabel, {
+      disabled: true,
+      variant: "tonal",
+    });
   } else {
     setExternalDownloadButton(button, data);
   }
@@ -755,12 +1150,11 @@ function setExternalDownloadButton(button, data) {
         : data.source === "gamejolt"
           ? "Open on GameJolt"
           : t("modModal.downloadOnGameBanana");
-  setModalDownloadButton(
-    button,
-    "fa-solid fa-arrow-up-right-from-square",
-    label,
-    !sourceUrl,
-  );
+  setModalDownloadButton(button, "open_in_new", label, {
+    disabled: !sourceUrl,
+    variant: sourceUrl ? "filled" : "tonal",
+    filledIcon: false,
+  });
   button.onclick = (event) => {
     event.preventDefault();
     if (sourceUrl && window.Neutralino?.os?.open) {
@@ -776,8 +1170,20 @@ export {
   resetModal,
   resetProfileModal,
   setModalTab,
+  setModalDownloadButton,
   setModalInfoLoading,
   showProfileData,
   showModData,
   updateDownloadStatus,
+  renderModalDescription,
+  updateModalAuthor,
+  updateFavoriteButton,
+  updateModalDates,
+  updateModalMetrics,
+  updateModalGameBananaLink,
+  updateModalRequirements,
+  updateModalHeaderDivider,
+  updateBackstageDetailRows,
+  safeExternalUrl,
+  setAvatarImage,
 };

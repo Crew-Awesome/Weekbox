@@ -19,13 +19,6 @@ function silentJumpToIndex(carouselEl, toIdx, totalSlides) {
   }
 }
 
-function getAdaptiveThumbWidth(count) {
-  if (count <= 2) return "200px";
-  if (count <= 4) return "160px";
-  if (count <= 6) return "132px";
-  return "108px";
-}
-
 export const modModalCarousel = {
   slideInterval: null,
   normalizeTimer: null,
@@ -47,11 +40,13 @@ export const modModalCarousel = {
     this.clearNormalizeTimer();
 
     const mainCarousel = document.getElementById("modal-main-carousel");
-    const thumbsCarousel = document.getElementById("modal-thumbnails");
-    if (!mainCarousel || !thumbsCarousel) return;
+    const thumbsStrip = document.getElementById("modal-thumbnails");
+    const thumbsDock = document.getElementById("modal-thumbs-dock");
+    if (!mainCarousel || !thumbsStrip) return;
 
     mainCarousel.replaceChildren();
-    thumbsCarousel.replaceChildren();
+    thumbsStrip.replaceChildren();
+    mainCarousel.classList.toggle("is-single", this.images.length <= 1);
 
     const renderedImages = this.isLooping
       ? Array.from({ length: LOOP_COPIES }, () => this.images).flat()
@@ -85,30 +80,53 @@ export const modModalCarousel = {
       mainCarousel.appendChild(item);
     });
 
-    thumbsCarousel.style.setProperty(
-      "--m3e-carousel-item-width",
-      getAdaptiveThumbWidth(this.images.length),
-    );
-    thumbsCarousel.hidden = this.images.length <= 1;
+    if (thumbsDock) thumbsDock.hidden = this.images.length <= 1;
 
     this.images.forEach((imgSrc, index) => {
       const src = imgSrc || "assets/img/placeholder-mini.jpg";
-      const thumbItem = document.createElement("m3e-carousel-item");
-      thumbItem.className = `modal-thumb-item ${index === 0 ? "active" : ""}`;
-      thumbItem.label = t("modModal.showPreview", { index: index + 1 });
-      thumbItem.addEventListener("click", () => this.goToSlide(index));
+      const thumbBtn = document.createElement("button");
+      thumbBtn.type = "button";
+      thumbBtn.className = `mdm-thumb-btn ${index === 0 ? "active" : ""}`;
+      thumbBtn.setAttribute(
+        "aria-label",
+        t("modModal.showPreview", { index: index + 1 }),
+      );
+      thumbBtn.addEventListener("click", () => this.goToSlide(index));
 
       const thumbImg = document.createElement("img");
       thumbImg.src = src;
       thumbImg.alt = "";
       thumbImg.loading = "lazy";
+      thumbImg.draggable = false;
       thumbImg.onerror = () => {
         thumbImg.onerror = null;
         thumbImg.src = "assets/img/placeholder-mini.jpg";
       };
-      thumbItem.appendChild(thumbImg);
-      thumbsCarousel.appendChild(thumbItem);
+      thumbBtn.appendChild(thumbImg);
+      thumbsStrip.appendChild(thumbBtn);
     });
+
+    const prevBtn = document.getElementById("modal-thumb-prev");
+    const nextBtn = document.getElementById("modal-thumb-next");
+    if (prevBtn && !prevBtn.dataset.bound) {
+      prevBtn.dataset.bound = "true";
+      prevBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        this.prevSlide();
+      });
+    }
+    if (nextBtn && !nextBtn.dataset.bound) {
+      nextBtn.dataset.bound = "true";
+      nextBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        this.nextSlide();
+      });
+    }
+    if (thumbsDock && !thumbsDock.dataset.hoverBound) {
+      thumbsDock.dataset.hoverBound = "true";
+      thumbsDock.addEventListener("pointerenter", () => this.stopAutoPlay());
+      thumbsDock.addEventListener("pointerleave", () => this.startAutoPlay());
+    }
 
     if (!mainCarousel.dataset.changeBound) {
       mainCarousel.dataset.changeBound = "true";
@@ -149,7 +167,6 @@ export const modModalCarousel = {
 
     mainCarousel.selectedIndex = this.domIndex;
     mainCarousel.setAttribute("selected-index", String(this.domIndex));
-    thumbsCarousel.selectedIndex = 0;
     requestAnimationFrame(() => {
       if (this.isLooping) {
         silentJumpToIndex(
@@ -279,16 +296,20 @@ export const modModalCarousel = {
       this.images[this.currentIndex] || "assets/img/placeholder-mini.jpg";
     setModalBackdrop(document.getElementById("mod-modal"), imageSrc);
 
-    const thumbsCarousel = document.getElementById("modal-thumbnails");
-    if (thumbsCarousel && !thumbsCarousel.hidden) {
-      const items = thumbsCarousel.querySelectorAll("m3e-carousel-item");
+    const thumbsStrip = document.getElementById("modal-thumbnails");
+    const thumbsDock = document.getElementById("modal-thumbs-dock");
+    if (thumbsStrip && !thumbsDock?.hidden) {
+      const items = thumbsStrip.querySelectorAll(".mdm-thumb-btn");
       items.forEach((item, idx) => {
         item.classList.toggle("active", idx === this.currentIndex);
       });
-      if (typeof thumbsCarousel.moveTo === "function") {
-        thumbsCarousel.moveTo(this.currentIndex);
-      } else {
-        thumbsCarousel.selectedIndex = this.currentIndex;
+      const activeButton = items[this.currentIndex];
+      if (activeButton) {
+        const scrollLeft =
+          activeButton.offsetLeft -
+          thumbsStrip.clientWidth / 2 +
+          activeButton.clientWidth / 2;
+        thumbsStrip.scrollTo({ left: scrollLeft, behavior: "smooth" });
       }
     }
 
@@ -309,7 +330,14 @@ export const modModalCarousel = {
   startAutoPlay() {
     this.stopAutoPlay();
     const mainCarousel = document.getElementById("modal-main-carousel");
-    if (this.images.length <= 1 || mainCarousel?.matches(":hover")) return;
+    const thumbsDock = document.getElementById("modal-thumbs-dock");
+    if (
+      this.images.length <= 1 ||
+      mainCarousel?.matches(":hover") ||
+      thumbsDock?.matches(":hover")
+    ) {
+      return;
+    }
 
     this.slideInterval = setTimeout(() => {
       this.nextSlide();

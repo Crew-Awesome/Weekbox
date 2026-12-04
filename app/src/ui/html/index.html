@@ -1,77 +1,191 @@
-<template id="tpl-mainModal">
-  <div class="mod-manager-overlay" id="mod-manager-modal" style="display: none">
-    <div
-      class="mod-manager-content"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="mod-manager-title"
-    >
-      <header class="mod-manager-header">
-        <div class="mod-manager-title-group">
-          <h2 id="mod-manager-title" data-i18n="common.mods">Mods</h2>
-          <span
-            class="mod-manager-title-count"
-            id="mod-manager-title-count"
-          ></span>
-        </div>
-        <div class="mod-manager-tools">
-          <div class="mod-manager-search-wrap">
-            <label class="mod-manager-search" for="mod-manager-search-input"
-              ><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i
-              ><input
-                id="mod-manager-search-input"
-                type="search"
-                data-i18n-attr="placeholder:modManager.searchPlaceholder"
-                placeholder="Search mods and tags"
-                autocomplete="off"
-            /></label>
-            <div
-              class="mod-manager-search-suggestions"
-              id="mod-manager-search-suggestions"
-              hidden
-            ></div>
+<template id="tpl-mod-manager">
+  <section
+    class="mod-manager-view"
+    id="mod-manager-modal"
+    aria-label="Mods"
+  >
+    <div class="mod-manager-content mod-manager-content--view">
+      <header class="mod-manager-header mm-topbar" id="mod-manager-topbar">
+        <div class="mm-topbar-main">
+          <div class="mm-topbar-center">
+            <div class="home-filter-menu-wrap mm-filter-wrap" id="mm-filter-menu-wrap">
+              <m3e-button
+                id="mod-manager-filter-btn"
+                class="home-filter-btn"
+                variant="outlined"
+                aria-label="Filter and Sort"
+                title="Filter and Sort"
+              >
+                <m3e-menu-trigger for="mm-criteria-menu"></m3e-menu-trigger>
+                <span slot="icon" class="home-filter-icon-wrap" aria-hidden="true">
+                  <svg viewBox="0 -960 960 960" width="22" height="22" class="cuki-svg">
+                    <g class="home-filter-svg-group cuki-hover-target">
+                      <path
+                        class="home-filter-svg-path"
+                        d="M440-160q-17 0-28.5-11.5T400-200v-240L168-736q-15-20-4.5-42t36.5-22h560q26 0 36.5 22t-4.5 42L560-440v240q0 17-11.5 28.5T520-160h-80Zm40-308 198-252H282l198 252Zm0 0Z"
+                        fill="currentColor"
+                      />
+                      <rect class="cuki-hover-filter-bar1" x="260" y="-700" width="440" height="44" rx="22" fill="currentColor" opacity="0.6" />
+                      <rect class="cuki-hover-filter-bar2" x="330" y="-585" width="300" height="44" rx="22" fill="currentColor" opacity="0.6" />
+                      <rect class="cuki-hover-filter-bar3" x="400" y="-470" width="160" height="44" rx="22" fill="currentColor" opacity="0.6" />
+                    </g>
+                  </svg>
+                </span>
+              </m3e-button>
+              <span
+                id="mm-filter-active-dot"
+                class="mm-filter-active-dot"
+                aria-hidden="true"
+                hidden
+              >
+                <span class="mm-filter-active-ping"></span>
+                <span class="mm-filter-active-core"></span>
+              </span>
+
+              <m3e-menu
+                id="mm-criteria-menu"
+                class="home-m3e-menu"
+                position-x="after"
+                position-y="below"
+              >
+                <div class="home-m3e-menu-list">
+                  <m3e-menu-item id="mm-sort-menu-item">
+                    <span slot="icon" class="material-symbols-rounded home-m3e-menu-icon">sort</span>
+                    <m3e-menu-trigger for="mm-sort-menu">
+                      <span class="home-m3e-menu-label">Sort</span>
+                    </m3e-menu-trigger>
+                  </m3e-menu-item>
+
+                  <m3e-menu-item id="mm-kind-menu-item">
+                    <span slot="icon" class="material-symbols-rounded home-m3e-menu-icon">filter_list</span>
+                    <m3e-menu-trigger for="mm-kind-menu">
+                      <span class="home-m3e-menu-label">Filter By</span>
+                    </m3e-menu-trigger>
+                  </m3e-menu-item>
+
+                  <m3e-menu-item id="mm-engine-menu-item">
+                    <span slot="icon" class="material-symbols-rounded home-m3e-menu-icon">tune</span>
+                    <m3e-menu-trigger for="mm-engine-menu">
+                      <span class="home-m3e-menu-label">Engine</span>
+                    </m3e-menu-trigger>
+                  </m3e-menu-item>
+
+                  <m3e-divider id="mm-criteria-divider" hidden></m3e-divider>
+                  <m3e-menu-item id="mm-clear-filters-item" hidden>
+                    <span slot="icon" class="material-symbols-rounded mm-menu-icon-error">filter_alt_off</span>
+                    <span class="home-m3e-menu-label mm-menu-label-error">Clear Filters</span>
+                  </m3e-menu-item>
+                </div>
+              </m3e-menu>
+
+              <m3e-menu
+                id="mm-sort-menu"
+                class="home-m3e-submenu"
+                position-x="after"
+              >
+                <div class="home-m3e-menu-list" id="mm-sort-list"></div>
+              </m3e-menu>
+
+              <m3e-menu
+                id="mm-kind-menu"
+                class="home-m3e-submenu"
+                position-x="after"
+              >
+                <div class="home-m3e-menu-list" id="mm-kind-list"></div>
+              </m3e-menu>
+
+              <m3e-menu
+                id="mm-engine-menu"
+                class="home-m3e-submenu"
+                position-x="after"
+              >
+                <m3e-overflow
+                  direction="vertical"
+                  class="home-m3e-submenu-overflow"
+                  thumb-color="var(--md-sys-color-primary)"
+                  track-color="var(--md-sys-color-outline-variant)"
+                >
+                  <div class="home-m3e-menu-list" id="mm-engine-list"></div>
+                </m3e-overflow>
+              </m3e-menu>
+            </div>
+
+            <div class="home-search-bar-wrap mm-search-wrap">
+              <m3e-search-view
+                id="mod-manager-search-view"
+                class="home-m3e-search-view"
+                mode="docked"
+                contained
+              >
+                <input
+                  type="text"
+                  id="mod-manager-search-input"
+                  slot="input"
+                  class="home-m3e-search-input"
+                  data-i18n-attr="placeholder:modManager.searchPlaceholder"
+                  placeholder="Search installed mods..."
+                  autocomplete="off"
+                />
+                <m3e-overflow direction="vertical" class="home-search-overflow">
+                  <div
+                    class="home-m3e-search-dropdown"
+                    id="mod-manager-search-suggestions"
+                  ></div>
+                </m3e-overflow>
+              </m3e-search-view>
+            </div>
           </div>
-          <div
-            class="mod-manager-active-filters"
-            id="mod-manager-active-filters"
-            data-i18n-attr="aria-label:modManager.activeFilters"
-            aria-label="Active filters"
-          ></div>
         </div>
-        <div class="mod-manager-header-actions">
-          <button
-            class="mod-manager-action-btn"
-            id="mod-manager-filter-toggle"
-            data-i18n-attr="title:modManager.filterSort,aria-label:modManager.filterSort"
-            title="Filter and sort"
-            aria-label="Filter and sort"
-          >
-            <i class="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i>
-          </button>
-          <button
-            class="mod-manager-action-btn"
+
+        <div class="mm-topbar-trailing">
+          <m3e-icon-button
             id="mod-manager-add-local-btn"
             data-i18n-attr="title:modManager.addLocal,aria-label:modManager.addLocal"
             title="Add local mod"
             aria-label="Add local mod"
           >
-            <i class="fa-solid fa-plus" aria-hidden="true"></i>
-          </button>
-          <button
-            class="mod-manager-action-btn mod-manager-close-btn"
-            id="mod-manager-close-btn"
-            type="button"
-            data-i18n-attr="title:common.close,aria-label:common.close"
-            title="Close"
-            aria-label="Close"
+            <span class="material-symbols-rounded" aria-hidden="true">create_new_folder</span>
+          </m3e-icon-button>
+
+          <m3e-icon-button
+            id="mod-manager-open-folder-btn"
+            class="mm-hide-mobile"
+            title="Open mods folder in File Explorer"
+            aria-label="Open mods folder in File Explorer"
           >
-            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-          </button>
+            <span class="material-symbols-rounded" aria-hidden="true">folder_open</span>
+          </m3e-icon-button>
+
+          <m3e-icon-button
+            id="mod-manager-info-btn"
+            aria-label="Storage and mod info"
+          >
+            <span class="material-symbols-rounded" aria-hidden="true">info</span>
+          </m3e-icon-button>
+
+          <m3e-tooltip
+            for="mod-manager-info-btn"
+            id="mod-manager-info-tooltip"
+            position="below"
+          >0 mods installed</m3e-tooltip>
         </div>
       </header>
+
+      <div class="mm-filtered-banner" id="mm-filtered-banner" hidden>
+        <div class="mm-filtered-banner-left">
+          <span class="material-symbols-rounded" aria-hidden="true">tune</span>
+          <span id="mm-filtered-summary">Showing filtered results</span>
+          <div class="mod-manager-active-filters" id="mod-manager-active-filters"></div>
+        </div>
+        <m3e-button variant="text" id="mm-inline-clear-btn">
+          <span slot="icon" class="material-symbols-rounded" aria-hidden="true">filter_alt_off</span>
+          <span>Clear Filters</span>
+        </m3e-button>
+      </div>
+
       <div class="mod-manager-body" id="mod-manager-modal-body"></div>
     </div>
-  </div>
+  </section>
 </template>
 <template id="tpl-unassignedBadge">
   <span
@@ -231,20 +345,20 @@
   </div>
 </template>
 <template id="tpl-launchButtonRunning">
-  <i class="fa-solid fa-play mod-manager-running-icon" aria-hidden="true"></i
+  <span class="material-symbols-rounded mod-manager-running-icon" aria-hidden="true">play_arrow</span
   ><span class="mod-manager-running-label" data-i18n="modManager.running"
     >Running</span
   ><span class="mod-manager-close-label"
-    ><i class="fa-solid fa-xmark" aria-hidden="true"></i
+    ><span class="material-symbols-rounded" aria-hidden="true">stop</span
     ><span data-i18n="modManager.clickToClose">Click to Close</span></span
   >
 </template>
 <template id="tpl-launchButtonSwitch">
-  <i class="fa-solid fa-right-left" aria-hidden="true"></i
+  <span class="material-symbols-rounded" aria-hidden="true">swap_horiz</span
   ><span data-i18n="modManager.switchMod">Switch Mod</span>
 </template>
 <template id="tpl-launchButtonDefault">
-  <i class="fa-solid fa-play" aria-hidden="true"></i
+  <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span
   ><span>{{launchLabel}}</span>
 </template>
 <template id="tpl-emptyState">
@@ -254,7 +368,7 @@
   <m3e-loading-indicator class="weekbox-hourglass" variant="uncontained" style="--m3e-loading-indicator-container-size: 16px; --m3e-loading-indicator-active-indicator-size: 12px;" aria-hidden="true"></m3e-loading-indicator>
 </template>
 <template id="tpl-deleteIcon">
-  <i class="fa-solid fa-trash"></i>
+  <span class="material-symbols-rounded" aria-hidden="true">delete</span>
 </template>
 <template id="tpl-unassignedQuestionIcon">
   <i class="fa-solid fa-question-circle" aria-hidden="true"></i>
@@ -893,32 +1007,14 @@
   </div>
 </template>
 <template id="tpl-engine-manager">
-  <div
-    class="mod-manager-overlay"
+  <section
+    class="mod-manager-view"
     id="engine-manager-modal"
-    style="display: none"
+    aria-labelledby="engine-manager-title"
   >
-    <section
-      class="mod-manager-content"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="engine-manager-title"
-    >
+    <div class="mod-manager-content mod-manager-content--view">
       <header class="mod-manager-header">
         <h2 id="engine-manager-title" data-i18n="nav.engineManager">Engines</h2>
-        <div class="mod-manager-header-actions">
-          <button
-            class="mod-manager-action-btn mod-manager-close-btn"
-            id="engine-manager-close-btn"
-            type="button"
-            data-i18n-attr="title:common.close,aria-label:common.close"
-            title="Close"
-            data-i18n-attr="title:common.close,aria-label:common.close"
-            aria-label="Close"
-          >
-            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-          </button>
-        </div>
       </header>
       <div class="engine-manager-body" id="engine-manager-modal-body">
         <div class="weekbox-loading weekbox-loading--section">
@@ -926,8 +1022,8 @@
           <span data-i18n="common.loading">Loading…</span>
         </div>
       </div>
-    </section>
-  </div>
+    </div>
+  </section>
 </template>
 <template id="tpl-engines">
   <div class="engines-layout">
@@ -1350,268 +1446,808 @@
   </div>
 </template>
 <template id="tpl-modal">
-  <div class="modal-overlay" id="mod-modal" style="display: none">
+  <div class="modal-overlay mdm-overlay" id="mod-modal" style="display: none">
+    <div class="mdm-backdrop-img-wrap" aria-hidden="true">
+      <img class="mdm-backdrop-img" id="modal-backdrop-img" src="" alt="" />
+    </div>
+    <div class="mdm-backdrop-scrim" aria-hidden="true"></div>
+    <div class="mdm-backdrop-pattern" aria-hidden="true"></div>
+
     <section
-      class="modal-content"
+      class="modal-content mdm-shell"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
     >
       <div
-        class="modal-info-loader"
+        class="modal-info-loader mdm-info-loader"
         id="modal-info-loader"
         role="status"
         aria-live="polite"
       >
-        <m3e-loading-indicator class="weekbox-hourglass" variant="uncontained" style="--m3e-loading-indicator-container-size: 32px; --m3e-loading-indicator-active-indicator-size: 25px;" aria-hidden="true"></m3e-loading-indicator>
+        <m3e-loading-indicator
+          class="weekbox-hourglass"
+          variant="uncontained"
+          style="--m3e-loading-indicator-container-size: 36px; --m3e-loading-indicator-active-indicator-size: 28px;"
+          aria-hidden="true"
+        ></m3e-loading-indicator>
       </div>
-      <main class="modal-main">
-        <div class="modal-main-image-wrapper">
-          <m3e-carousel
-            id="modal-main-carousel"
-            class="modal-main-m3e-carousel"
-            variant="hero-centered"
-            aria-label="Mod previews"
-          ></m3e-carousel>
-          <a
-            class="modal-gamebanana-link"
-            id="modal-gamebanana-link"
-            data-i18n-attr="aria-label:home.openOnGameBanana,title:home.openOnGameBanana"
-            aria-label="Open this mod on GameBanana"
-            title="Open on GameBanana"
-            hidden
-          >
-            <img
-              src="https://images.gamebanana.com/static/img/banana.png"
-              alt=""
-            />
-          </a>
-          <div class="modal-loader" id="modal-image-loader">
-            <m3e-loading-indicator class="weekbox-hourglass" variant="uncontained" style="--m3e-loading-indicator-container-size: 32px; --m3e-loading-indicator-active-indicator-size: 25px;" aria-hidden="true"></m3e-loading-indicator>
-          </div>
-          <div class="main-progress-bar" id="modal-progress-bar"></div>
-        </div>
-        <m3e-carousel
-          class="modal-thumbs-m3e-carousel"
-          id="modal-thumbnails"
-          variant="multi-browse"
-          aria-label="Mod preview thumbnails"
-        ></m3e-carousel>
-      </main>
 
-      <aside class="modal-aside">
-        <button
-          class="modal-close-btn"
-          id="modal-close-btn"
-          type="button"
-          data-i18n-attr="aria-label:home.closeDetails"
-          aria-label="Close mod details"
-        >
-          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-        </button>
+      <m3e-icon-button
+        class="modal-close-btn mdm-close-btn"
+        id="modal-close-btn"
+        data-i18n-attr="aria-label:home.closeDetails"
+        aria-label="Close mod details"
+      >
+        <span class="material-symbols-rounded" aria-hidden="true">close</span>
+      </m3e-icon-button>
 
-        <div class="modal-header-info">
-          <h2 id="modal-title" data-i18n="common.loading">Loading...</h2>
-          <div class="modal-wip-row">
-            <button
-              class="modal-author"
-              id="modal-author"
-              type="button"
-              data-i18n="home.byUnknown"
+      <div class="mdm-view">
+        <header class="mdm-header">
+          <div class="mdm-header-left">
+            <m3e-icon-button
+              variant="tonal"
+              class="mdm-external-icon-btn"
+              id="modal-gamebanana-link"
+              data-i18n-attr="aria-label:home.openOnGameBanana,title:home.openOnGameBanana"
+              aria-label="Open on GameBanana"
+              title="Open on GameBanana"
+              hidden
             >
-              by ---
-            </button>
-          </div>
-        </div>
+              <span class="material-symbols-rounded" aria-hidden="true"
+                >open_in_new</span
+              >
+            </m3e-icon-button>
 
-        <nav
-          class="modal-tabs"
-          role="tablist"
-          data-i18n-attr="aria-label:modModal.information"
-          aria-label="Mod information"
-        >
-          <button
-            class="modal-tab"
-            id="modal-tab-description"
-            type="button"
-            role="tab"
-            aria-selected="true"
-            aria-controls="modal-panel-description"
-            data-modal-tab="description"
-            data-i18n="modModal.tabDescription"
-          >
-            Description
-          </button>
-          <button
-            class="modal-tab"
-            id="modal-tab-contributors"
-            type="button"
-            role="tab"
-            aria-selected="false"
-            aria-controls="modal-panel-contributors"
-            data-modal-tab="contributors"
-            data-i18n="modModal.tabContributors"
-          >
-            Contributors
-          </button>
-          <button
-            class="modal-tab"
-            id="modal-tab-details"
-            type="button"
-            role="tab"
-            aria-selected="false"
-            aria-controls="modal-panel-details"
-            data-modal-tab="details"
-            data-i18n="modModal.tabDetails"
-          >
-            Details
-          </button>
-        </nav>
+            <div
+              class="mdm-header-divider"
+              id="modal-header-divider"
+              hidden
+            ></div>
 
-        <div class="modal-tab-panels">
-          <section
-            class="modal-tab-panel modal-tab-panel--description"
-            id="modal-panel-description"
-            role="tabpanel"
-            aria-labelledby="modal-tab-description"
-            data-modal-panel="description"
-          >
-            <div class="modal-description" id="modal-description"></div>
-          </section>
-          <section
-            class="modal-tab-panel modal-tab-panel--contributors"
-            id="modal-panel-contributors"
-            role="tabpanel"
-            aria-labelledby="modal-tab-contributors"
-            data-modal-panel="contributors"
-            hidden
-          >
-            <div class="modal-contributors" id="modal-contributors">
-              <div class="modal-credit-groups" id="modal-credit-groups"></div>
-              <p
-                class="modal-empty-state"
-                id="modal-no-credits"
-                data-i18n="modModal.noContributors"
+            <div class="mdm-engine-selector-wrap" id="modal-engine-selector-wrap">
+              <m3e-button
+                variant="outlined"
+                class="mdm-engine-btn"
+                id="modal-engine-badge"
                 hidden
               >
-                No contributor information available.
-              </p>
-            </div>
-          </section>
-          <section
-            class="modal-tab-panel modal-tab-panel--details"
-            id="modal-panel-details"
-            role="tabpanel"
-            aria-labelledby="modal-tab-details"
-            data-modal-panel="details"
-            hidden
-          >
-            <div class="modal-details">
-              <div class="modal-detail-list">
-                <div
-                  class="modal-detail-row modal-engine-badge"
-                  id="modal-engine-badge"
-                  hidden
-                >
-                  <span class="modal-detail-icon">
-                    <img id="modal-engine-icon" src="" alt="" />
+                <m3e-menu-trigger id="modal-engine-menu-trigger"></m3e-menu-trigger>
+                <span class="mdm-engine-btn-inner">
+                  <span class="mdm-engine-icon-wrap">
+                    <img
+                      id="modal-engine-icon"
+                      class="mdm-engine-icon"
+                      src=""
+                      alt=""
+                      hidden
+                    />
+                    <span
+                      class="mdm-engine-warning"
+                      id="modal-engine-warning"
+                      aria-label="Engine warning"
+                      hidden
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          fill-rule="evenodd"
+                          clip-rule="evenodd"
+                          d="M12 2.5c-.7 0-1.34.37-1.69.97l-9.15 15.84c-.36.63-.37 1.4-.01 2.03.35.63 1.01 1.02 1.73 1.02h18.24c.72 0 1.38-.39 1.73-1.02.36-.63.35-1.4-.01-2.03L13.69 3.47c-.35-.6-.99-.97-1.69-.97zm0 13.5c-.69 0-1.25.56-1.25 1.25s.56 1.25 1.25 1.25 1.25-.56 1.25-1.25-.56-1.25-1.25-1.25zm-1-6.5c0-.55.45-1 1-1s1 .45 1 1v4c0 .55-.45 1-1 1s-1-.45-1-1v-4z"
+                        />
+                      </svg>
+                    </span>
                   </span>
-                  <span data-i18n="common.engine">Engine</span>
-                  <strong id="modal-engine-name"></strong>
-                </div>
-                <div class="modal-detail-row" id="modal-category-row" hidden>
-                  <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
-                  <span>Category</span>
-                  <strong id="modal-category"></strong>
-                </div>
-                <div class="modal-detail-row" id="modal-rating-row" hidden>
-                  <i class="fa-solid fa-star" aria-hidden="true"></i>
-                  <span>Rating</span>
-                  <strong id="modal-rating"></strong>
-                </div>
-                <div
-                  class="modal-detail-row"
-                  id="modal-submitted-date"
-                  data-i18n-attr="title:modModal.submitted"
-                >
-                  <i class="fa-regular fa-clock" aria-hidden="true"></i>
-                  <span data-i18n="modModal.submitted">Submitted</span>
-                  <strong id="modal-time">--</strong>
-                </div>
-                <div
-                  class="modal-detail-row"
-                  id="modal-modified-date"
-                  data-i18n-attr="title:modModal.modified"
-                >
-                  <i class="fa-solid fa-pen" aria-hidden="true"></i>
-                  <span data-i18n="modModal.modified">Modified</span>
-                  <strong id="modal-modified-time">--</strong>
-                </div>
-                <div
-                  class="modal-detail-row"
-                  id="modal-updated-date"
-                  data-i18n-attr="title:modModal.updated"
-                >
-                  <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-                  <span data-i18n="modModal.updated">Updated</span>
-                  <strong id="modal-updated-time">--</strong>
-                </div>
-              </div>
-              <div class="modal-detail-metrics">
-                <div class="modal-detail-metric">
-                  <i class="fa-solid fa-heart" aria-hidden="true"></i>
-                  <span data-i18n="modModal.likes">Likes</span>
-                  <strong id="modal-likes">--</strong>
-                </div>
-                <div class="modal-detail-metric">
-                  <i
-                    class="fa-solid fa-eye"
-                    id="modal-views-icon"
+                  <span id="modal-engine-name" class="mdm-engine-name"></span>
+                  <span
+                    class="material-symbols-rounded mdm-select-chevron"
+                    id="modal-engine-chevron"
                     aria-hidden="true"
-                  ></i>
-                  <span data-i18n="modModal.views">Views</span>
-                  <strong id="modal-views">--</strong>
-                </div>
-              </div>
-              <section
-                class="modal-requirements"
-                id="modal-requirements-section"
+                    hidden
+                    >arrow_drop_down</span
+                  >
+                </span>
+              </m3e-button>
+              <m3e-tooltip
+                for="modal-engine-warning"
+                id="modal-engine-warning-tooltip"
+                position="below"
+              ></m3e-tooltip>
+              <m3e-menu
+                id="modal-engine-menu"
+                class="home-m3e-menu mdm-inline-menu"
+                position-x="after"
+                position-y="below"
+              >
+                <div class="home-m3e-menu-list" id="modal-engine-menu-list"></div>
+              </m3e-menu>
+              <div id="modal-engine-submenus"></div>
+            </div>
+          </div>
+
+          <div
+            class="mdm-date-pills-wrap"
+            id="modal-date-pills-wrap"
+            hidden
+          >
+            <div class="mdm-date-pills">
+              <div
+                class="mdm-date-pill"
+                id="modal-hdr-submitted"
+                tabindex="0"
                 hidden
               >
-                <h4 data-i18n="modModal.requirements">Requirements</h4>
-                <ul id="modal-requirements"></ul>
-              </section>
+                <span class="material-symbols-rounded" aria-hidden="true"
+                  >add</span
+                >
+                <span id="modal-hdr-submitted-text"></span>
+              </div>
+              <div
+                class="mdm-date-pill"
+                id="modal-hdr-updated"
+                tabindex="0"
+                hidden
+              >
+                <span class="material-symbols-rounded" aria-hidden="true"
+                  >refresh</span
+                >
+                <span id="modal-hdr-updated-text"></span>
+              </div>
+              <div
+                class="mdm-date-pill"
+                id="modal-hdr-installed"
+                tabindex="0"
+                hidden
+              >
+                <span class="material-symbols-rounded" aria-hidden="true"
+                  >folder</span
+                >
+                <span id="modal-hdr-installed-text"></span>
+              </div>
             </div>
-          </section>
-        </div>
+            <m3e-tooltip
+              for="modal-hdr-submitted"
+              id="modal-hdr-submitted-tooltip"
+              position="below"
+            ></m3e-tooltip>
+            <m3e-tooltip
+              for="modal-hdr-updated"
+              id="modal-hdr-updated-tooltip"
+              position="below"
+            ></m3e-tooltip>
+            <m3e-tooltip
+              for="modal-hdr-installed"
+              id="modal-hdr-installed-tooltip"
+              position="below"
+            ></m3e-tooltip>
+          </div>
 
-        <div class="modal-footer-actions">
-          <div class="modal-file-info">
-            <i class="fa-solid fa-file-zipper"></i>
-            <span id="modal-filesize" data-i18n="modModal.fileSizePlaceholder"
-              >-- MB</span
+          <div class="mdm-header-spacer"></div>
+          <div class="mdm-header-close-spacer" aria-hidden="true"></div>
+        </header>
+
+        <div class="mdm-body">
+          <main class="mdm-media-col">
+            <div class="mdm-carousel-box">
+              <div class="mdm-carousel-stage">
+                <m3e-carousel
+                  id="modal-main-carousel"
+                  class="modal-main-m3e-carousel"
+                  variant="hero-centered"
+                  aria-label="Mod previews"
+                ></m3e-carousel>
+                <div class="mdm-carousel-caption" aria-hidden="true">
+                  <h4
+                    class="mdm-carousel-caption-title"
+                    id="modal-carousel-caption-title"
+                  ></h4>
+                </div>
+                <div class="modal-loader" id="modal-image-loader">
+                  <m3e-loading-indicator
+                    class="weekbox-hourglass"
+                    variant="uncontained"
+                    style="--m3e-loading-indicator-container-size: 32px; --m3e-loading-indicator-active-indicator-size: 25px;"
+                    aria-hidden="true"
+                  ></m3e-loading-indicator>
+                </div>
+                <div class="main-progress-bar" id="modal-progress-bar"></div>
+              </div>
+
+              <div class="mdm-concave-corner" aria-hidden="true">
+                <svg viewBox="0 0 24 24" preserveAspectRatio="none">
+                  <path d="M 0 0 C 13 0 24 11 24 24 L 24 0 Z" />
+                </svg>
+              </div>
+            </div>
+
+            <div class="mdm-thumbs-dock" id="modal-thumbs-dock" hidden>
+              <div class="mdm-thumbs-shell">
+                <div
+                  class="mdm-thumbs-strip"
+                  id="modal-thumbnails"
+                  role="list"
+                  aria-label="Mod preview thumbnails"
+                ></div>
+                <m3e-icon-button
+                  variant="filled"
+                  class="mdm-thumb-nav-btn mdm-thumb-nav-btn--prev"
+                  id="modal-thumb-prev"
+                  aria-label="Previous thumbnail"
+                >
+                  <span class="material-symbols-rounded" aria-hidden="true"
+                    >chevron_left</span
+                  >
+                </m3e-icon-button>
+                <m3e-icon-button
+                  variant="filled"
+                  class="mdm-thumb-nav-btn mdm-thumb-nav-btn--next"
+                  id="modal-thumb-next"
+                  aria-label="Next thumbnail"
+                >
+                  <span class="material-symbols-rounded" aria-hidden="true"
+                    >chevron_right</span
+                  >
+                </m3e-icon-button>
+              </div>
+            </div>
+          </main>
+
+          <aside class="mdm-info-col">
+            <m3e-overflow
+              direction="vertical"
+              class="mdm-info-overflow"
+              id="modal-info-overflow"
             >
-          </div>
-          <div class="modal-primary-actions">
-            <button class="modal-download-btn" id="modal-download-btn" disabled>
-              <i class="fa-solid fa-download"></i>
-              <span data-i18n="common.download">Download</span>
-            </button>
-            <button
-              class="modal-bookmark-btn"
-              id="modal-bookmark-btn"
-              type="button"
-              data-i18n-attr="aria-label:modModal.addBookmark,title:modModal.addBookmark"
-              aria-label="Bookmark this mod"
-              title="Bookmark this mod"
-              aria-pressed="false"
-              disabled
-            >
-              <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
-            </button>
-          </div>
+              <div class="mdm-info-inner">
+                <div class="mdm-sticky-header" id="modal-sticky-header">
+                  <div class="mdm-title-wrap" id="modal-title-wrap">
+                    <h1
+                      class="mdm-title"
+                      id="modal-title"
+                      data-i18n="common.loading"
+                    >
+                      Loading...
+                    </h1>
+                  </div>
+                  <input
+                    type="text"
+                    class="mdm-title-input"
+                    id="modal-title-input"
+                    placeholder="Mod title..."
+                    hidden
+                  />
+
+                  <div class="mdm-author-row" id="modal-author-row">
+                    <span class="mdm-author-prefix">by</span>
+                    <div class="mdm-author-chip">
+                      <span
+                        class="mdm-author-avatar-wrap"
+                        aria-hidden="true"
+                      >
+                        <img
+                          class="mdm-author-avatar"
+                          id="modal-author-avatar"
+                          src=""
+                          alt=""
+                          hidden
+                        />
+                        <span
+                          class="material-symbols-rounded mdm-author-avatar-fallback"
+                          id="modal-author-avatar-fallback"
+                          >person</span
+                        >
+                      </span>
+                      <button
+                        class="modal-author mdm-author-btn"
+                        id="modal-author"
+                        type="button"
+                      >
+                        ---
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="mdm-nav-row">
+                    <div class="mdm-nav-group-wrap">
+                      <m3e-button-group
+                        variant="connected"
+                        size="small"
+                        class="mdm-nav-group"
+                        role="tablist"
+                        data-i18n-attr="aria-label:modModal.information"
+                        aria-label="Mod information"
+                      >
+                        <m3e-button
+                          class="modal-tab mdm-nav-tab is-active"
+                          id="modal-tab-description"
+                          variant="tonal"
+                          shape="square"
+                          size="small"
+                          toggle
+                          selected
+                          role="tab"
+                          aria-selected="true"
+                          aria-controls="modal-panel-description"
+                          data-modal-tab="description"
+                          data-i18n-attr="aria-label:modModal.tabDescription"
+                          aria-label="Description"
+                        >
+                          <span
+                            slot="icon"
+                            class="material-symbols-rounded"
+                            aria-hidden="true"
+                            >description</span
+                          >
+                        </m3e-button>
+                        <m3e-button
+                          class="modal-tab mdm-nav-tab"
+                          id="modal-tab-contributors"
+                          variant="tonal"
+                          shape="square"
+                          size="small"
+                          toggle
+                          role="tab"
+                          aria-selected="false"
+                          aria-controls="modal-panel-contributors"
+                          data-modal-tab="contributors"
+                          data-i18n-attr="aria-label:modModal.tabContributors"
+                          aria-label="Contributors"
+                        >
+                          <span
+                            slot="icon"
+                            class="material-symbols-rounded"
+                            id="modal-tab-contributors-icon"
+                            aria-hidden="true"
+                            >group</span
+                          >
+                        </m3e-button>
+                        <m3e-button
+                          class="modal-tab mdm-nav-tab"
+                          id="modal-tab-details"
+                          variant="tonal"
+                          shape="square"
+                          size="small"
+                          toggle
+                          role="tab"
+                          aria-selected="false"
+                          aria-controls="modal-panel-details"
+                          data-modal-tab="details"
+                          data-i18n-attr="aria-label:modModal.tabDetails"
+                          aria-label="Details"
+                        >
+                          <span
+                            slot="icon"
+                            class="material-symbols-rounded"
+                            aria-hidden="true"
+                            >info</span
+                          >
+                        </m3e-button>
+                      </m3e-button-group>
+
+                      <m3e-tooltip
+                        for="modal-tab-description"
+                        position="below"
+                        data-i18n="modModal.tabDescription"
+                        >Description</m3e-tooltip
+                      >
+                      <m3e-tooltip
+                        for="modal-tab-contributors"
+                        id="modal-tab-contributors-tooltip"
+                        position="below"
+                        data-i18n="modModal.tabContributors"
+                        >Contributors</m3e-tooltip
+                      >
+                      <m3e-tooltip
+                        for="modal-tab-details"
+                        position="below"
+                        data-i18n="modModal.tabDetails"
+                        >Details</m3e-tooltip
+                      >
+                    </div>
+
+                    <div class="mdm-nav-extra-actions">
+                      <m3e-icon-button
+                        class="modal-bookmark-btn mdm-bookmark-btn"
+                        id="modal-bookmark-btn"
+                        data-i18n-attr="aria-label:modModal.addBookmark,title:modModal.addBookmark"
+                        aria-label="Bookmark this mod"
+                        title="Bookmark this mod"
+                        aria-pressed="false"
+                        disabled
+                      >
+                        <span
+                          class="material-symbols-rounded"
+                          aria-hidden="true"
+                          >bookmark</span
+                        >
+                      </m3e-icon-button>
+                      <m3e-icon-button
+                        class="mdm-favorite-btn"
+                        id="modal-favorite-btn"
+                        aria-label="Add to favorites"
+                        title="Add to favorites"
+                        aria-pressed="false"
+                        disabled
+                      >
+                        <span
+                          class="material-symbols-rounded"
+                          aria-hidden="true"
+                          >favorite</span
+                        >
+                      </m3e-icon-button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mdm-tab-panels">
+                  <section
+                    class="modal-tab-panel modal-tab-panel--description is-active"
+                    id="modal-panel-description"
+                    role="tabpanel"
+                    aria-labelledby="modal-tab-description"
+                    data-modal-panel="description"
+                  >
+                    <div class="mdm-desc-actions" id="modal-desc-actions" hidden>
+                      <m3e-button variant="tonal" id="modal-edit-desc-btn">
+                        <span
+                          slot="icon"
+                          class="material-symbols-rounded"
+                          aria-hidden="true"
+                          >edit</span
+                        >
+                        <span>Edit description</span>
+                      </m3e-button>
+                    </div>
+                    <div class="mdm-desc-editor" id="modal-desc-editor" hidden>
+                      <textarea
+                        class="mdm-desc-textarea"
+                        id="modal-desc-textarea"
+                        rows="6"
+                        placeholder="Write a description for this mod..."
+                      ></textarea>
+                      <div class="mdm-desc-editor-actions">
+                        <m3e-button variant="text" id="modal-desc-cancel-btn"
+                          >Cancel</m3e-button
+                        >
+                        <m3e-button variant="filled" id="modal-desc-save-btn"
+                          >Save</m3e-button
+                        >
+                      </div>
+                    </div>
+                    <div
+                      class="modal-description mdm-description"
+                      id="modal-description"
+                    ></div>
+                  </section>
+
+                  <section
+                    class="modal-tab-panel modal-tab-panel--contributors"
+                    id="modal-panel-contributors"
+                    role="tabpanel"
+                    aria-labelledby="modal-tab-contributors"
+                    data-modal-panel="contributors"
+                    hidden
+                  >
+                    <div
+                      class="modal-contributors mdm-credits"
+                      id="modal-contributors"
+                    >
+                      <div
+                        class="modal-credit-groups mdm-credit-groups"
+                        id="modal-credit-groups"
+                      ></div>
+                      <div
+                        class="modal-empty-state mdm-empty-credits"
+                        id="modal-no-credits"
+                        hidden
+                      >
+                        <span
+                          class="material-symbols-rounded"
+                          aria-hidden="true"
+                          >person</span
+                        >
+                        <span data-i18n="modModal.noContributors"
+                          >No contributor information available.</span
+                        >
+                      </div>
+                    </div>
+                  </section>
+
+                  <section
+                    class="modal-tab-panel modal-tab-panel--details"
+                    id="modal-panel-details"
+                    role="tabpanel"
+                    aria-labelledby="modal-tab-details"
+                    data-modal-panel="details"
+                    hidden
+                  >
+                    <div class="mdm-details-tab">
+                      <div
+                        class="mdm-section"
+                        id="modal-downloads-section"
+                        hidden
+                      >
+                        <div class="mdm-section-heading">
+                          <span
+                            class="material-symbols-rounded"
+                            aria-hidden="true"
+                            >storage</span
+                          >
+                          <span id="modal-downloads-heading"
+                            >Available Downloads</span
+                          >
+                        </div>
+                        <div
+                          class="mdm-downloads-list"
+                          id="modal-downloads-list"
+                        ></div>
+                      </div>
+
+                      <div class="mdm-stats-grid">
+                        <div
+                          class="mdm-stat-card"
+                          id="modal-submitted-date"
+                          data-i18n-attr="title:modModal.submitted"
+                        >
+                          <div class="mdm-stat-label">
+                            <span
+                              class="material-symbols-rounded"
+                              aria-hidden="true"
+                              >calendar_today</span
+                            >
+                            <span data-i18n="modModal.submitted">Uploaded</span>
+                          </div>
+                          <span class="mdm-stat-value" id="modal-time">--</span>
+                        </div>
+
+                        <div
+                          class="mdm-stat-card"
+                          id="modal-updated-date"
+                          data-i18n-attr="title:modModal.updated"
+                        >
+                          <div class="mdm-stat-label">
+                            <span
+                              class="material-symbols-rounded"
+                              aria-hidden="true"
+                              >refresh</span
+                            >
+                            <span data-i18n="modModal.updated"
+                              >Last Updated</span
+                            >
+                          </div>
+                          <span class="mdm-stat-value" id="modal-updated-time"
+                            >--</span
+                          >
+                        </div>
+
+                        <div
+                          class="mdm-stat-card"
+                          id="modal-modified-date"
+                          data-i18n-attr="title:modModal.modified"
+                        >
+                          <div class="mdm-stat-label">
+                            <span
+                              class="material-symbols-rounded"
+                              aria-hidden="true"
+                              >edit_calendar</span
+                            >
+                            <span data-i18n="modModal.modified">Modified</span>
+                          </div>
+                          <span class="mdm-stat-value" id="modal-modified-time"
+                            >--</span
+                          >
+                        </div>
+
+                        <div
+                          class="mdm-stat-card"
+                          id="modal-installed-date"
+                          hidden
+                        >
+                          <div class="mdm-stat-label">
+                            <span
+                              class="material-symbols-rounded"
+                              aria-hidden="true"
+                              >folder</span
+                            >
+                            <span>Downloaded</span>
+                          </div>
+                          <span class="mdm-stat-value" id="modal-installed-time"
+                            >--</span
+                          >
+                        </div>
+
+                        <div class="mdm-stat-card modal-detail-metric">
+                          <div class="mdm-stat-label">
+                            <span
+                              class="material-symbols-rounded"
+                              id="modal-views-icon"
+                              aria-hidden="true"
+                              >visibility</span
+                            >
+                            <span id="modal-views-label" data-i18n="modModal.views"
+                              >Views</span
+                            >
+                          </div>
+                          <span class="mdm-stat-value" id="modal-views"
+                            >--</span
+                          >
+                        </div>
+
+                        <div class="mdm-stat-card modal-detail-metric">
+                          <div class="mdm-stat-label">
+                            <span
+                              class="material-symbols-rounded"
+                              aria-hidden="true"
+                              >favorite</span
+                            >
+                            <span data-i18n="modModal.likes">Likes</span>
+                          </div>
+                          <span class="mdm-stat-value" id="modal-likes"
+                            >--</span
+                          >
+                        </div>
+
+                        <div class="mdm-stat-card" id="modal-filesize-card">
+                          <div class="mdm-stat-label">
+                            <span
+                              class="material-symbols-rounded"
+                              aria-hidden="true"
+                              >folder_zip</span
+                            >
+                            <span>File Size</span>
+                          </div>
+                          <span
+                            class="mdm-stat-value"
+                            id="modal-filesize"
+                            data-i18n="modModal.fileSizePlaceholder"
+                            >-- MB</span
+                          >
+                        </div>
+
+                        <div
+                          class="mdm-stat-card"
+                          id="modal-category-row"
+                          hidden
+                        >
+                          <div class="mdm-stat-label">
+                            <span
+                              class="material-symbols-rounded"
+                              aria-hidden="true"
+                              >layers</span
+                            >
+                            <span>Category</span>
+                          </div>
+                          <span class="mdm-stat-value" id="modal-category"
+                            >--</span
+                          >
+                        </div>
+
+                        <div class="mdm-stat-card" id="modal-rating-row" hidden>
+                          <div class="mdm-stat-label">
+                            <span
+                              class="material-symbols-rounded"
+                              aria-hidden="true"
+                              >star</span
+                            >
+                            <span>Rating</span>
+                          </div>
+                          <span class="mdm-stat-value" id="modal-rating"
+                            >--</span
+                          >
+                        </div>
+                      </div>
+
+                      <section
+                        class="mdm-section"
+                        id="modal-requirements-section"
+                        hidden
+                      >
+                        <div class="mdm-section-heading">
+                          <span
+                            class="material-symbols-rounded"
+                            aria-hidden="true"
+                            >extension</span
+                          >
+                          <span data-i18n="modModal.requirements"
+                            >Requirements</span
+                          >
+                        </div>
+                        <ul
+                          class="mdm-requirements-list"
+                          id="modal-requirements"
+                        ></ul>
+                      </section>
+
+                      <div class="mdm-external-grid">
+                        <a
+                          class="mdm-external-card"
+                          id="modal-external-page-link"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          hidden
+                        >
+                          <div class="mdm-external-card-left">
+                            <img
+                              id="modal-external-page-icon"
+                              src="assets/icons/gamebanana.png"
+                              alt=""
+                            />
+                            <span id="modal-external-page-label"
+                              >GameBanana Mod Page</span
+                            >
+                          </div>
+                          <span
+                            class="material-symbols-rounded mdm-external-open-icon"
+                            aria-hidden="true"
+                            >open_in_new</span
+                          >
+                        </a>
+
+                        <div class="mdm-external-card mdm-id-card" id="modal-id-card">
+                          <span>ID</span>
+                          <span class="mdm-id-value" id="modal-id-value"
+                            >#--</span
+                          >
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+              </div>
+            </m3e-overflow>
+
+            <div class="mdm-footer">
+              <m3e-button
+                variant="filled"
+                class="modal-download-btn mdm-action-btn"
+                id="modal-download-btn"
+                disabled
+              >
+                <span class="mdm-action-btn-stack">
+                  <span class="mdm-action-btn-primary">
+                    <span
+                      class="material-symbols-rounded filled"
+                      id="modal-download-btn-icon"
+                      aria-hidden="true"
+                      >download</span
+                    >
+                    <span
+                      id="modal-download-btn-label"
+                      data-i18n="common.download"
+                      >Download</span
+                    >
+                  </span>
+                  <span
+                    class="mdm-action-btn-sub"
+                    id="modal-download-btn-sub"
+                    hidden
+                  ></span>
+                </span>
+                <span
+                  slot="trailing-icon"
+                  class="material-symbols-rounded mdm-action-btn-trailing"
+                  id="modal-download-btn-trailing"
+                  aria-hidden="true"
+                  hidden
+                  >expand_less</span
+                >
+              </m3e-button>
+              <m3e-icon-button
+                variant="tonal"
+                class="mdm-uninstall-btn"
+                id="modal-uninstall-btn"
+                data-i18n-attr="title:modManager.delete,aria-label:modManager.delete"
+                title="Uninstall mod"
+                aria-label="Uninstall mod"
+                hidden
+              >
+                <span class="material-symbols-rounded" aria-hidden="true"
+                  >delete</span
+                >
+              </m3e-icon-button>
+            </div>
+          </aside>
         </div>
-      </aside>
+      </div>
     </section>
   </div>
 </template>
@@ -1781,10 +2417,6 @@
                 </button>
               </div>
             </div>
-            <button class="news-view__refresh" type="button" data-news-refresh>
-              <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-              <span data-i18n="common.refresh">Refresh</span>
-            </button>
           </div>
         </header>
         <div
@@ -1808,12 +2440,6 @@
 </template>
 <template id="tpl-events">
   <section class="events-view">
-    <header class="events-view__header">
-      <button class="events-view__refresh" type="button" data-events-refresh>
-        <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
-        <span data-i18n="common.refresh">Refresh</span>
-      </button>
-    </header>
     <p class="events-view__status" data-events-status role="status" aria-live="polite"></p>
     <div class="events-view__grid" data-events-grid aria-busy="true"></div>
     <dialog class="events-dialog" data-events-dialog aria-labelledby="events-dialog-title" closedby="closerequest">
@@ -1955,6 +2581,7 @@
               class="sidebar__nav-item"
               id="mod-manager-btn"
               orientation="vertical"
+              data-tab="mod-manager"
             >
               <div slot="icon" class="sidebar__nav-icon-wrap">
                 <span class="sidebar__icon-box" style="width: 24px; height: 24px">
@@ -2001,6 +2628,7 @@
               class="sidebar__nav-item"
               id="engine-manager-btn"
               orientation="vertical"
+              data-tab="engine-manager"
             >
               <div slot="icon" class="sidebar__nav-icon-wrap">
                 <span class="sidebar__icon-box" style="width: 24px; height: 24px">
