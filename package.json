@@ -1,51 +1,25 @@
 {
   "name": "weekbox",
-  "version": "2.7.3",
-  "description": "A Re-Imagined Original FNF Mod Launcher",
-  "main": "index.js",
+  "private": true,
+  "version": "3.0.0",
+  "type": "module",
   "scripts": {
-    "format": "prettier --write \"app/**/*.{js,css,html,json}\"",
-    "complexity:audit": "oxlint app/src scripts",
-    "locales:check": "node scripts/check-locales.js",
-    "locales:check:strict": "node scripts/check-locales.js --strict",
-    "locales:sync": "node scripts/sync-locales.js",
-    "assets": "node scripts/bundle.js",
-    "package:macos": "node scripts/package-macos.js",
-    "package:linux": "node scripts/package-linux.js",
-    "package:rpm": "node scripts/package-rpm.js",
-    "runtime:check": "node scripts/verify-neutralino-runtime.js",
-    "runtime:setup": "node scripts/setup-neutralino-runtime.js",
-    "predev": "npm run runtime:check",
-    "dev": "npm run assets && npm-run-all --parallel \"assets -- --watch\" neu",
-    "neu": "node scripts/run-neu.js",
-    "prebuild": "npm run runtime:check",
-    "build": "npm run assets && npx @neutralinojs/neu build"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Crew-Awesome/Weekbox.git"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "bugs": {
-    "url": "https://github.com/Crew-Awesome/Weekbox/issues"
-  },
-  "homepage": "https://github.com/Crew-Awesome/Weekbox#readme",
-  "devDependencies": {
-    "@neutralinojs/neu": "11.7.2",
-    "esbuild": "^0.28.1",
-    "npm-run-all": "^4.1.5",
-    "oxlint": "1.78.0",
-    "prettier": "^3.9.5"
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri"
   },
   "dependencies": {
-    "@jaames/iro": "^5.5.2",
-    "cheerio": "^1.2.0",
-    "flag-icons": "^7.5.0",
-    "itchlib": "^1.0.1",
-    "ldrs": "^1.1.9",
-    "marked": "^18.0.7"
+    "@tauri-apps/api": "^2.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.2.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.3"
   }
 }

@@ -1,0 +1,178 @@
+name: Build Weekbox
+
+on:
+  push:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~\AppData\Local\npm-cache
+            node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: windows
+          cache-on-failure: true
+
+      - run: npm install
+
+      - name: Generate app icons
+        run: |
+          npx tauri icon src/assets/icons/launcher-icon.png
+          Copy-Item "src\assets\icons\launcher-icon.ico" "src-tauri\icons\icon.ico" -Force
+
+      - run: npx tauri build --no-bundle
+
+      - name: Package executable in dist
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "src-tauri\target\release\weekbox.exe" "dist\WeekBox.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weekbox-windows
+          path: dist/WeekBox.exe
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf build-essential curl wget file libxdo-dev libssl-dev
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: linux
+          cache-on-failure: true
+
+      - run: npm install
+
+      - name: Generate app icons
+        run: npx tauri icon src/assets/icons/launcher-icon.png
+
+      - run: npx tauri build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weekbox-linux
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/rpm/*.rpm
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Setup Android SDK and NDK
+        run: |
+          ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$ANDROID_SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          echo "ANDROID_HOME=$ANDROID_SDK" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK" >> $GITHUB_ENV
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.0.12077973"
+          echo "NDK_HOME=$ANDROID_SDK/ndk/27.0.12077973" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK/ndk/27.0.12077973" >> $GITHUB_ENV
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: android
+          cache-on-failure: true
+
+      - run: npm install
+
+      - name: Generate app icons
+        run: npx tauri icon src/assets/icons/launcher-icon.png
+
+      - run: npx tauri android init
+
+      - run: npx tauri android build --apk
+
+      - name: Sign and package WeekBox APK
+        run: |
+          mkdir -p dist
+          UNSIGNED_APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*universal*.apk' | head -n 1)"
+          if [ -z "$UNSIGNED_APK" ]; then
+            UNSIGNED_APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1)"
+          fi
+          keytool -genkeypair -v -keystore weekbox.keystore -storepass weekbox123 -keypass weekbox123 -alias weekbox -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=WeekBox, OU=CrewAwesome, O=CrewAwesome, L=NA, S=NA, C=US"
+          ZIPALIGN="$ANDROID_HOME/build-tools/34.0.0/zipalign"
+          APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          "$ZIPALIGN" -f -p 4 "$UNSIGNED_APK" dist/WeekBox-aligned.apk
+          "$APKSIGNER" sign --ks weekbox.keystore --ks-pass pass:weekbox123 --key-pass pass:weekbox123 --out dist/WeekBox.apk dist/WeekBox-aligned.apk
+          rm -f dist/WeekBox-aligned.apk weekbox.keystore
+          "$APKSIGNER" verify dist/WeekBox.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weekbox-android
+          path: dist/WeekBox.apk
