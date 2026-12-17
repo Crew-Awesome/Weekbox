@@ -19,6 +19,7 @@
     "paths": {
       "assets/*": ["assets/*"],
       "core/*": ["core/*"],
+      "features/*": ["features/*"],
       "native/*": ["native/*"],
       "ui/*": ["ui/*"]
     }

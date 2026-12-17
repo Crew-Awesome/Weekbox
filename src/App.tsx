@@ -1,13 +1,8 @@
-import { ConstructionNotice } from "ui/components/status/ConstructionNotice";
-import { AppShell } from "ui/layouts/AppShell";
-import "ui/styles/theme.css";
+import { ConstructionFeature } from "features/construction/ConstructionFeature";
+import "ui/components/styles/theme.css";
 
 export function App() {
-  return (
-    <AppShell>
-      <ConstructionNotice />
-    </AppShell>
-  );
+  return <ConstructionFeature />;
 }
 
 export default App;

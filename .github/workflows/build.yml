@@ -34,20 +34,20 @@ jobs:
 
       - name: Generate app icons
         run: |
-          node -e "const fs=require('fs'),z=require('zlib');const w=512,h=512;const crc=(b)=>{let c=0xffffffff;for(const x of b){c^=x;for(let i=0;i<8;i++)c=(c>>>1)^(c&1?0xedb88320:0)}return(c^0xffffffff)>>>0};const chk=(t,d)=>{const l=Buffer.alloc(4);l.writeUInt32BE(d.length);const tb=Buffer.from(t);const cb=Buffer.alloc(4);cb.writeUInt32BE(crc(Buffer.concat([tb,d])));return Buffer.concat([l,tb,d,cb])};const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(w,0);ihdr.writeUInt32BE(h,4);ihdr[8]=8;ihdr[9]=2;const row=Buffer.alloc(1+w*3);for(let x=0;x<w;x++){row[1+x*3]=255;row[2+x*3]=46;row[3+x*3]=136}const raw=Buffer.concat(Array.from({length:h},()=>row));const png=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chk('IHDR',ihdr),chk('IDAT',z.deflateSync(raw)),chk('IEND',Buffer.alloc(0))]);fs.writeFileSync('app-icon.png',png)"
-          npx tauri icon app-icon.png
+          npx tauri icon src/assets/icons/launcher-icon.png
+          Copy-Item "src\assets\icons\launcher-icon.ico" "src-tauri\icons\icon.ico" -Force
 
       - run: npx tauri build --no-bundle
 
       - name: Package executable in dist
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item "src-tauri\target\release\weekbox.exe" "dist\weekbox.exe"
+          Copy-Item "src-tauri\target\release\weekbox.exe" "dist\WeekBox.exe"
 
       - uses: actions/upload-artifact@v4
         with:
           name: weekbox-windows
-          path: dist/weekbox.exe
+          path: dist/WeekBox.exe
 
   build-linux:
     runs-on: ubuntu-latest
@@ -83,9 +83,7 @@ jobs:
       - run: npm install
 
       - name: Generate app icons
-        run: |
-          node -e "const fs=require('fs'),z=require('zlib');const w=512,h=512;const crc=(b)=>{let c=0xffffffff;for(const x of b){c^=x;for(let i=0;i<8;i++)c=(c>>>1)^(c&1?0xedb88320:0)}return(c^0xffffffff)>>>0};const chk=(t,d)=>{const l=Buffer.alloc(4);l.writeUInt32BE(d.length);const tb=Buffer.from(t);const cb=Buffer.alloc(4);cb.writeUInt32BE(crc(Buffer.concat([tb,d])));return Buffer.concat([l,tb,d,cb])};const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(w,0);ihdr.writeUInt32BE(h,4);ihdr[8]=8;ihdr[9]=2;const row=Buffer.alloc(1+w*3);for(let x=0;x<w;x++){row[1+x*3]=255;row[2+x*3]=46;row[3+x*3]=136}const raw=Buffer.concat(Array.from({length:h},()=>row));const png=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chk('IHDR',ihdr),chk('IDAT',z.deflateSync(raw)),chk('IEND',Buffer.alloc(0))]);fs.writeFileSync('app-icon.png',png)"
-          npx tauri icon app-icon.png
+        run: npx tauri icon src/assets/icons/launcher-icon.png
 
       - run: npx tauri build
 
@@ -153,15 +151,28 @@ jobs:
       - run: npm install
 
       - name: Generate app icons
-        run: |
-          node -e "const fs=require('fs'),z=require('zlib');const w=512,h=512;const crc=(b)=>{let c=0xffffffff;for(const x of b){c^=x;for(let i=0;i<8;i++)c=(c>>>1)^(c&1?0xedb88320:0)}return(c^0xffffffff)>>>0};const chk=(t,d)=>{const l=Buffer.alloc(4);l.writeUInt32BE(d.length);const tb=Buffer.from(t);const cb=Buffer.alloc(4);cb.writeUInt32BE(crc(Buffer.concat([tb,d])));return Buffer.concat([l,tb,d,cb])};const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(w,0);ihdr.writeUInt32BE(h,4);ihdr[8]=8;ihdr[9]=2;const row=Buffer.alloc(1+w*3);for(let x=0;x<w;x++){row[1+x*3]=255;row[2+x*3]=46;row[3+x*3]=136}const raw=Buffer.concat(Array.from({length:h},()=>row));const png=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chk('IHDR',ihdr),chk('IDAT',z.deflateSync(raw)),chk('IEND',Buffer.alloc(0))]);fs.writeFileSync('app-icon.png',png)"
-          npx tauri icon app-icon.png
+        run: npx tauri icon src/assets/icons/launcher-icon.png
 
       - run: npx tauri android init
 
       - run: npx tauri android build --apk
 
+      - name: Sign and package WeekBox APK
+        run: |
+          mkdir -p dist
+          UNSIGNED_APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*universal*.apk' | head -n 1)"
+          if [ -z "$UNSIGNED_APK" ]; then
+            UNSIGNED_APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1)"
+          fi
+          keytool -genkeypair -v -keystore weekbox.keystore -storepass weekbox123 -keypass weekbox123 -alias weekbox -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=WeekBox, OU=CrewAwesome, O=CrewAwesome, L=NA, S=NA, C=US"
+          ZIPALIGN="$ANDROID_HOME/build-tools/34.0.0/zipalign"
+          APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          "$ZIPALIGN" -f -p 4 "$UNSIGNED_APK" dist/WeekBox-aligned.apk
+          "$APKSIGNER" sign --ks weekbox.keystore --ks-pass pass:weekbox123 --key-pass pass:weekbox123 --out dist/WeekBox.apk dist/WeekBox-aligned.apk
+          rm -f dist/WeekBox-aligned.apk weekbox.keystore
+          "$APKSIGNER" verify dist/WeekBox.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: weekbox-android
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: dist/WeekBox.apk

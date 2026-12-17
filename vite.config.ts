@@ -10,6 +10,7 @@ export default defineConfig(async () => ({
     alias: {
       assets: fileURLToPath(new URL("./src/assets", import.meta.url)),
       core: fileURLToPath(new URL("./src/core", import.meta.url)),
+      features: fileURLToPath(new URL("./src/features", import.meta.url)),
       native: fileURLToPath(new URL("./src/native", import.meta.url)),
       ui: fileURLToPath(new URL("./src/ui", import.meta.url)),
     },
