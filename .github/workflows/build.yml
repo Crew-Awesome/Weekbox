@@ -13,11 +13,22 @@ jobs:
         with:
           node-version: 22
 
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~\AppData\Local\npm-cache
+            node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          shared-key: windows
+          cache-on-failure: true
 
       - run: npm install
 
@@ -26,14 +37,17 @@ jobs:
           node -e "const fs=require('fs'),z=require('zlib');const w=512,h=512;const crc=(b)=>{let c=0xffffffff;for(const x of b){c^=x;for(let i=0;i<8;i++)c=(c>>>1)^(c&1?0xedb88320:0)}return(c^0xffffffff)>>>0};const chk=(t,d)=>{const l=Buffer.alloc(4);l.writeUInt32BE(d.length);const tb=Buffer.from(t);const cb=Buffer.alloc(4);cb.writeUInt32BE(crc(Buffer.concat([tb,d])));return Buffer.concat([l,tb,d,cb])};const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(w,0);ihdr.writeUInt32BE(h,4);ihdr[8]=8;ihdr[9]=2;const row=Buffer.alloc(1+w*3);for(let x=0;x<w;x++){row[1+x*3]=255;row[2+x*3]=46;row[3+x*3]=136}const raw=Buffer.concat(Array.from({length:h},()=>row));const png=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chk('IHDR',ihdr),chk('IDAT',z.deflateSync(raw)),chk('IEND',Buffer.alloc(0))]);fs.writeFileSync('app-icon.png',png)"
           npx tauri icon app-icon.png
 
-      - run: npx tauri build
+      - run: npx tauri build --no-bundle
+
+      - name: Package executable in dist
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "src-tauri\target\release\weekbox.exe" "dist\weekbox.exe"
 
       - uses: actions/upload-artifact@v4
         with:
           name: weekbox-windows
-          path: |
-            src-tauri/target/release/bundle/msi/*.msi
-            src-tauri/target/release/bundle/nsis/*.exe
+          path: dist/weekbox.exe
 
   build-linux:
     runs-on: ubuntu-latest
@@ -49,11 +63,22 @@ jobs:
         with:
           node-version: 22
 
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          shared-key: linux
+          cache-on-failure: true
 
       - run: npm install
 
@@ -81,10 +106,28 @@ jobs:
         with:
           node-version: 22
 
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
 
       - name: Setup Android SDK and NDK
         run: |
@@ -104,6 +147,8 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          shared-key: android
+          cache-on-failure: true
 
       - run: npm install
 

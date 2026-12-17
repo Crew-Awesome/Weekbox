@@ -17,6 +17,7 @@
     "noFallthroughCasesInSwitch": true,
     "baseUrl": "src",
     "paths": {
+      "assets/*": ["assets/*"],
       "core/*": ["core/*"],
       "native/*": ["native/*"],
       "ui/*": ["ui/*"]

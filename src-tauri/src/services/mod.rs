@@ -1,1 +1,3 @@
 pub mod launcher_service;
+#[cfg(desktop)]
+pub mod window_state_service;
