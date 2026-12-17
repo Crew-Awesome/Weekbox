@@ -1,0 +1,15 @@
+import type { ReactNode } from "react";
+import { TitleBar } from "ui/components/window/TitleBar";
+
+interface AppShellProps {
+  children: ReactNode;
+}
+
+export function AppShell({ children }: AppShellProps) {
+  return (
+    <div className="wb-shell">
+      <TitleBar />
+      <main className="wb-stage">{children}</main>
+    </div>
+  );
+}
