@@ -12,11 +12,11 @@
   "app": {
     "windows": [
       {
-        "title": "Weekbox",
+        "title": "WeekBox",
         "width": 1100,
         "height": 700,
-        "minWidth": 400,
-        "minHeight": 400,
+        "minWidth": 800,
+        "minHeight": 500,
         "decorations": false
       }
     ],

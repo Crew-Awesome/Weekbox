@@ -1,19 +1,40 @@
+import { useEffect, useState } from "react";
 import type { WindowAction, WindowControlSpec } from "core/types/window";
 import { windowService } from "native/window/windowService";
 
-const WINDOW_CONTROLS: WindowControlSpec[] = [
-  { action: "minimize", label: "Minimize", symbol: "\u2013" },
-  { action: "maximize", label: "Maximize", symbol: "\u25a1" },
-  { action: "close", label: "Close", symbol: "\u00d7" },
-];
-
 export function useWindowControls() {
-  const triggerControl = (action: WindowAction) => {
-    void windowService.runAction(action);
+  const [isMaximized, setIsMaximized] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    void windowService.isMaximized().then((maximized) => {
+      if (mounted) setIsMaximized(maximized);
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const triggerControl = async (action: WindowAction) => {
+    await windowService.runAction(action);
+    if (action === "maximize") {
+      setIsMaximized(await windowService.isMaximized());
+    }
   };
 
+  const controls: WindowControlSpec[] = [
+    { action: "minimize", label: "Minimize" },
+    {
+      action: "maximize",
+      label: isMaximized ? "Restore" : "Maximize",
+      isMaximized,
+    },
+    { action: "close", label: "Close" },
+  ];
+
   return {
-    controls: WINDOW_CONTROLS,
+    controls,
     triggerControl,
   };
 }

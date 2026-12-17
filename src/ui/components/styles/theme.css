@@ -25,61 +25,139 @@ body,
 .wb-titlebar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  height: 36px;
-  padding-left: 12px;
-  background-color: #f4f4f5;
-  border-bottom: 1px solid #e4e4e7;
+  height: 59px;
+  min-height: 59px;
+  padding-left: 24px;
+  background-color: #0e141b;
+  color: #f3f3f3;
   user-select: none;
   flex-shrink: 0;
 }
 
-.wb-titlebar-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: #000000;
-  letter-spacing: 0.02em;
+[data-tauri-drag-region] {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.wb-history {
+  display: flex;
+  flex: 0 0 56px;
+  align-items: center;
+  gap: 9px;
+  height: 100%;
+  margin-right: 14px;
+  color: #76808c;
+}
+
+.wb-history-icon {
+  width: 20px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7px;
+}
+
+.wb-titlebar-logo {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  -webkit-user-drag: none;
+}
+
+.wb-page-navigation {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 68px;
+  height: 100%;
+  margin-left: 130px;
+}
+
+.wb-page-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #f3f3f3;
+  cursor: pointer;
+  font: 700 16px/20px Arial, Helvetica, sans-serif;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.wb-page-button[aria-current="page"] {
+  color: #66c0f4;
+}
+
+.wb-page-button:not([aria-current]):hover {
+  color: #aeb7c1;
+}
+
+.wb-page-button:focus-visible {
+  outline: 1px solid #66c0f4;
+  outline-offset: 4px;
+}
+
+.wb-titlebar-drag-region {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
 }
 
 .wb-titlebar-controls {
   display: flex;
   height: 100%;
+  align-items: center;
+  flex: 0 0 auto;
+  margin-right: 14px;
 }
 
 .wb-win-btn {
-  width: 44px;
-  height: 100%;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  margin: 0 8px;
+  padding: 0;
+  place-items: center;
   border: none;
-  background: transparent;
-  color: #000000;
-  font-size: 14px;
-  line-height: 1;
+  border-radius: 50%;
+  background: #1b222a;
+  color: #76808c;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
 }
 
 .wb-win-btn:hover {
-  background-color: #e4e4e7;
+  background-color: #2b343f;
+  color: #f3f3f3;
+}
+
+.wb-win-btn:focus-visible {
+  outline: 1px solid #66c0f4;
+  outline-offset: 3px;
+}
+
+.wb-win-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.35px;
 }
 
 .wb-win-btn-close:hover {
-  background-color: #ef4444;
-  color: #ffffff;
+  background-color: #c42b1c;
 }
 
 .wb-stage {
   flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-
-.wb-construction-text {
-  color: #000000;
-  font-size: 18px;
-  font-weight: 600;
-  text-align: center;
+  min-height: 0;
+  background-color: #ffffff;
 }

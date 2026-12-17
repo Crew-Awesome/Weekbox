@@ -4,4 +4,5 @@ dist-ssr
 *.local
 src-tauri/target
 src-tauri/gen
+src-tauri/icons/
 .DS_Store

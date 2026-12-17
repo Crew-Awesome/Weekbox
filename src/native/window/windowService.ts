@@ -10,6 +10,12 @@ function safeWindow() {
 }
 
 export const windowService = {
+  async isMaximized(): Promise<boolean> {
+    const win = safeWindow();
+    if (!win) return false;
+    return win.isMaximized();
+  },
+
   async runAction(action: WindowAction): Promise<void> {
     const win = safeWindow();
     if (!win) return;

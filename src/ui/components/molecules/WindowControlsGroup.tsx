@@ -17,7 +17,7 @@ export function WindowControlsGroup({
           key={control.action}
           action={control.action}
           label={control.label}
-          symbol={control.symbol}
+          isMaximized={control.isMaximized}
           onTrigger={onTrigger}
         />
       ))}
