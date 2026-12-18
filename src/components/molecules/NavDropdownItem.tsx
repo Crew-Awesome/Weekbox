@@ -64,7 +64,7 @@ export function NavDropdownItem({
 
       {hasItems && isOpen && page.items && (
         <div
-          className="absolute top-full left-0 z-[100] flex flex-col gap-0.5 min-w-[9.375rem] p-1.5 rounded-md bg-[var(--wb-bg-surface)] border border-[var(--wb-border-subtle)] wb-no-drag"
+          className="absolute top-full left-0 z-[100] flex flex-col gap-0.5 min-w-[9.375rem] px-1.5 pb-1.5 pt-0.5 rounded-b-[0.375rem] bg-[var(--wb-bg-titlebar)] transition-colors duration-500 wb-no-drag"
           role="menu"
           aria-label={page.label}
         >

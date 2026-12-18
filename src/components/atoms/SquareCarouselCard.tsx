@@ -1,0 +1,64 @@
+import type { CarouselCardItem } from "core/types/carousel";
+
+interface SquareCarouselCardProps {
+  item: CarouselCardItem;
+  offset: -2 | -1 | 0 | 1 | 2;
+  onSelect?: () => void;
+}
+
+const OFFSET_CLASSES: Record<-2 | -1 | 0 | 1 | 2, string> = {
+  [-2]: "left-[-9%] z-0 w-[18%] h-[82%] opacity-0 pointer-events-none",
+  [-1]: "left-[9%] z-10 w-[18%] h-[82%] opacity-75 hover:opacity-100",
+  [0]: "left-1/2 z-20 w-[64%] aspect-video opacity-100",
+  [1]: "left-[91%] z-10 w-[18%] h-[82%] opacity-75 hover:opacity-100",
+  [2]: "left-[109%] z-0 w-[18%] h-[82%] opacity-0 pointer-events-none",
+};
+
+export function SquareCarouselCard({
+  item,
+  offset,
+  onSelect,
+}: SquareCarouselCardProps) {
+  const focused = offset === 0;
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      tabIndex={Math.abs(offset) <= 1 ? 0 : -1}
+      className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden border-0 p-0 bg-transparent cursor-pointer transition-all duration-300 ease-out ${OFFSET_CLASSES[offset]}`}
+    >
+      {item.image && (
+        <img
+          src={item.image}
+          alt=""
+          draggable={false}
+          aria-hidden="true"
+          className="block w-full h-full object-cover pointer-events-none"
+        />
+      )}
+      {focused && (
+        <div className="absolute bottom-[clamp(0.75rem,2vw,1.5rem)] left-[clamp(1rem,2.2vw,1.75rem)] right-[clamp(1rem,2.2vw,1.75rem)] flex flex-col gap-[0.375rem] text-left pointer-events-none">
+          <span className="uppercase text-[clamp(1.25rem,3vw,2.25rem)] leading-[1.1] font-normal tracking-[0.04em] text-[var(--wb-text-topbar)] truncate">
+            {item.title}
+          </span>
+          {item.author && (
+            <div className="flex items-center gap-[0.5rem] text-[var(--wb-text-dropdown)]">
+              <svg
+                className="block flex-none w-[clamp(1rem,1.8vw,1.375rem)] h-[clamp(1rem,1.8vw,1.375rem)] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.6px]"
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+              >
+                <circle cx="8" cy="5.5" r="2.75" />
+                <path d="M3 13.5c0-2.5 2.2-4 5-4s5 1.5 5 4" />
+              </svg>
+              <span className="text-[clamp(0.9375rem,1.6vw,1.25rem)] leading-none font-normal truncate translate-y-[0.125rem]">
+                {item.author}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+    </button>
+  );
+}

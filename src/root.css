@@ -80,6 +80,33 @@
   app-region: no-drag;
 }
 
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--wb-bg-control-hover) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 0.5rem;
+  height: 0.5rem;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--wb-bg-control-hover);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--wb-accent);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 @media (hover: hover) and (pointer: fine) {
   *,
   *::before,

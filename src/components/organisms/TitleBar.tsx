@@ -5,7 +5,7 @@ import darnellIcon from "assets/icons/topbar/darnell.png";
 import gfIcon from "assets/icons/topbar/gf.png";
 import neneIcon from "assets/icons/topbar/nene.png";
 import picoIcon from "assets/icons/topbar/pico.png";
-import type { NavPageId, NavPageSpec, NavSubItemId } from "core/types/navigation";
+import type { AppRouteId, NavPageId, NavPageSpec, NavSubItemId } from "core/types/navigation";
 import { useWindowControls } from "features/window/useWindowControls";
 import { NavDropdownItem } from "components/molecules/NavDropdownItem";
 import { WindowControlsGroup } from "components/molecules/WindowControlsGroup";
@@ -85,11 +85,24 @@ const CHARACTERS = [
 
 type Character = (typeof CHARACTERS)[number];
 
-export function TitleBar() {
+interface TitleBarProps {
+  activePage?: NavPageId;
+  activeSubItem?: NavSubItemId | null;
+  onNavigate?: (route: AppRouteId) => void;
+}
+
+export function TitleBar({
+  activePage: controlledPage,
+  activeSubItem: controlledSubItem,
+  onNavigate,
+}: TitleBarProps) {
   const { controls, triggerControl } = useWindowControls();
-  const [activePage, setActivePage] = useState<NavPageId>("BROWSE");
-  const [activeSubItem, setActiveSubItem] = useState<NavSubItemId | null>(null);
+  const [internalPage, setInternalPage] = useState<NavPageId>("BROWSE");
+  const [internalSubItem, setInternalSubItem] = useState<NavSubItemId | null>(null);
   const [openDropdown, setOpenDropdown] = useState<NavPageId | null>(null);
+
+  const activePage = controlledPage ?? internalPage;
+  const activeSubItem = controlledSubItem !== undefined ? controlledSubItem : internalSubItem;
   const [character, setCharacter] = useState<Character>(CHARACTERS[0]);
   const [hasCharacterChanged, setHasCharacterChanged] = useState(false);
   const currentCharacterId = useRef<Character["id"]>(CHARACTERS[0].id);
@@ -131,7 +144,7 @@ export function TitleBar() {
       </div>
 
       <button
-        className="wb-no-drag grid flex-none w-8 h-8 max-[420px]:w-7 max-[420px]:h-7 place-items-center rounded-full border-0 bg-transparent p-0 cursor-pointer"
+        className="wb-no-drag grid flex-none w-[2.5rem] h-[2.5rem] max-[420px]:w-[2rem] max-[420px]:h-[2rem] place-items-center rounded-full border-0 bg-transparent p-0 cursor-pointer"
         type="button"
         aria-label={`Change character (currently ${character.name})`}
         title="Change character"
@@ -139,7 +152,7 @@ export function TitleBar() {
       >
         <img
           key={character.id}
-          className={`w-8 h-8 max-[420px]:w-7 max-[420px]:h-7 object-contain pointer-events-none${hasCharacterChanged ? " wb-titlebar-logo-changing" : ""}`}
+          className={`w-[2.5rem] h-[2.5rem] max-[420px]:w-[2rem] max-[420px]:h-[2rem] object-contain pointer-events-none${hasCharacterChanged ? " wb-titlebar-logo-changing" : ""}`}
           src={character.icon}
           alt=""
           draggable={false}
@@ -147,7 +160,7 @@ export function TitleBar() {
       </button>
 
       <nav
-        className="flex flex-initial items-center h-full min-w-0 gap-[clamp(0.625rem,2.6vw,1.75rem)] ml-[clamp(1rem,3.4vw,3rem)] max-sm:ml-[clamp(0.625rem,3vw,1.25rem)] max-sm:gap-[clamp(0.375rem,2vw,0.75rem)] max-[420px]:ml-2 max-[420px]:gap-1"
+        className="flex flex-initial items-center h-full min-w-0 gap-[clamp(0.625rem,2.6vw,1.75rem)] max-sm:gap-[clamp(0.375rem,2vw,0.75rem)] max-[420px]:gap-1"
         aria-label="Pages"
       >
         {PAGES.map((page) => (
@@ -160,13 +173,17 @@ export function TitleBar() {
             onOpen={setOpenDropdown}
             onClose={() => setOpenDropdown(null)}
             onSelectPage={(pageId) => {
-              setActivePage(pageId);
-              if (!page.items) setActiveSubItem(null);
+              setInternalPage(pageId);
+              if (!page.items) {
+                setInternalSubItem(null);
+                onNavigate?.("BROWSE");
+              }
             }}
             onSelectSubItem={(pageId, subItemId) => {
-              setActivePage(pageId);
-              setActiveSubItem(subItemId);
+              setInternalPage(pageId);
+              setInternalSubItem(subItemId);
               setOpenDropdown(null);
+              onNavigate?.(subItemId);
             }}
           />
         ))}
