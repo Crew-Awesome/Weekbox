@@ -111,6 +111,10 @@ pub fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
                 }
                 save_state(app, &guard);
             }
+            if let Some(debug_win) = app.get_webview_window("debug-console") {
+                let _ = debug_win.close();
+            }
+            app.exit(0);
         }
         _ => {}
     }

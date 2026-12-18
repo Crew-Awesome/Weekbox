@@ -153,7 +153,10 @@ jobs:
       - run: npx tauri android init
 
       - name: Generate app icons
-        run: npx tauri icon src/assets/icons/launcher-icon.png
+        run: |
+          command -v convert >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y imagemagick)
+          convert src/assets/icons/launcher-icon.png -resize 620x620 -background none -gravity center -extent 1024x1024 android-icon.png
+          npx tauri icon android-icon.png
 
       - run: npx tauri android build --apk
 

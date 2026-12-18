@@ -9,7 +9,7 @@ body,
 #root {
   height: 100%;
   width: 100%;
-  background-color: #ffffff;
+  background-color: #0e141b;
   color: #000000;
   font-family: Inter, system-ui, -apple-system, sans-serif;
 }
@@ -25,13 +25,16 @@ body,
 .wb-titlebar {
   display: flex;
   align-items: center;
-  height: 59px;
-  min-height: 59px;
-  padding-left: 24px;
+  height: calc(59px + env(safe-area-inset-top, 0px));
+  min-height: calc(59px + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(clamp(10px, 2.5vw, 24px), env(safe-area-inset-left, 0px));
+  padding-right: env(safe-area-inset-right, 0px);
   background-color: #0e141b;
   color: #f3f3f3;
   user-select: none;
   flex-shrink: 0;
+  overflow: hidden;
 }
 
 [data-tauri-drag-region] {
@@ -41,11 +44,11 @@ body,
 
 .wb-history {
   display: flex;
-  flex: 0 0 56px;
+  flex: 0 0 auto;
   align-items: center;
   gap: 9px;
   height: 100%;
-  margin-right: 14px;
+  margin-right: clamp(8px, 1.5vw, 14px);
   color: #76808c;
 }
 
@@ -69,11 +72,12 @@ body,
 
 .wb-page-navigation {
   display: flex;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   align-items: center;
-  gap: 68px;
+  gap: clamp(12px, 5vw, 68px);
   height: 100%;
-  margin-left: 130px;
+  margin-left: clamp(12px, 6vw, 130px);
+  min-width: 0;
 }
 
 .wb-page-button {
@@ -82,7 +86,7 @@ body,
   background: transparent;
   color: #f3f3f3;
   cursor: pointer;
-  font: 700 16px/20px Arial, Helvetica, sans-serif;
+  font: 700 clamp(11px, 2.2vw, 16px)/20px Arial, Helvetica, sans-serif;
   letter-spacing: 0.2px;
   white-space: nowrap;
   -webkit-app-region: no-drag;
@@ -104,7 +108,7 @@ body,
 
 .wb-titlebar-drag-region {
   flex: 1 1 auto;
-  min-width: 0;
+  min-width: 8px;
   height: 100%;
 }
 
@@ -113,14 +117,14 @@ body,
   height: 100%;
   align-items: center;
   flex: 0 0 auto;
-  margin-right: 14px;
+  margin-right: clamp(6px, 1.5vw, 14px);
 }
 
 .wb-win-btn {
   display: grid;
   width: 28px;
   height: 28px;
-  margin: 0 8px;
+  margin: 0 clamp(2px, 0.8vw, 8px);
   padding: 0;
   place-items: center;
   border: none;
@@ -157,16 +161,44 @@ body,
 }
 
 .wb-stage {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
   background-color: #ffffff;
+}
+
+.wb-debug-titlebar {
+  display: flex;
+  align-items: center;
+  height: calc(40px + env(safe-area-inset-top, 0px));
+  min-height: calc(40px + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: env(safe-area-inset-right, 0px);
+  background-color: #0e141b;
+  color: #f3f3f3;
+  user-select: none;
+  flex-shrink: 0;
+  border-bottom: 1px solid #1f2937;
+}
+
+.wb-debug-titlebar-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f3f3f3;
+  white-space: nowrap;
 }
 
 .wb-terminal {
   display: flex;
   flex-direction: column;
+  flex: 1;
   width: 100%;
-  height: 100%;
+  min-height: 0;
   background-color: #0c0d12;
   color: #e5e7eb;
   font-family: Consolas, "Courier New", monospace;
@@ -221,4 +253,21 @@ body,
   color: #f9fafb;
   font-family: inherit;
   font-size: inherit;
+}
+
+@media (max-width: 600px) {
+  .wb-history {
+    display: none;
+  }
+
+  .wb-page-navigation {
+    margin-left: 12px;
+    gap: 14px;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .wb-titlebar-controls {
+    display: none;
+  }
 }

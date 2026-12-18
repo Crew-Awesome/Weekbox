@@ -22,6 +22,8 @@ pub fn open_debug_window(app: &AppHandle) -> Result<(), String> {
     .inner_size(720.0, 440.0)
     .min_inner_size(400.0, 400.0)
     .decorations(false)
+    .background_color(tauri::window::Color(12, 13, 18, 255))
+    .initialization_script("window.__WEEKBOX_VIEW__ = 'debug';")
     .build()
     .map(|_| ())
     .map_err(|err| err.to_string())
