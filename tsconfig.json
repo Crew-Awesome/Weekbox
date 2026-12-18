@@ -18,10 +18,9 @@
     "baseUrl": "src",
     "paths": {
       "assets/*": ["assets/*"],
+      "components/*": ["components/*"],
       "core/*": ["core/*"],
-      "features/*": ["features/*"],
-      "native/*": ["native/*"],
-      "ui/*": ["ui/*"]
+      "features/*": ["features/*"]
     }
   },
   "include": ["src"],

@@ -12,12 +12,13 @@
   "app": {
     "windows": [
       {
-        "title": "Weekbox",
+        "title": "WeekBox",
         "width": 1100,
         "height": 700,
-        "minWidth": 400,
-        "minHeight": 400,
-        "decorations": false
+        "minWidth": 800,
+        "minHeight": 500,
+        "decorations": false,
+        "backgroundColor": "#0e141b"
       }
     ],
     "security": {

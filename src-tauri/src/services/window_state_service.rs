@@ -39,12 +39,42 @@ pub fn save_state(app: &AppHandle, state: &WindowState) {
     }
 }
 
+fn has_visible_titlebar(window: &tauri::WebviewWindow, state: &WindowState) -> bool {
+    const TITLEBAR_HEIGHT: i64 = 60;
+    const MIN_VISIBLE_WIDTH: i64 = 120;
+    const MIN_VISIBLE_HEIGHT: i64 = 24;
+
+    let Ok(monitors) = window.available_monitors() else {
+        return false;
+    };
+
+    let left = i64::from(state.x);
+    let top = i64::from(state.y);
+    let right = left + i64::from(state.width);
+    let titlebar_bottom = top + TITLEBAR_HEIGHT;
+
+    monitors.iter().any(|monitor| {
+        let position = monitor.position();
+        let size = monitor.size();
+        let monitor_left = i64::from(position.x);
+        let monitor_top = i64::from(position.y);
+        let monitor_right = monitor_left + i64::from(size.width);
+        let monitor_bottom = monitor_top + i64::from(size.height);
+
+        let visible_width = right.min(monitor_right) - left.max(monitor_left);
+        let visible_height = titlebar_bottom.min(monitor_bottom) - top.max(monitor_top);
+
+        visible_width >= MIN_VISIBLE_WIDTH && visible_height >= MIN_VISIBLE_HEIGHT
+    })
+}
+
 pub fn restore_window(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
 
-    let state = load_state(app).unwrap_or_default();
+    let saved_state = load_state(app);
+    let state = saved_state.clone().unwrap_or_default();
 
     let _ = window.set_min_size(Some(PhysicalSize::new(MIN_WIDTH, MIN_HEIGHT)));
     let _ = window.set_size(PhysicalSize::new(
@@ -52,8 +82,10 @@ pub fn restore_window(app: &AppHandle) {
         state.height.max(MIN_HEIGHT),
     ));
 
-    if load_state(app).is_some() {
-        let _ = window.set_position(PhysicalPosition::new(state.x, state.y));
+    if let Some(saved_state) = saved_state {
+        if has_visible_titlebar(&window, &saved_state) {
+            let _ = window.set_position(PhysicalPosition::new(saved_state.x, saved_state.y));
+        }
     }
 
     let _ = window.unminimize();
@@ -111,6 +143,7 @@ pub fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
                 }
                 save_state(app, &guard);
             }
+            app.exit(0);
         }
         _ => {}
     }

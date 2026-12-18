@@ -1,3 +1,5 @@
+#[cfg(debug_assertions)]
+pub mod debug_service;
 pub mod launcher_service;
 #[cfg(desktop)]
 pub mod window_state_service;
