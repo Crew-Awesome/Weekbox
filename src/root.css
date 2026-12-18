@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Funkin Options";
+  src: url("./assets/fonts/funkin/FunkinOptions.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --wb-dpi: 1;
+  --wb-font-primary: "Funkin Options", Inter, system-ui, -apple-system, sans-serif;
+  --wb-font-mono: Consolas, "Courier New", monospace;
+
+  --wb-bg-app: #0e141b;
+  --wb-bg-stage: #ffffff;
+  --wb-bg-titlebar: #0e141b;
+  --wb-bg-surface: #161d26;
+  --wb-bg-surface-hover: #24303e;
+  --wb-bg-surface-active: #1b2531;
+  --wb-bg-control: #1b222a;
+  --wb-bg-control-hover: #2b343f;
+  --wb-border-subtle: #2b343f;
+
+  --wb-text-primary: #000000;
+  --wb-text-topbar: #f3f3f3;
+  --wb-text-topbar-hover: #aeb7c1;
+  --wb-text-dropdown: #d8dee6;
+  --wb-text-muted: #76808c;
+
+  --wb-accent: #66c0f4;
+  --wb-danger: #c42b1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wb-bg-stage: #12171f;
+    --wb-text-primary: #f3f3f3;
+  }
+}
+
+[data-theme="light"] {
+  --wb-bg-stage: #ffffff;
+  --wb-text-primary: #000000;
+}
+
+[data-theme="dark"] {
+  --wb-bg-stage: #12171f;
+  --wb-text-primary: #f3f3f3;
+}
+
+@layer base {
+  html {
+    height: 100%;
+    width: 100%;
+    font-size: clamp(14px, calc(13.5px + 0.18vw), 18px);
+  }
+
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    background-color: var(--wb-bg-app);
+    color: var(--wb-text-primary);
+    font-family: var(--wb-font-primary);
+    font-weight: 400;
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+[data-tauri-drag-region] {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.wb-no-drag {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  *,
+  *::before,
+  *::after {
+    cursor: none !important;
+  }
+}
+
+.wb-titlebar-logo-changing {
+  animation: wb-titlebar-icon-spin 550ms cubic-bezier(0.075, 0.82, 0.165, 1) both;
+}
+
+@keyframes wb-titlebar-icon-spin {
+  from {
+    opacity: 0;
+    transform: rotate(-360deg) scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-titlebar-logo-changing {
+    animation: none;
+  }
+}

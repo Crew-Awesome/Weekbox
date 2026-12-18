@@ -1,0 +1,84 @@
+import type { NavPageId, NavPageSpec, NavSubItemId } from "core/types/navigation";
+import { NavMenuItem } from "components/atoms/NavMenuItem";
+
+interface NavDropdownItemProps {
+  page: NavPageSpec;
+  isActive: boolean;
+  isOpen: boolean;
+  activeSubItem: NavSubItemId | null;
+  onOpen: (id: NavPageId) => void;
+  onClose: () => void;
+  onSelectPage: (id: NavPageId) => void;
+  onSelectSubItem: (pageId: NavPageId, subItemId: NavSubItemId) => void;
+}
+
+export function NavDropdownItem({
+  page,
+  isActive,
+  isOpen,
+  activeSubItem,
+  onOpen,
+  onClose,
+  onSelectPage,
+  onSelectSubItem,
+}: NavDropdownItemProps) {
+  const hasItems = Boolean(page.items && page.items.length > 0);
+
+  return (
+    <div
+      className="group relative flex items-center h-full wb-no-drag"
+      onMouseEnter={() => {
+        if (hasItems) onOpen(page.id);
+      }}
+      onMouseLeave={() => {
+        if (hasItems) onClose();
+      }}
+    >
+      <button
+        className={`inline-flex items-center h-full pt-[0.125rem] px-2 border-0 bg-transparent whitespace-nowrap font-normal leading-none tracking-[0.045em] transition-colors duration-150 wb-no-drag text-[clamp(0.75rem,1.55vw,1rem)] max-[420px]:px-1 max-[420px]:text-[clamp(0.625rem,3vw,0.75rem)] max-[420px]:tracking-[0.025em] ${
+          hasItems ? "cursor-default" : "cursor-pointer"
+        } ${
+          isActive
+            ? "text-[var(--wb-accent)]"
+            : "text-[var(--wb-text-topbar)] group-hover:text-[var(--wb-text-topbar-hover)] hover:text-[var(--wb-text-topbar-hover)]"
+        }`}
+        type="button"
+        aria-current={isActive ? "page" : undefined}
+        aria-haspopup={hasItems ? "menu" : undefined}
+        aria-expanded={hasItems ? isOpen : undefined}
+        onClick={() => {
+          if (hasItems) {
+            if (isOpen) {
+              onClose();
+            } else {
+              onOpen(page.id);
+            }
+          } else {
+            onSelectPage(page.id);
+            onClose();
+          }
+        }}
+      >
+        {page.label}
+      </button>
+
+      {hasItems && isOpen && page.items && (
+        <div
+          className="absolute top-full left-0 z-[100] flex flex-col gap-0.5 min-w-[9.375rem] p-1.5 rounded-md bg-[var(--wb-bg-surface)] border border-[var(--wb-border-subtle)] wb-no-drag"
+          role="menu"
+          aria-label={page.label}
+        >
+          {page.items.map((item) => (
+            <NavMenuItem
+              key={item.id}
+              id={item.id}
+              label={item.label}
+              active={isActive && activeSubItem === item.id}
+              onSelect={(subId) => onSelectSubItem(page.id, subId)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
