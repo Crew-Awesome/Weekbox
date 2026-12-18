@@ -11,7 +11,7 @@ export function WindowControlsGroup({
   onTrigger,
 }: WindowControlsGroupProps) {
   return (
-    <div className="wb-titlebar-controls">
+    <div className="hidden [@media(hover:hover)_and_(pointer:fine)]:flex h-full items-center gap-[clamp(4px,0.7vw,8px)] flex-none max-[420px]:gap-[3px]">
       {controls.map((control) => (
         <WindowControlButton
           key={control.action}

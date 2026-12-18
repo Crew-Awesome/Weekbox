@@ -28,11 +28,15 @@ export function WindowControlButton({
       aria-label={label}
       title={label}
       data-maximized={isMaximized || undefined}
-      className={`wb-win-btn wb-win-btn-${action}`}
+      className={`group grid place-items-center w-[30px] h-[30px] m-0 p-0 border-0 rounded-full bg-[var(--wb-bg-control)] text-[var(--wb-text-muted)] cursor-pointer wb-no-drag max-[420px]:w-6 max-[420px]:h-6 ${
+        action === "close"
+          ? "hover:bg-[var(--wb-danger)]"
+          : "hover:bg-[var(--wb-bg-control-hover)]"
+      } hover:text-[var(--wb-text-topbar)]`}
       onClick={() => onTrigger(action)}
     >
       <img
-        className="wb-win-btn-icon"
+        className="w-[14px] h-[14px] object-contain opacity-42 pointer-events-none transition-opacity duration-150 group-hover:opacity-100 max-[420px]:w-3 max-[420px]:h-3"
         src={ICONS[action]}
         alt=""
         draggable={false}

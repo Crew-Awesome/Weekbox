@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import "components/styles/theme.css";
+import "./root.css";
 import { debugService } from "core/native/debug/debugService";
 import { AppShell } from "components/templates/AppShell";
 

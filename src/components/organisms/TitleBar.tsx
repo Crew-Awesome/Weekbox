@@ -32,25 +32,35 @@ export function TitleBar() {
   const [openDropdown, setOpenDropdown] = useState<NavPageId | null>(null);
 
   return (
-    <header className="wb-titlebar" aria-label="WeekBox title bar">
-      <div className="wb-history" data-tauri-drag-region aria-hidden="true">
-        <svg className="wb-history-icon" viewBox="0 0 14 14" data-tauri-drag-region>
+    <header
+      className="relative z-50 flex items-center shrink-0 select-none h-[calc(clamp(56px,7vh,64px)+env(safe-area-inset-top,0px))] min-h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] pl-[max(clamp(10px,2.5vw,24px),env(safe-area-inset-left,0px))] pr-[max(clamp(8px,1.4vw,16px),env(safe-area-inset-right,0px))] bg-[var(--wb-bg-titlebar)] text-[var(--wb-text-topbar)] max-[420px]:pl-[10px] max-[420px]:pr-[8px]"
+      aria-label="WeekBox title bar"
+    >
+      <div
+        className="hidden sm:flex flex-none items-center gap-[9px] h-full mr-[clamp(8px,1.5vw,14px)] text-[var(--wb-text-muted)]"
+        data-tauri-drag-region
+        aria-hidden="true"
+      >
+        <svg className="w-5 h-[14px] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14" data-tauri-drag-region>
           <path d="M9 2.5 4.5 7 9 11.5" />
         </svg>
-        <svg className="wb-history-icon" viewBox="0 0 14 14" data-tauri-drag-region>
+        <svg className="w-5 h-[14px] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14" data-tauri-drag-region>
           <path d="m5 2.5 4.5 4.5L5 11.5" />
         </svg>
       </div>
 
       <img
-        className="wb-titlebar-logo"
+        className="flex-none w-8 h-8 object-contain max-[420px]:w-7 max-[420px]:h-7"
         src={launcherIcon}
         alt="WeekBox"
         draggable={false}
         data-tauri-drag-region
       />
 
-      <nav className="wb-page-navigation" aria-label="Pages">
+      <nav
+        className="flex flex-initial items-center h-full min-w-0 gap-[clamp(10px,2.6vw,28px)] ml-[clamp(16px,3.4vw,48px)] max-sm:ml-[clamp(10px,3vw,20px)] max-sm:gap-[clamp(6px,2vw,12px)] max-[420px]:ml-2 max-[420px]:gap-1"
+        aria-label="Pages"
+      >
         {PAGES.map((page) => (
           <NavDropdownItem
             key={page.id}
@@ -73,7 +83,7 @@ export function TitleBar() {
         ))}
       </nav>
 
-      <div className="wb-titlebar-drag-region" data-tauri-drag-region />
+      <div className="flex-1 min-w-0 h-full" data-tauri-drag-region />
       <WindowControlsGroup controls={controls} onTrigger={triggerControl} />
     </header>
   );
