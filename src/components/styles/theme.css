@@ -1,6 +1,6 @@
 @font-face {
-  font-family: "Funkin Options Extended";
-  src: url("../../../assets/fonts/FunkinoptionsEXTENDEDV2.otf") format("opentype");
+  font-family: "Funkin Options";
+  src: url("../../assets/fonts/funkin/FunkinOptions.otf") format("opentype");
   font-style: normal;
   font-display: swap;
 }
@@ -18,7 +18,7 @@ body,
   width: 100%;
   background-color: #0e141b;
   color: #000000;
-  font-family: "Funkin Options Extended", Inter, system-ui, -apple-system, sans-serif;
+  font-family: "Funkin Options", Inter, system-ui, -apple-system, sans-serif;
 }
 
 .wb-shell {
@@ -94,7 +94,7 @@ body,
   background: transparent;
   color: #f3f3f3;
   cursor: pointer;
-  font: 700 clamp(12px, 1.55vw, 16px)/20px "Funkin Options Extended", Inter,
+  font: 700 clamp(12px, 1.55vw, 16px)/20px "Funkin Options", Inter,
     system-ui, sans-serif;
   letter-spacing: 0.7px;
   white-space: nowrap;
