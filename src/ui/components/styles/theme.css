@@ -1,3 +1,10 @@
+@font-face {
+  font-family: "Funkin Options Extended";
+  src: url("../../../assets/fonts/FunkinoptionsEXTENDEDV2.otf") format("opentype");
+  font-style: normal;
+  font-display: swap;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -11,7 +18,7 @@ body,
   width: 100%;
   background-color: #0e141b;
   color: #000000;
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-family: "Funkin Options Extended", Inter, system-ui, -apple-system, sans-serif;
 }
 
 .wb-shell {
@@ -25,11 +32,11 @@ body,
 .wb-titlebar {
   display: flex;
   align-items: center;
-  height: calc(59px + env(safe-area-inset-top, 0px));
-  min-height: calc(59px + env(safe-area-inset-top, 0px));
+  height: calc(clamp(56px, 7vh, 64px) + env(safe-area-inset-top, 0px));
+  min-height: calc(56px + env(safe-area-inset-top, 0px));
   padding-top: env(safe-area-inset-top, 0px);
   padding-left: max(clamp(10px, 2.5vw, 24px), env(safe-area-inset-left, 0px));
-  padding-right: env(safe-area-inset-right, 0px);
+  padding-right: max(clamp(8px, 1.4vw, 16px), env(safe-area-inset-right, 0px));
   background-color: #0e141b;
   color: #f3f3f3;
   user-select: none;
@@ -63,9 +70,9 @@ body,
 }
 
 .wb-titlebar-logo {
-  flex: 0 0 24px;
-  width: 24px;
-  height: 24px;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
   object-fit: contain;
   -webkit-user-drag: none;
 }
@@ -74,20 +81,22 @@ body,
   display: flex;
   flex: 0 1 auto;
   align-items: center;
-  gap: clamp(12px, 5vw, 68px);
+  gap: clamp(14px, 3.2vw, 36px);
   height: 100%;
-  margin-left: clamp(12px, 6vw, 130px);
+  margin-left: clamp(16px, 3.4vw, 48px);
   min-width: 0;
 }
 
 .wb-page-button {
+  transform: translateY(2px);
   padding: 0;
   border: 0;
   background: transparent;
   color: #f3f3f3;
   cursor: pointer;
-  font: 700 clamp(11px, 2.2vw, 16px)/20px Arial, Helvetica, sans-serif;
-  letter-spacing: 0.2px;
+  font: 700 clamp(12px, 1.55vw, 16px)/20px "Funkin Options Extended", Inter,
+    system-ui, sans-serif;
+  letter-spacing: 0.7px;
   white-space: nowrap;
   -webkit-app-region: no-drag;
   app-region: no-drag;
@@ -108,7 +117,7 @@ body,
 
 .wb-titlebar-drag-region {
   flex: 1 1 auto;
-  min-width: 8px;
+  min-width: 0;
   height: 100%;
 }
 
@@ -116,15 +125,15 @@ body,
   display: flex;
   height: 100%;
   align-items: center;
+  gap: clamp(4px, 0.7vw, 8px);
   flex: 0 0 auto;
-  margin-right: clamp(6px, 1.5vw, 14px);
 }
 
 .wb-win-btn {
   display: grid;
-  width: 28px;
-  height: 28px;
-  margin: 0 clamp(2px, 0.8vw, 8px);
+  width: 30px;
+  height: 30px;
+  margin: 0;
   padding: 0;
   place-items: center;
   border: none;
@@ -169,98 +178,51 @@ body,
   background-color: #ffffff;
 }
 
-.wb-debug-titlebar {
-  display: flex;
-  align-items: center;
-  height: calc(40px + env(safe-area-inset-top, 0px));
-  min-height: calc(40px + env(safe-area-inset-top, 0px));
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-left: max(14px, env(safe-area-inset-left, 0px));
-  padding-right: env(safe-area-inset-right, 0px);
-  background-color: #0e141b;
-  color: #f3f3f3;
-  user-select: none;
-  flex-shrink: 0;
-  border-bottom: 1px solid #1f2937;
-}
-
-.wb-debug-titlebar-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: #f3f3f3;
-  white-space: nowrap;
-}
-
-.wb-terminal {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-  background-color: #0c0d12;
-  color: #e5e7eb;
-  font-family: Consolas, "Courier New", monospace;
-  font-size: 13px;
-}
-
-.wb-terminal-log {
-  flex: 1;
-  overflow-y: auto;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.wb-terminal-line {
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.wb-terminal-input {
-  color: #93c5fd;
-}
-
-.wb-terminal-output {
-  color: #e5e7eb;
-}
-
-.wb-terminal-error {
-  color: #f87171;
-}
-
-.wb-terminal-prompt {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-top: 1px solid #1f2937;
-  background-color: #11131a;
-}
-
-.wb-terminal-caret {
-  color: #34d399;
-  font-weight: 700;
-}
-
-.wb-terminal-prompt .wb-terminal-input {
-  flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
-  color: #f9fafb;
-  font-family: inherit;
-  font-size: inherit;
-}
-
 @media (max-width: 600px) {
   .wb-history {
     display: none;
   }
 
   .wb-page-navigation {
-    margin-left: 12px;
-    gap: 14px;
+    margin-left: clamp(10px, 3vw, 20px);
+    gap: clamp(8px, 2.5vw, 14px);
+  }
+}
+
+@media (max-width: 420px) {
+  .wb-titlebar {
+    padding-left: 10px;
+    padding-right: 8px;
+  }
+
+  .wb-titlebar-logo {
+    flex-basis: 28px;
+    width: 28px;
+    height: 28px;
+  }
+
+  .wb-page-navigation {
+    margin-left: 8px;
+    gap: 6px;
+  }
+
+  .wb-page-button {
+    font-size: clamp(10px, 3vw, 12px);
+    letter-spacing: 0.35px;
+  }
+
+  .wb-titlebar-controls {
+    gap: 3px;
+  }
+
+  .wb-win-btn {
+    width: 24px;
+    height: 24px;
+  }
+
+  .wb-win-btn svg {
+    width: 12px;
+    height: 12px;
   }
 }
 
