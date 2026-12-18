@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { WindowAction, WindowControlSpec } from "core/types/window";
-import { windowService } from "native/window/windowService";
+import { windowService } from "core/native/window/windowService";
 
 export function useWindowControls() {
   const [isMaximized, setIsMaximized] = useState(false);

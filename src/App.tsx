@@ -1,7 +1,7 @@
 import { useEffect } from "react";
-import "ui/components/styles/theme.css";
-import { debugService } from "native/debug/debugService";
-import { AppShell } from "ui/components/templates/AppShell";
+import "components/styles/theme.css";
+import { debugService } from "core/native/debug/debugService";
+import { AppShell } from "components/templates/AppShell";
 
 export function App() {
   useEffect(() => {

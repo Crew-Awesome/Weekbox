@@ -1,5 +1,5 @@
 import type { WindowAction, WindowControlSpec } from "core/types/window";
-import { WindowControlButton } from "ui/components/atoms/WindowControlButton";
+import { WindowControlButton } from "components/atoms/WindowControlButton";
 
 interface WindowControlsGroupProps {
   controls: WindowControlSpec[];

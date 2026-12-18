@@ -1,7 +1,7 @@
 import { useState } from "react";
 import launcherIcon from "assets/icons/launcher-icon.png";
 import { useWindowControls } from "features/window/useWindowControls";
-import { WindowControlsGroup } from "ui/components/molecules/WindowControlsGroup";
+import { WindowControlsGroup } from "components/molecules/WindowControlsGroup";
 
 const PAGES = ["BROWSE", "LIBRARY", "COMMUNITY"] as const;
 

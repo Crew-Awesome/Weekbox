@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { TitleBar } from "ui/components/organisms/TitleBar";
+import { TitleBar } from "components/organisms/TitleBar";
 
 interface AppShellProps {
   header?: ReactNode;
