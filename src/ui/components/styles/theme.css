@@ -161,3 +161,64 @@ body,
   min-height: 0;
   background-color: #ffffff;
 }
+
+.wb-terminal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background-color: #0c0d12;
+  color: #e5e7eb;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+}
+
+.wb-terminal-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wb-terminal-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.wb-terminal-input {
+  color: #93c5fd;
+}
+
+.wb-terminal-output {
+  color: #e5e7eb;
+}
+
+.wb-terminal-error {
+  color: #f87171;
+}
+
+.wb-terminal-prompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid #1f2937;
+  background-color: #11131a;
+}
+
+.wb-terminal-caret {
+  color: #34d399;
+  font-weight: 700;
+}
+
+.wb-terminal-prompt .wb-terminal-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #f9fafb;
+  font-family: inherit;
+  font-size: inherit;
+}
