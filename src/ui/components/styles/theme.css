@@ -159,8 +159,14 @@ body,
   width: 14px;
   height: 14px;
   object-fit: contain;
+  opacity: 0.42;
   pointer-events: none;
+  transition: opacity 120ms ease;
   -webkit-user-drag: none;
+}
+
+.wb-win-btn:hover .wb-win-btn-icon {
+  opacity: 1;
 }
 
 .wb-win-btn-close:hover {
@@ -220,7 +226,7 @@ body,
     height: 24px;
   }
 
-  .wb-win-btn svg {
+  .wb-win-btn-icon {
     width: 12px;
     height: 12px;
   }
