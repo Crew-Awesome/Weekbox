@@ -112,26 +112,26 @@ export function TitleBar() {
 
   return (
     <header
-      className="relative z-50 flex items-center shrink-0 select-none h-[calc(clamp(56px,7vh,64px)+env(safe-area-inset-top,0px))] min-h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] pl-[max(clamp(10px,2.5vw,24px),env(safe-area-inset-left,0px))] pr-[max(clamp(8px,1.4vw,16px),env(safe-area-inset-right,0px))] bg-[var(--wb-bg-titlebar)] text-[var(--wb-text-topbar)] max-[420px]:pl-[10px] max-[420px]:pr-[8px] transition-colors duration-500"
+      className="relative z-50 flex items-center shrink-0 select-none h-[calc(clamp(3.5rem,7vh,4rem)+env(safe-area-inset-top,0px))] min-h-[calc(3.5rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] pl-[max(clamp(0.625rem,2.5vw,1.5rem),env(safe-area-inset-left,0px))] pr-[max(clamp(0.5rem,1.4vw,1rem),env(safe-area-inset-right,0px))] bg-[var(--wb-bg-titlebar)] text-[var(--wb-text-topbar)] max-[420px]:pl-[0.625rem] max-[420px]:pr-[0.5rem] transition-colors duration-500"
       aria-label="WeekBox title bar"
       data-character={character.id}
       style={characterStyle}
     >
       <div
-        className="hidden sm:flex flex-none items-center gap-[9px] h-full mr-[clamp(8px,1.5vw,14px)] text-[var(--wb-text-muted)]"
+        className="hidden sm:flex flex-none items-center gap-[0.5625rem] h-full mr-[clamp(0.5rem,1.5vw,0.875rem)] text-[var(--wb-text-muted)]"
         data-tauri-drag-region
         aria-hidden="true"
       >
-        <svg className="w-5 h-[14px] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14" data-tauri-drag-region>
+        <svg className="w-5 h-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14" data-tauri-drag-region>
           <path d="M9 2.5 4.5 7 9 11.5" />
         </svg>
-        <svg className="w-5 h-[14px] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14" data-tauri-drag-region>
+        <svg className="w-5 h-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14" data-tauri-drag-region>
           <path d="m5 2.5 4.5 4.5L5 11.5" />
         </svg>
       </div>
 
       <button
-        className="wb-no-drag grid flex-none w-8 h-8 max-[420px]:w-7 max-[420px]:h-7 place-items-center rounded-full border-0 bg-transparent p-0 cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--wb-accent)] focus-visible:outline-offset-2"
+        className="wb-no-drag grid flex-none w-8 h-8 max-[420px]:w-7 max-[420px]:h-7 place-items-center rounded-full border-0 bg-transparent p-0 cursor-pointer"
         type="button"
         aria-label={`Change character (currently ${character.name})`}
         title="Change character"
@@ -147,7 +147,7 @@ export function TitleBar() {
       </button>
 
       <nav
-        className="flex flex-initial items-center h-full min-w-0 gap-[clamp(10px,2.6vw,28px)] ml-[clamp(16px,3.4vw,48px)] max-sm:ml-[clamp(10px,3vw,20px)] max-sm:gap-[clamp(6px,2vw,12px)] max-[420px]:ml-2 max-[420px]:gap-1"
+        className="flex flex-initial items-center h-full min-w-0 gap-[clamp(0.625rem,2.6vw,1.75rem)] ml-[clamp(1rem,3.4vw,3rem)] max-sm:ml-[clamp(0.625rem,3vw,1.25rem)] max-sm:gap-[clamp(0.375rem,2vw,0.75rem)] max-[420px]:ml-2 max-[420px]:gap-1"
         aria-label="Pages"
       >
         {PAGES.map((page) => (

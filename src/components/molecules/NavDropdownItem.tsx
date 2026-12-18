@@ -35,7 +35,7 @@ export function NavDropdownItem({
       }}
     >
       <button
-        className={`inline-flex items-center h-full pt-[2px] px-2 border-0 bg-transparent whitespace-nowrap font-normal leading-none tracking-[0.7px] transition-colors duration-150 wb-no-drag text-[clamp(12px,1.55vw,16px)] max-[420px]:px-1 max-[420px]:text-[clamp(10px,3vw,12px)] max-[420px]:tracking-[0.35px] ${
+        className={`inline-flex items-center h-full pt-[0.125rem] px-2 border-0 bg-transparent whitespace-nowrap font-normal leading-none tracking-[0.045em] transition-colors duration-150 wb-no-drag text-[clamp(0.75rem,1.55vw,1rem)] max-[420px]:px-1 max-[420px]:text-[clamp(0.625rem,3vw,0.75rem)] max-[420px]:tracking-[0.025em] ${
           hasItems ? "cursor-default" : "cursor-pointer"
         } ${
           isActive
@@ -64,7 +64,7 @@ export function NavDropdownItem({
 
       {hasItems && isOpen && page.items && (
         <div
-          className="absolute top-full left-0 z-[100] flex flex-col gap-0.5 min-w-[150px] p-1.5 rounded-md bg-[var(--wb-bg-surface)] border border-[var(--wb-border-subtle)] wb-no-drag"
+          className="absolute top-full left-0 z-[100] flex flex-col gap-0.5 min-w-[9.375rem] p-1.5 rounded-md bg-[var(--wb-bg-surface)] border border-[var(--wb-border-subtle)] wb-no-drag"
           role="menu"
           aria-label={page.label}
         >

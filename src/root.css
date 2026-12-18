@@ -9,6 +9,7 @@
 }
 
 :root {
+  --wb-dpi: 1;
   --wb-font-primary: "Funkin Options", Inter, system-ui, -apple-system, sans-serif;
   --wb-font-mono: Consolas, "Courier New", monospace;
 
@@ -50,7 +51,12 @@
 }
 
 @layer base {
-  html,
+  html {
+    height: 100%;
+    width: 100%;
+    font-size: clamp(14px, calc(13.5px + 0.18vw), 18px);
+  }
+
   body,
   #root {
     height: 100%;
