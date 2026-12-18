@@ -41,7 +41,8 @@ body,
   color: #f3f3f3;
   user-select: none;
   flex-shrink: 0;
-  overflow: hidden;
+  position: relative;
+  z-index: 50;
 }
 
 [data-tauri-drag-region] {
@@ -108,6 +109,59 @@ body,
 
 .wb-page-button:not([aria-current]):hover {
   color: #aeb7c1;
+}
+
+.wb-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.wb-nav-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 150px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background-color: #161d26;
+  border: 1px solid #2b343f;
+  border-radius: 6px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  z-index: 100;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.wb-nav-dropdown-item {
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #d8dee6;
+  cursor: pointer;
+  text-align: left;
+  font: 700 13px/18px "Funkin Options", Inter, system-ui, sans-serif;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.wb-nav-dropdown-item:hover {
+  background-color: #24303e;
+  color: #ffffff;
+}
+
+.wb-nav-dropdown-item[data-active="true"] {
+  color: #66c0f4;
+  background-color: #1b2531;
 }
 
 .wb-page-button:focus-visible {
