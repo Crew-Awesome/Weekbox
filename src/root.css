@@ -74,6 +74,14 @@
   app-region: no-drag;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  *,
+  *::before,
+  *::after {
+    cursor: none !important;
+  }
+}
+
 .wb-titlebar-logo-changing {
   animation: wb-titlebar-icon-spin 550ms cubic-bezier(0.075, 0.82, 0.165, 1) both;
 }

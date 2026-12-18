@@ -35,7 +35,9 @@ export function NavDropdownItem({
       }}
     >
       <button
-        className={`inline-flex items-center h-full pt-[2px] px-2 border-0 bg-transparent cursor-pointer whitespace-nowrap font-normal leading-none tracking-[0.7px] transition-colors duration-150 wb-no-drag text-[clamp(12px,1.55vw,16px)] max-[420px]:px-1 max-[420px]:text-[clamp(10px,3vw,12px)] max-[420px]:tracking-[0.35px] ${
+        className={`inline-flex items-center h-full pt-[2px] px-2 border-0 bg-transparent whitespace-nowrap font-normal leading-none tracking-[0.7px] transition-colors duration-150 wb-no-drag text-[clamp(12px,1.55vw,16px)] max-[420px]:px-1 max-[420px]:text-[clamp(10px,3vw,12px)] max-[420px]:tracking-[0.35px] ${
+          hasItems ? "cursor-default" : "cursor-pointer"
+        } ${
           isActive
             ? "text-[var(--wb-accent)]"
             : "text-[var(--wb-text-topbar)] group-hover:text-[var(--wb-text-topbar-hover)] hover:text-[var(--wb-text-topbar-hover)]"
@@ -45,7 +47,6 @@ export function NavDropdownItem({
         aria-haspopup={hasItems ? "menu" : undefined}
         aria-expanded={hasItems ? isOpen : undefined}
         onClick={() => {
-          onSelectPage(page.id);
           if (hasItems) {
             if (isOpen) {
               onClose();
@@ -53,6 +54,7 @@ export function NavDropdownItem({
               onOpen(page.id);
             }
           } else {
+            onSelectPage(page.id);
             onClose();
           }
         }}
@@ -62,7 +64,7 @@ export function NavDropdownItem({
 
       {hasItems && isOpen && page.items && (
         <div
-          className="absolute top-full left-0 z-[100] flex flex-col gap-0.5 min-w-[150px] p-1.5 rounded-md bg-[var(--wb-bg-surface)] border border-[var(--wb-border-subtle)] shadow-[0_10px_24px_rgba(0,0,0,0.45)] wb-no-drag"
+          className="absolute top-full left-0 z-[100] flex flex-col gap-0.5 min-w-[150px] p-1.5 rounded-md bg-[var(--wb-bg-surface)] border border-[var(--wb-border-subtle)] wb-no-drag"
           role="menu"
           aria-label={page.label}
         >

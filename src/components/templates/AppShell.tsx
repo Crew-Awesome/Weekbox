@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CustomCursor } from "components/atoms/CustomCursor";
 import { TitleBar } from "components/organisms/TitleBar";
 
 interface AppShellProps {
@@ -15,6 +16,7 @@ export function AppShell({ children }: AppShellProps) {
       >
         {children}
       </main>
+      <CustomCursor />
     </div>
   );
 }
