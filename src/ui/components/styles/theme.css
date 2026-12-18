@@ -146,14 +146,12 @@ body,
   outline-offset: 3px;
 }
 
-.wb-win-btn svg {
+.wb-win-btn-icon {
   width: 14px;
   height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.35px;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-user-drag: none;
 }
 
 .wb-win-btn-close:hover {

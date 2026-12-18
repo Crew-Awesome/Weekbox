@@ -1,3 +1,6 @@
+import closeIcon from "assets/img/window-control/close.png";
+import maximizeIcon from "assets/img/window-control/maximize.png";
+import minimizeIcon from "assets/img/window-control/minimize.png";
 import type { WindowAction } from "core/types/window";
 
 interface WindowControlButtonProps {
@@ -6,6 +9,12 @@ interface WindowControlButtonProps {
   isMaximized?: boolean;
   onTrigger: (action: WindowAction) => void;
 }
+
+const ICONS: Record<WindowAction, string> = {
+  minimize: minimizeIcon,
+  maximize: maximizeIcon,
+  close: closeIcon,
+};
 
 export function WindowControlButton({
   action,
@@ -18,19 +27,17 @@ export function WindowControlButton({
       type="button"
       aria-label={label}
       title={label}
+      data-maximized={isMaximized || undefined}
       className={`wb-win-btn wb-win-btn-${action}`}
       onClick={() => onTrigger(action)}
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        {action === "minimize" && <path d="M2 8h12" />}
-        {action === "maximize" &&
-          (isMaximized ? (
-            <path d="M5.5 5V3.5h7v7H11M3.5 5.5h7v7h-7z" />
-          ) : (
-            <rect x="2.5" y="2.5" width="11" height="11" />
-          ))}
-        {action === "close" && <path d="m2.5 2.5 11 11m0-11-11 11" />}
-      </svg>
+      <img
+        className="wb-win-btn-icon"
+        src={ICONS[action]}
+        alt=""
+        draggable={false}
+        aria-hidden="true"
+      />
     </button>
   );
 }
