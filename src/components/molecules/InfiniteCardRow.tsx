@@ -11,7 +11,7 @@ interface InfiniteCardRowProps {
 }
 
 export function InfiniteCardRow({ items, onSelect }: InfiniteCardRowProps) {
-  const { trackRef, repeatedItems, handleScroll, scrollByDirection } =
+  const { trackRef, repeatedItems, cardWidth, handleScroll, scrollByDirection } =
     useInfiniteRowScroll(items);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
@@ -52,6 +52,7 @@ export function InfiniteCardRow({ items, onSelect }: InfiniteCardRowProps) {
           <MediaCard
             key={key}
             item={item}
+            widthPx={cardWidth > 0 ? cardWidth : undefined}
             onSelect={(selected) => {
               if (swiped.current) {
                 swiped.current = false;

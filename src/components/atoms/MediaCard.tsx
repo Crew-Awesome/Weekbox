@@ -2,14 +2,16 @@ import type { CarouselCardItem } from "core/types/carousel";
 
 interface MediaCardProps {
   item: CarouselCardItem;
+  widthPx?: number;
   onSelect?: (item: CarouselCardItem) => void;
 }
 
-export function MediaCard({ item, onSelect }: MediaCardProps) {
+export function MediaCard({ item, widthPx, onSelect }: MediaCardProps) {
   return (
     <button
       type="button"
       onClick={() => onSelect?.(item)}
+      style={widthPx ? { width: `${widthPx}px` } : undefined}
       className="relative flex-none w-[clamp(14rem,62vw,20rem)] sm:w-[clamp(15rem,28vw,21rem)] aspect-video overflow-hidden border-0 p-0 rounded-[0.5rem] bg-transparent cursor-pointer"
     >
       {item.image && (
