@@ -30,6 +30,7 @@
   --wb-text-muted: #76808c;
 
   --wb-accent: #66c0f4;
+  --wb-accent-muted: #91a9b7;
   --wb-danger: #c42b1c;
 }
 
@@ -123,6 +124,32 @@
 
 .wb-titlebar-logo-changing {
   animation: wb-titlebar-icon-spin 550ms cubic-bezier(0.075, 0.82, 0.165, 1) both;
+}
+
+.wb-media-card-title,
+.wb-media-card-author {
+  transition: transform 300ms ease-out, opacity 300ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wb-media-card-author {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    opacity: 0;
+    transform: translateY(calc(100% + 0.75rem));
+  }
+
+  .group:hover .wb-media-card-title,
+  .group:focus-visible .wb-media-card-title {
+    transform: translateY(-1.1875rem);
+  }
+
+  .group:hover .wb-media-card-author,
+  .group:focus-visible .wb-media-card-author {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes wb-titlebar-icon-spin {

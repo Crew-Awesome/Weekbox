@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { NAV_PAGES } from "core/constants/navigation";
+import { windowService } from "core/native/window/windowService";
 import type { AppRouteId, NavPageId, NavSubItemId } from "core/types/navigation";
 import { useIsMobile } from "features/display/useIsMobile";
 import type { Character } from "features/theme/useCharacterTheme";
@@ -59,13 +60,15 @@ export function TitleBar({
         <>
           <div
             className="hidden sm:flex flex-none items-center gap-[0.5625rem] h-full mr-[clamp(0.25rem,1vw,0.5rem)] text-[var(--wb-text-muted)]"
-            data-tauri-drag-region
             aria-hidden="true"
+            onMouseDown={(event) => {
+              if (event.button === 0) void windowService.startDrag();
+            }}
           >
-            <svg className="w-5 h-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14" data-tauri-drag-region>
+            <svg className="w-5 h-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14">
               <path d="M9 2.5 4.5 7 9 11.5" />
             </svg>
-            <svg className="w-5 h-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14" data-tauri-drag-region>
+            <svg className="w-5 h-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14">
               <path d="m5 2.5 4.5 4.5L5 11.5" />
             </svg>
           </div>
@@ -110,7 +113,12 @@ export function TitleBar({
             ))}
           </nav>
 
-          <div className="flex-1 min-w-0 h-full" data-tauri-drag-region />
+          <div
+            className="flex-1 min-w-0 h-full"
+            onMouseDown={(event) => {
+              if (event.button === 0) void windowService.startDrag();
+            }}
+          />
           <WindowControlsGroup controls={controls} onTrigger={triggerControl} />
         </>
       )}

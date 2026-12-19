@@ -12,7 +12,7 @@ export function MediaCard({ item, widthPx, onSelect }: MediaCardProps) {
       type="button"
       onClick={() => onSelect?.(item)}
       style={widthPx ? { width: `${widthPx}px` } : undefined}
-      className="relative flex-none w-[clamp(14rem,62vw,20rem)] sm:w-[clamp(15rem,28vw,21rem)] aspect-video overflow-hidden border-0 p-0 rounded-[0.5rem] bg-transparent cursor-pointer"
+      className="group relative flex-none w-[clamp(14rem,62vw,20rem)] sm:w-[clamp(15rem,28vw,21rem)] aspect-video overflow-hidden border-0 p-0 rounded-[0.5rem] bg-transparent cursor-pointer"
     >
       {item.image && (
         <img
@@ -24,11 +24,11 @@ export function MediaCard({ item, widthPx, onSelect }: MediaCardProps) {
         />
       )}
       <div className="absolute bottom-[0.625rem] left-[0.875rem] right-[0.875rem] flex flex-col gap-[0.25rem] text-left pointer-events-none">
-        <span className="uppercase text-[clamp(1rem,1.8vw,1.375rem)] leading-[1.1] font-normal tracking-[0.04em] text-[var(--wb-text-topbar)] truncate">
+        <span className="wb-media-card-title uppercase text-[clamp(1rem,1.8vw,1.375rem)] leading-[1.1] font-normal tracking-[0.04em] text-[var(--wb-text-topbar)] truncate">
           {item.title}
         </span>
         {item.author && (
-          <div className="flex items-center gap-[0.375rem] text-[var(--wb-text-dropdown)]">
+          <div className="wb-media-card-author flex items-center gap-[0.375rem] text-[var(--wb-text-dropdown)]">
             <svg
               className="block flex-none w-[0.9375rem] h-[0.9375rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.6px]"
               viewBox="0 0 16 16"

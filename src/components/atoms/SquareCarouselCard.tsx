@@ -21,9 +21,9 @@ function getOffsetClass(offset: -2 | -1 | 0 | 1 | 2, isMobile: boolean): string 
 
   const desktopClasses: Record<-2 | -1 | 0 | 1 | 2, string> = {
     [-2]: "left-[-9%] z-0 w-[18%] h-[82%] opacity-0 pointer-events-none",
-    [-1]: "left-[9%] z-10 w-[18%] h-[82%] opacity-75 hover:opacity-100",
-    [0]: "left-1/2 z-20 w-[64%] aspect-video opacity-100",
-    [1]: "left-[91%] z-10 w-[18%] h-[82%] opacity-75 hover:opacity-100",
+    [-1]: "left-[calc(50%_-_min(32%,30.22rem)_-_min(9%,11.5rem))] z-10 w-[min(18%,23rem)] h-[82%] opacity-75 hover:opacity-100",
+    [0]: "left-1/2 z-20 w-[min(64%,60.44rem)] aspect-video opacity-100",
+    [1]: "left-[calc(50%_+_min(32%,30.22rem)_+_min(9%,11.5rem))] z-10 w-[min(18%,23rem)] h-[82%] opacity-75 hover:opacity-100",
     [2]: "left-[109%] z-0 w-[18%] h-[82%] opacity-0 pointer-events-none",
   };
   return desktopClasses[offset];
@@ -42,7 +42,7 @@ export function SquareCarouselCard({
       type="button"
       onClick={onSelect}
       tabIndex={Math.abs(offset) <= 1 ? 0 : -1}
-      className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden border-0 p-0 bg-transparent cursor-pointer transition-all duration-300 ease-out ${getOffsetClass(
+      className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[0.5rem] border-0 p-0 bg-transparent outline-none focus:outline-none focus-visible:outline-none cursor-pointer transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${getOffsetClass(
         offset,
         isMobile,
       )}`}

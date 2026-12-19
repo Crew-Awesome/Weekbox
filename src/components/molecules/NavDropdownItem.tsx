@@ -46,7 +46,7 @@ export function NavDropdownItem({
         } ${
           isActive
             ? "text-[var(--wb-accent)]"
-            : "text-[var(--wb-text-topbar)] group-hover:text-[var(--wb-text-topbar-hover)] hover:text-[var(--wb-text-topbar-hover)]"
+            : "text-[var(--wb-text-topbar)] group-hover:text-[var(--wb-accent)] hover:text-[var(--wb-accent)]"
         }`}
         type="button"
         aria-current={isActive ? "page" : undefined}
