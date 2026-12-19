@@ -5,10 +5,12 @@ import { windowService } from "core/native/window/windowService";
 import type { AppRouteId, NavPageId, NavSubItemId } from "core/types/navigation";
 import { useIsMobile } from "features/display/useIsMobile";
 import type { Character } from "features/theme/useCharacterTheme";
+import { useChristmasThemeSetting } from "features/theme/useChristmasThemeSetting";
 import { useWindowControls } from "features/window/useWindowControls";
 import { HamburgerButton } from "components/atoms/HamburgerButton";
 import { NavDropdownItem } from "components/molecules/NavDropdownItem";
 import { WindowControlsGroup } from "components/molecules/WindowControlsGroup";
+import { SettingsDialog } from "components/organisms/SettingsDialog";
 
 interface TitleBarProps {
   activePage: NavPageId;
@@ -16,10 +18,12 @@ interface TitleBarProps {
   character: Character;
   hasCharacterChanged: boolean;
   characterStyle: CSSProperties;
+  keepTheme: boolean;
   sidebarOpen?: boolean;
   mobileToolbar?: ReactNode;
   onOpenSidebar?: () => void;
   onChangeCharacter: () => void;
+  onToggleKeepTheme: (enabled: boolean) => void;
   onNavigate: (route: AppRouteId) => void;
 }
 
@@ -33,11 +37,16 @@ export function TitleBar({
   mobileToolbar,
   onOpenSidebar,
   onChangeCharacter,
+  keepTheme,
+  onToggleKeepTheme,
   onNavigate,
 }: TitleBarProps) {
   const isMobile = useIsMobile();
   const { controls, triggerControl } = useWindowControls();
+  const [christmasThemeEnabled, setChristmasThemeEnabled] =
+    useChristmasThemeSetting();
   const [openDropdown, setOpenDropdown] = useState<NavPageId | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <header
@@ -119,8 +128,23 @@ export function TitleBar({
               if (event.button === 0) void windowService.startDrag();
             }}
           />
-          <WindowControlsGroup controls={controls} onTrigger={triggerControl} />
+          <WindowControlsGroup
+            controls={controls}
+            onTrigger={triggerControl}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
         </>
+      )}
+      {settingsOpen && (
+        <SettingsDialog
+          character={character}
+          keepTheme={keepTheme}
+          christmasThemeEnabled={christmasThemeEnabled}
+          onChangeCharacter={onChangeCharacter}
+          onToggleKeepTheme={onToggleKeepTheme}
+          onToggleChristmasTheme={setChristmasThemeEnabled}
+          onClose={() => setSettingsOpen(false)}
+        />
       )}
     </header>
   );

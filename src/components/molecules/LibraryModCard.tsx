@@ -27,6 +27,7 @@ export function LibraryModCard({
 }: LibraryModCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const [actionsPinned, setActionsPinned] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -54,14 +55,20 @@ export function LibraryModCard({
       ref={cardRef}
       className={`group relative ${menuOpen ? "z-30" : ""}`}
     >
-      <MediaCard item={item} layout="grid" />
+      <MediaCard
+        item={item}
+        layout="grid"
+        onSelect={() => setActionsPinned((pinned) => !pinned)}
+      />
       <button
         type="button"
         aria-label={`More options for ${item.title}`}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         className="absolute right-[0.5rem] top-[0.5rem] z-10 grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] border-0 bg-[var(--wb-bg-titlebar)] text-[var(--wb-text-topbar)] opacity-100 transition-colors duration-200 hover:bg-[var(--wb-bg-control-hover)] hover:text-[var(--wb-accent)] focus-visible:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+        style={actionsPinned ? { opacity: 1 } : undefined}
         onClick={() => {
+          setActionsPinned(true);
           setMenuOpen((open) => !open);
           setCollectionsOpen(false);
         }}

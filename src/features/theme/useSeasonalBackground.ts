@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import xmasNightBg from "assets/img/bg/browse/Xmas/Xmas-night.webp";
 import xmasWhiteBg from "assets/img/bg/browse/Xmas/Xmas-white.webp";
+import { useChristmasThemeSetting } from "features/theme/useChristmasThemeSetting";
 
 export interface SeasonalBackground {
   image: string;
@@ -17,12 +18,9 @@ function isDarkThemeActive(): boolean {
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
-function isDecember(): boolean {
-  return new Date().getMonth() === 11;
-}
-
 export function useBrowseSeasonalBackground(): SeasonalBackground | null {
   const [dark, setDark] = useState<boolean>(isDarkThemeActive);
+  const [enabled] = useChristmasThemeSetting();
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -41,7 +39,7 @@ export function useBrowseSeasonalBackground(): SeasonalBackground | null {
     };
   }, []);
 
-  if (!isDecember()) return null;
+  if (!enabled) return null;
 
   return dark
     ? {
