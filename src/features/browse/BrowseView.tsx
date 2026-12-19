@@ -40,13 +40,19 @@ export function BrowseView({
     >
       <div className="relative flex flex-col gap-[1.25rem] w-full min-h-full p-[clamp(1rem,2.5vw,1.75rem)]">
         {seasonal && (
-          <img
-            src={seasonal.image}
-            alt=""
-            draggable={false}
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 left-0 right-0 z-0 block w-full h-auto select-none"
-          />
+          <>
+            <img
+              src={seasonal.image}
+              alt=""
+              draggable={false}
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-0 right-0 z-0 block w-full h-auto opacity-90 contrast-100 saturate-75 select-none"
+            />
+            <div
+              className={`pointer-events-none absolute inset-0 z-[1] ${seasonal.overlayClass}`}
+              aria-hidden="true"
+            />
+          </>
         )}
 
         <div className="relative z-10 flex flex-col gap-[1.25rem] w-full">

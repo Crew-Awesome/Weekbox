@@ -5,6 +5,7 @@ import xmasWhiteBg from "assets/img/bg/browse/Xmas/Xmas-white.webp";
 export interface SeasonalBackground {
   image: string;
   backgroundColor: string;
+  overlayClass: string;
 }
 
 function isDarkThemeActive(): boolean {
@@ -44,6 +45,14 @@ export function useBrowseSeasonalBackground(): SeasonalBackground | null {
   if (!isDecember()) return null;
 
   return dark
-    ? { image: xmasNightBg, backgroundColor: "#d273b1" }
-    : { image: xmasWhiteBg, backgroundColor: "#f3f4f6" };
+    ? {
+        image: xmasNightBg,
+        backgroundColor: "#d273b1",
+        overlayClass: "bg-[#12171f]/60",
+      }
+    : {
+        image: xmasWhiteBg,
+        backgroundColor: "#f3f4f6",
+        overlayClass: "bg-[#f3f4f6]/45",
+      };
 }
