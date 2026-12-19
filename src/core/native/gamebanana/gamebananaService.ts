@@ -101,6 +101,9 @@ async function fetchFeaturedFromWeb(): Promise<CarouselCardItem[]> {
   const items: CarouselCardItem[] = [];
 
   for (const record of records) {
+    const periodKey = record._sPeriod?.trim().toLowerCase() ?? "";
+    if (periodKey === "alltime" || periodKey === "year") continue;
+
     if (seen.has(record._idRow)) continue;
     seen.add(record._idRow);
 

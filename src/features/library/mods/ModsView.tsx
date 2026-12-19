@@ -20,12 +20,13 @@ const LIBRARY_ITEMS: CarouselCardItem[] = Array.from(
 );
 
 const TABS: LibraryTab[] = ["Mods", "Favorites", "Collections"];
-const COLLECTION_NAMES = ["Collection 1", "Collection 2", "Collection 3"];
+const INITIAL_COLLECTIONS = ["Collection 1", "Collection 2", "Collection 3"];
 
 export function ModsView() {
   const [activeTab, setActiveTab] = useState<LibraryTab>("Mods");
   const [openCollection, setOpenCollection] = useState<string | null>(null);
   const [mods, setMods] = useState(LIBRARY_ITEMS);
+  const [collections, setCollections] = useState<string[]>(INITIAL_COLLECTIONS);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [collectionAssignments, setCollectionAssignments] = useState<
     Record<string, string[]>
@@ -33,7 +34,7 @@ export function ModsView() {
   const [detailsItem, setDetailsItem] = useState<CarouselCardItem | null>(null);
   const [manageItem, setManageItem] = useState<CarouselCardItem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const collectionCards = COLLECTION_NAMES.map((name, index) => ({
+  const collectionCards = collections.map((name, index) => ({
     id: `collection-${index + 1}`,
     title: name,
     author: `${collectionAssignments[name]?.length ?? 0} mods`,
@@ -128,10 +129,20 @@ export function ModsView() {
                   key={item.id}
                   item={item}
                   favorite={favorites.has(item.id)}
-                  collections={COLLECTION_NAMES}
-                  selectedCollections={COLLECTION_NAMES.filter((name) =>
+                  collections={collections}
+                  selectedCollections={collections.filter((name) =>
                     collectionAssignments[name]?.includes(item.id),
                   )}
+                  onAddCollection={() => {
+                    const nextName = `Collection ${collections.length + 1}`;
+                    setCollections((current) => [...current, nextName]);
+                    setCollectionAssignments((current) => ({
+                      ...current,
+                      [nextName]: [item.id],
+                    }));
+                    setNotice(`Created ${nextName}`);
+                    window.setTimeout(() => setNotice(null), 1800);
+                  }}
                   onToggleFavorite={() => {
                     setFavorites((current) => {
                       const next = new Set(current);

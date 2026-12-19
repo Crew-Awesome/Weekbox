@@ -24,8 +24,14 @@ export function AppShell({
 }: AppShellProps) {
   const isMobile = useIsMobile();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { character, hasCharacterChanged, changeCharacter, characterStyle } =
-    useCharacterTheme();
+  const {
+    character,
+    hasCharacterChanged,
+    keepTheme,
+    setKeepTheme,
+    changeCharacter,
+    characterStyle,
+  } = useCharacterTheme();
 
   useEffect(() => {
     if (!isMobile && sidebarOpen) {
@@ -45,6 +51,8 @@ export function AppShell({
         mobileToolbar={mobileToolbar}
         onOpenSidebar={() => setSidebarOpen(true)}
         onChangeCharacter={changeCharacter}
+        keepTheme={keepTheme}
+        onToggleKeepTheme={setKeepTheme}
         onNavigate={onNavigate}
       />
       <main
