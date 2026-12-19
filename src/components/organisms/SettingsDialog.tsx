@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { CSSProperties } from "react";
 import type { Character } from "features/theme/useCharacterTheme";
+import { ToggleSwitch } from "components/atoms/ToggleSwitch";
 
 interface SettingsDialogProps {
   character: Character;
@@ -72,24 +73,11 @@ export function SettingsDialog({
           </h3>
           <div className="flex items-center justify-between gap-[1rem] rounded-[0.5rem] bg-[var(--wb-bg-control)] p-[0.75rem]">
             <span className="text-[0.9375rem]">Keep theme</span>
-            <button
-              type="button"
-              role="switch"
-              aria-label="Keep character theme"
-              aria-checked={keepTheme}
-              className={`relative h-[1.375rem] w-[2.5rem] flex-none rounded-full border-0 transition-colors duration-200 ${
-                keepTheme
-                  ? "bg-[var(--wb-accent)]"
-                  : "bg-[var(--wb-bg-control-hover)]"
-              }`}
-              onClick={() => onToggleKeepTheme(!keepTheme)}
-            >
-              <span
-                className={`absolute top-[0.1875rem] h-[1rem] w-[1rem] rounded-full bg-[var(--wb-text-topbar)] transition-transform duration-200 ${
-                  keepTheme ? "translate-x-[1.25rem]" : "translate-x-[0.1875rem]"
-                }`}
-              />
-            </button>
+            <ToggleSwitch
+              label="Keep character theme"
+              checked={keepTheme}
+              onChange={onToggleKeepTheme}
+            />
           </div>
         </section>
 
@@ -133,26 +121,11 @@ export function SettingsDialog({
           </h3>
           <div className="flex items-center justify-between gap-[1rem] rounded-[0.5rem] bg-[var(--wb-bg-control)] p-[0.75rem]">
             <span className="text-[0.9375rem]">Christmas Browse theme</span>
-            <button
-              type="button"
-              role="switch"
-              aria-label="Christmas Browse theme"
-              aria-checked={christmasThemeEnabled}
-              className={`relative h-[1.375rem] w-[2.5rem] flex-none rounded-full border-0 transition-colors duration-200 ${
-                christmasThemeEnabled
-                  ? "bg-[var(--wb-accent)]"
-                  : "bg-[var(--wb-bg-control-hover)]"
-              }`}
-              onClick={() =>
-                onToggleChristmasTheme(!christmasThemeEnabled)
-              }
-            >
-              <span
-                className={`absolute top-[0.1875rem] h-[1rem] w-[1rem] rounded-full bg-[var(--wb-text-topbar)] transition-transform duration-200 ${
-                  christmasThemeEnabled ? "translate-x-[1.25rem]" : "translate-x-[0.1875rem]"
-                }`}
-              />
-            </button>
+            <ToggleSwitch
+              label="Christmas Browse theme"
+              checked={christmasThemeEnabled}
+              onChange={onToggleChristmasTheme}
+            />
           </div>
         </section>
       </section>

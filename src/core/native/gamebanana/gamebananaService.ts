@@ -126,7 +126,7 @@ async function fetchFeaturedFromWeb(): Promise<CarouselCardItem[]> {
 
 async function fetchCategoryFromWeb(
   categoryId: number,
-  limit = 15,
+  limit = 50,
 ): Promise<CarouselCardItem[]> {
   const response = await fetch(
     `https://gamebanana.com/apiv11/Mod/Index?_nPerpage=${limit}&_aFilters[Generic_Category]=${categoryId}`,

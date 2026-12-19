@@ -1,4 +1,5 @@
 import type { CarouselCardItem } from "core/types/carousel";
+import { CreatorAvatar } from "components/atoms/CreatorAvatar";
 
 interface SquareCarouselCardProps {
   item: CarouselCardItem;
@@ -12,7 +13,7 @@ function getOffsetClass(offset: -2 | -1 | 0 | 1 | 2, isMobile: boolean): string 
     const mobileClasses: Record<-2 | -1 | 0 | 1 | 2, string> = {
       [-2]: "left-[-6%] z-0 w-[12%] h-[82%] opacity-0 pointer-events-none",
       [-1]: "left-[6%] z-10 w-[12%] h-[82%] opacity-75 hover:opacity-100",
-      [0]: "left-1/2 z-20 w-[76%] h-full opacity-100",
+      [0]: "left-1/2 z-20 w-[88%] aspect-video opacity-100",
       [1]: "left-[94%] z-10 w-[12%] h-[82%] opacity-75 hover:opacity-100",
       [2]: "left-[106%] z-0 w-[12%] h-[82%] opacity-0 pointer-events-none",
     };
@@ -71,25 +72,12 @@ export function SquareCarouselCard({
             </span>
             {item.author && (
               <div className="inline-flex items-center max-w-full gap-[0.5rem] px-[0.5rem] py-[0.1875rem] rounded-none bg-[var(--wb-bg-surface)]/90 text-[var(--wb-text-dropdown)]">
-                {item.authorAvatar ? (
-                  <img
-                    src={item.authorAvatar}
-                    alt=""
-                    draggable={false}
-                    aria-hidden="true"
-                    className="block flex-none w-[clamp(1rem,1.8vw,1.375rem)] h-[clamp(1rem,1.8vw,1.375rem)] rounded-full object-cover pointer-events-none"
-                  />
-                ) : (
-                  <svg
-                    className="block flex-none w-[clamp(1rem,1.8vw,1.375rem)] h-[clamp(1rem,1.8vw,1.375rem)] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.6px]"
-                    viewBox="0 0 16 16"
-                    aria-hidden="true"
-                  >
-                    <circle cx="8" cy="5.5" r="2.75" />
-                    <path d="M3 13.5c0-2.5 2.2-4 5-4s5 1.5 5 4" />
-                  </svg>
-                )}
-                <span className="text-[clamp(0.9375rem,1.6vw,1.25rem)] leading-none font-normal truncate translate-y-[0.125rem]">
+                <CreatorAvatar
+                  key={item.authorAvatar ?? "creator-fallback"}
+                  src={item.authorAvatar}
+                  className="block flex-none w-[clamp(1rem,1.8vw,1.375rem)] h-[clamp(1rem,1.8vw,1.375rem)]"
+                />
+                <span className="wb-media-card-author-name text-[clamp(0.9375rem,1.6vw,1.25rem)] leading-none font-normal truncate translate-y-[0.125rem] [-webkit-text-stroke:0.045rem_#000] [paint-order:stroke_fill]">
                   {item.author}
                 </span>
               </div>

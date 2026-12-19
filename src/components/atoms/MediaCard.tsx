@@ -1,4 +1,5 @@
 import type { CarouselCardItem } from "core/types/carousel";
+import { CreatorAvatar } from "components/atoms/CreatorAvatar";
 
 interface MediaCardProps {
   item: CarouselCardItem;
@@ -43,15 +44,12 @@ export function MediaCard({
         </span>
         {item.author && (
           <div className="wb-media-card-author flex items-center gap-[0.375rem] text-[var(--wb-text-dropdown)]">
-            <svg
-              className="block flex-none w-[0.9375rem] h-[0.9375rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.6px]"
-              viewBox="0 0 16 16"
-              aria-hidden="true"
-            >
-              <circle cx="8" cy="5.5" r="2.75" />
-              <path d="M3 13.5c0-2.5 2.2-4 5-4s5 1.5 5 4" />
-            </svg>
-            <span className="text-[0.875rem] leading-none font-normal truncate translate-y-[0.09375rem]">
+            <CreatorAvatar
+              key={item.authorAvatar ?? "creator-fallback"}
+              src={item.authorAvatar}
+              className="block flex-none w-[0.9375rem] h-[0.9375rem]"
+            />
+            <span className="wb-media-card-author-name text-[0.875rem] leading-none font-normal truncate translate-y-[0.09375rem] [-webkit-text-stroke:0.035rem_#000] [paint-order:stroke_fill]">
               {item.author}
             </span>
           </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { AppRouteId, NavPageId, NavSubItemId } from "core/types/navigation";
+import { playUiSound } from "core/audio/uiSound";
 import { useIsMobile } from "features/display/useIsMobile";
 import { useCharacterTheme } from "features/theme/useCharacterTheme";
 import { CustomCursor } from "components/atoms/CustomCursor";
@@ -49,7 +50,10 @@ export function AppShell({
         characterStyle={characterStyle}
         sidebarOpen={sidebarOpen}
         mobileToolbar={mobileToolbar}
-        onOpenSidebar={() => setSidebarOpen(true)}
+        onOpenSidebar={() => {
+          playUiSound("open");
+          setSidebarOpen(true);
+        }}
         onChangeCharacter={changeCharacter}
         keepTheme={keepTheme}
         onToggleKeepTheme={setKeepTheme}
@@ -70,7 +74,10 @@ export function AppShell({
           hasCharacterChanged={hasCharacterChanged}
           characterStyle={characterStyle}
           onChangeCharacter={changeCharacter}
-          onClose={() => setSidebarOpen(false)}
+          onClose={() => {
+            playUiSound("close");
+            setSidebarOpen(false);
+          }}
           onNavigate={onNavigate}
         />
       )}

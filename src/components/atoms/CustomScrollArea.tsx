@@ -105,13 +105,13 @@ export function CustomScrollArea({
       <div
         ref={viewportRef}
         id={viewportId}
-        className={`wb-hide-native-scrollbar flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto ${viewportClassName}`}
+        className={`wb-hide-native-scrollbar wb-mobile-hide-y-scrollbar flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto ${viewportClassName}`}
       >
         {children}
       </div>
       {hasOverflow && (
         <div
-          className="absolute inset-y-0 right-0 z-30 flex w-[0.75rem] justify-center py-[0.125rem]"
+          className="wb-custom-scrollbar absolute inset-y-0 right-0 z-30 flex w-[0.75rem] justify-center py-[0.125rem]"
           onPointerDown={handleTrackPointerDown}
         >
           <div

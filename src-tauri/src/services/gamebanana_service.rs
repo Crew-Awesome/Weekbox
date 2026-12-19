@@ -7,7 +7,7 @@ use crate::utils::http_util;
 
 const FNF_GAME_ID: u64 = 8694;
 const GAMEBANANA_API_BASE: &str = "https://gamebanana.com/apiv11";
-const SECTION_MOD_LIMIT: usize = 15;
+const SECTION_MOD_LIMIT: usize = 50;
 
 const BROWSE_CATEGORIES: &[(u64, &str)] = &[
     (3827, "Executables"),

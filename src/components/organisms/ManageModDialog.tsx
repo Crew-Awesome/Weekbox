@@ -88,7 +88,7 @@ export function ManageModDialog({ item, onClose, onSave }: ManageModDialogProps)
         onClick={(event) => event.stopPropagation()}
       >
         <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit}>
-          <div className="min-h-0 flex-1 overflow-y-auto px-[1.25rem]">
+          <div className="wb-mobile-hide-y-scrollbar min-h-0 flex-1 overflow-y-auto px-[1.25rem]">
             <div className="py-[1rem]">
               <input
                 ref={fileInputRef}

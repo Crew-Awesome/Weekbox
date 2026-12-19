@@ -42,7 +42,7 @@ export function CarouselTrack({ slots, onStepToOffset }: CarouselTrackProps) {
       }}
       className={`relative w-full overflow-hidden touch-pan-y select-none ${
         isMobile
-          ? "h-[clamp(16rem,58vw,28rem)]"
+          ? "h-[clamp(12rem,55vw,22rem)]"
           : "h-[clamp(10rem,36vw,34rem)]"
       }`}
     >

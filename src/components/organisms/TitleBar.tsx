@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { NAV_PAGES } from "core/constants/navigation";
+import { playUiSound } from "core/audio/uiSound";
 import { windowService } from "core/native/window/windowService";
 import type { AppRouteId, NavPageId, NavSubItemId } from "core/types/navigation";
 import { useIsMobile } from "features/display/useIsMobile";
@@ -131,7 +132,10 @@ export function TitleBar({
           <WindowControlsGroup
             controls={controls}
             onTrigger={triggerControl}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => {
+              playUiSound("open");
+              setSettingsOpen(true);
+            }}
           />
         </>
       )}
@@ -143,7 +147,10 @@ export function TitleBar({
           onChangeCharacter={onChangeCharacter}
           onToggleKeepTheme={onToggleKeepTheme}
           onToggleChristmasTheme={setChristmasThemeEnabled}
-          onClose={() => setSettingsOpen(false)}
+          onClose={() => {
+            playUiSound("close");
+            setSettingsOpen(false);
+          }}
         />
       )}
     </header>

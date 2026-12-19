@@ -1,5 +1,6 @@
 import { useState } from "react";
 import placeholderImg from "assets/img/placeholder.jpg";
+import { playUiSound } from "core/audio/uiSound";
 import type { CarouselCardItem } from "core/types/carousel";
 import { CollectionCard } from "components/molecules/CollectionCard";
 import { LibraryModCard } from "components/molecules/LibraryModCard";
@@ -116,7 +117,7 @@ export function ModsView() {
         aria-label={openCollection ?? activeTab}
       >
         {visibleItems.length > 0 ? (
-          <div className="grid grid-cols-1 gap-[0.875rem] sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          <div className="mx-auto grid w-full max-w-[90rem] grid-cols-1 gap-[0.875rem] sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {visibleItems.map((item) =>
               activeTab === "Collections" && !openCollection ? (
                 <CollectionCard
@@ -185,8 +186,14 @@ export function ModsView() {
                       ),
                     );
                   }}
-                  onManage={() => setManageItem(item)}
-                  onSeeDetails={() => setDetailsItem(item)}
+                  onManage={() => {
+                    playUiSound("open");
+                    setManageItem(item);
+                  }}
+                  onSeeDetails={() => {
+                    playUiSound("open");
+                    setDetailsItem(item);
+                  }}
                 />
               ),
             )}
@@ -212,7 +219,10 @@ export function ModsView() {
       {detailsItem && (
         <div
           className="fixed inset-0 z-[200] grid place-items-center bg-black/60 p-[1rem]"
-          onClick={() => setDetailsItem(null)}
+          onClick={() => {
+            playUiSound("close");
+            setDetailsItem(null);
+          }}
         >
           <section
             role="dialog"
@@ -239,7 +249,10 @@ export function ModsView() {
                 type="button"
                 aria-label="Close details"
                 className="rounded-[0.375rem] border-0 bg-transparent px-[0.5rem] py-[0.25rem] text-[1.25rem] text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
-                onClick={() => setDetailsItem(null)}
+                onClick={() => {
+                  playUiSound("close");
+                  setDetailsItem(null);
+                }}
               >
                 <svg
                   viewBox="0 0 16 16"
@@ -256,8 +269,12 @@ export function ModsView() {
       {manageItem && (
         <ManageModDialog
           item={manageItem}
-          onClose={() => setManageItem(null)}
+          onClose={() => {
+            playUiSound("close");
+            setManageItem(null);
+          }}
           onSave={(updatedItem) => {
+            playUiSound("close");
             setMods((current) =>
               current.map((mod) =>
                 mod.id === updatedItem.id ? updatedItem : mod,
