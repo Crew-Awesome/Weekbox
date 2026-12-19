@@ -179,3 +179,94 @@ jobs:
         with:
           name: weekbox-android
           path: dist/WeekBox.apk
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.npm
+            node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: src-tauri
+          shared-key: macos
+          cache-on-failure: true
+
+      - run: npm install
+
+      - name: Generate app icons
+        run: npx tauri icon src/assets/icons/launcher-icon.png
+
+      - run: npx tauri build --target universal-apple-darwin
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weekbox-macos
+          path: |
+            src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app
+
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.npm
+            node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+
+      - uses: swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: src-tauri
+          shared-key: ios
+          cache-on-failure: true
+
+      - run: npm install
+
+      - run: npx tauri ios init
+
+      - name: Generate app icons
+        run: npx tauri icon src/assets/icons/launcher-icon.png
+
+      - name: Build unsigned iOS app
+        run: |
+          XCODEPROJ="$(find src-tauri/gen/apple -maxdepth 1 -name '*.xcodeproj' | head -n 1)"
+          SCHEME="$(xcodebuild -project "$XCODEPROJ" -list -json | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(d.project.schemes.find(s=>s.includes('iOS'))||d.project.schemes[0])")"
+          xcodebuild -project "$XCODEPROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos -derivedDataPath build-ios CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir -p dist
+          APP_PATH="$(find build-ios/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" dist/WeekBox-iOS.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weekbox-ios
+          path: dist/WeekBox-iOS.zip

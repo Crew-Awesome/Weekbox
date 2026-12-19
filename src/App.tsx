@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import "./root.css";
 import { debugService } from "core/native/debug/debugService";
 import { useDpiScale } from "features/display/useDpiScale";
-import { AppShell } from "components/templates/AppShell";
+import { AppRouter } from "features/navigation/AppRouter";
 
 export function App() {
   useDpiScale();
@@ -16,7 +16,7 @@ export function App() {
     };
   }, []);
 
-  return <AppShell />;
+  return <AppRouter />;
 }
 
 export default App;

@@ -57,6 +57,12 @@
     font-size: clamp(14px, calc(13.5px + 0.18vw), 18px);
   }
 
+  @media (max-width: 640px), (orientation: portrait), (hover: none) and (pointer: coarse) {
+    html {
+      font-size: clamp(17px, calc(16px + 0.45vw), 20px);
+    }
+  }
+
   body,
   #root {
     height: 100%;
@@ -78,6 +84,33 @@
 .wb-no-drag {
   -webkit-app-region: no-drag;
   app-region: no-drag;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--wb-bg-control-hover) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 0.5rem;
+  height: 0.5rem;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--wb-bg-control-hover);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--wb-accent);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 @media (hover: hover) and (pointer: fine) {
