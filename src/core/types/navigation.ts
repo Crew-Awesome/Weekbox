@@ -1,8 +1,14 @@
-export type NavPageId = "BROWSE" | "LIBRARY" | "COMMUNITY";
+export type NavPageId = "DISCOVER" | "LIBRARY" | "COMMUNITY";
 
-export type NavSubItemId = "MODS" | "ENGINES" | "NEWS" | "EVENTS";
+export type NavSubItemId =
+  | "BROWSE"
+  | "DISCOVERY"
+  | "MODS"
+  | "ENGINES"
+  | "NEWS"
+  | "EVENTS";
 
-export type AppRouteId = "BROWSE" | NavSubItemId;
+export type AppRouteId = NavSubItemId;
 
 export interface NavDropdownOption {
   id: NavSubItemId;

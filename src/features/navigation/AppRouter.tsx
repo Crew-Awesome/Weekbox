@@ -1,4 +1,5 @@
 import { BrowseMobileToolbar } from "features/browse/BrowseMobileToolbar";
+import { BrowseAllView } from "features/browse/BrowseAllView";
 import { BrowseView } from "features/browse/BrowseView";
 import { useBrowseState } from "features/browse/useBrowseState";
 import { EventsView } from "features/community/events/EventsView";
@@ -15,7 +16,7 @@ export function AppRouter() {
   const browseState = useBrowseState();
 
   const mobileToolbar =
-    isMobile && route === "BROWSE" ? (
+    isMobile && (route === "BROWSE" || route === "DISCOVERY") ? (
       <BrowseMobileToolbar
         query={browseState.query}
         selectedFilter={browseState.selectedFilter}
@@ -31,7 +32,12 @@ export function AppRouter() {
       mobileToolbar={mobileToolbar}
       onNavigate={navigate}
     >
-      {route === "MODS" ? (
+      {route === "BROWSE" ? (
+        <BrowseAllView
+          query={browseState.query}
+          onQueryChange={browseState.setQuery}
+        />
+      ) : route === "MODS" ? (
         <ModsView />
       ) : route === "ENGINES" ? (
         <EnginesView />
@@ -39,6 +45,13 @@ export function AppRouter() {
         <NewsView />
       ) : route === "EVENTS" ? (
         <EventsView />
+      ) : route === "DISCOVERY" ? (
+        <BrowseView
+          query={browseState.query}
+          selectedFilter={browseState.selectedFilter}
+          onQueryChange={browseState.setQuery}
+          onSelectFilter={browseState.setSelectedFilter}
+        />
       ) : (
         <BrowseView
           query={browseState.query}

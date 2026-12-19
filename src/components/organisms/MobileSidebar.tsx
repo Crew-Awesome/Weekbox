@@ -31,7 +31,7 @@ export function MobileSidebar({
   const [mounted, setMounted] = useState(open);
   const [shown, setShown] = useState(false);
   const [expandedGroup, setExpandedGroup] = useState<NavPageId | null>(
-    activePage === "BROWSE" ? null : activePage,
+    activePage === "DISCOVER" ? "DISCOVER" : activePage,
   );
 
   useEffect(() => {
@@ -130,8 +130,8 @@ export function MobileSidebar({
                 setExpandedGroup((prev) => (prev === id ? null : id))
               }
               onSelectPage={(pageId) => {
-                if (pageId === "BROWSE") {
-                  onNavigate("BROWSE");
+                if (pageId === "DISCOVER") {
+                  onNavigate("DISCOVERY");
                   onClose();
                 }
               }}

@@ -63,7 +63,7 @@ export function TitleBar({
             onClick={() => onOpenSidebar?.()}
           />
           <div className="flex flex-1 items-center gap-[0.5rem] min-w-0">
-            {activePage === "BROWSE" && mobileToolbar}
+            {activePage === "DISCOVER" && mobileToolbar}
           </div>
         </>
       ) : (
@@ -113,7 +113,7 @@ export function TitleBar({
                 onOpen={setOpenDropdown}
                 onClose={() => setOpenDropdown(null)}
                 onSelectPage={(pageId) => {
-                  if (pageId === "BROWSE") onNavigate("BROWSE");
+                  if (pageId === "DISCOVER") onNavigate("DISCOVERY");
                 }}
                 onSelectSubItem={(_pageId, subItemId) => {
                   setOpenDropdown(null);
