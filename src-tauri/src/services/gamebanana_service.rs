@@ -56,6 +56,16 @@ pub async fn fetch_featured_mods() -> Result<Vec<FeaturedMod>, String> {
     let mut items = Vec::with_capacity(records.len());
 
     for record in records {
+        let period_key = record
+            .period
+            .as_deref()
+            .map(|p| p.trim().to_ascii_lowercase())
+            .unwrap_or_default();
+
+        if period_key == "alltime" || period_key == "year" {
+            continue;
+        }
+
         if !seen.insert(record.id) {
             continue;
         }

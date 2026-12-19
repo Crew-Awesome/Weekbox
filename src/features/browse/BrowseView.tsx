@@ -38,19 +38,13 @@ export function BrowseView({
       <CustomScrollArea viewportClassName="relative">
         <div className="relative flex min-h-full w-full flex-col gap-[1.25rem] p-[clamp(1rem,2.5vw,1.75rem)] pr-[2.5rem]">
           {seasonal && (
-            <>
-              <img
-                src={seasonal.image}
-                alt=""
-                draggable={false}
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0 left-0 right-0 z-0 block h-auto w-full opacity-45 contrast-75 saturate-75 select-none"
-              />
-              <div
-                className={`pointer-events-none absolute inset-0 z-[1] ${seasonal.overlayClass}`}
-                aria-hidden="true"
-              />
-            </>
+            <img
+              src={seasonal.image}
+              alt=""
+              draggable={false}
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-0 right-0 z-0 block h-auto w-full opacity-35 contrast-75 saturate-75 select-none"
+            />
           )}
 
           <div className="relative z-10 flex w-full flex-col gap-[1.5rem]">
