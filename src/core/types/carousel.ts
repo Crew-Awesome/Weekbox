@@ -7,4 +7,6 @@ export interface CarouselCardItem {
   subtitle?: string;
   image?: string;
   url?: string;
+  engine?: string;
+  engineVersion?: string;
 }

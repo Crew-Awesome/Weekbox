@@ -3,6 +3,7 @@ import { useCategorySections } from "features/browse/useCategorySections";
 import { useFeaturedMods } from "features/browse/useFeaturedMods";
 import { useIsMobile } from "features/display/useIsMobile";
 import { useBrowseSeasonalBackground } from "features/theme/useSeasonalBackground";
+import { CustomScrollArea } from "components/atoms/CustomScrollArea";
 import { SearchBar } from "components/molecules/SearchBar";
 import { CardSectionRow } from "components/organisms/CardSectionRow";
 import { FilterDropdown } from "components/organisms/FilterDropdown";
@@ -31,53 +32,55 @@ export function BrowseView({
       style={
         seasonal ? { backgroundColor: seasonal.backgroundColor } : undefined
       }
-      className="flex-1 w-full min-h-0 overflow-x-hidden overflow-y-auto"
+      className="relative flex flex-1 w-full min-h-0"
       aria-label="Browse"
     >
-      <div className="relative flex flex-col gap-[1.25rem] w-full min-h-full p-[clamp(1rem,2.5vw,1.75rem)]">
-        {seasonal && (
-          <>
-            <img
-              src={seasonal.image}
-              alt=""
-              draggable={false}
-              aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-0 right-0 z-0 block w-full h-auto opacity-45 contrast-75 saturate-75 select-none"
-            />
-            <div
-              className={`pointer-events-none absolute inset-0 z-[1] ${seasonal.overlayClass}`}
-              aria-hidden="true"
-            />
-          </>
-        )}
-
-        <div className="relative z-10 flex flex-col gap-[1.5rem] w-full">
-          {!isMobile && (
-            <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-[0.75rem] w-full">
-              <SearchBar
-                value={query}
-                placeholder="Search mods, engines, weeks..."
-                onChange={onQueryChange}
+      <CustomScrollArea viewportClassName="relative">
+        <div className="relative flex min-h-full w-full flex-col gap-[1.25rem] p-[clamp(1rem,2.5vw,1.75rem)] pr-[2.5rem]">
+          {seasonal && (
+            <>
+              <img
+                src={seasonal.image}
+                alt=""
+                draggable={false}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-0 right-0 z-0 block h-auto w-full opacity-45 contrast-75 saturate-75 select-none"
               />
-              <FilterDropdown
-                options={BROWSE_FILTER_OPTIONS}
-                selectedId={selectedFilter}
-                onSelect={(option) => onSelectFilter(option.id)}
+              <div
+                className={`pointer-events-none absolute inset-0 z-[1] ${seasonal.overlayClass}`}
+                aria-hidden="true"
               />
-            </div>
+            </>
           )}
 
-          <SquareCarousel items={featuredItems} />
+          <div className="relative z-10 flex w-full flex-col gap-[1.5rem]">
+            {!isMobile && (
+              <div className="flex w-full flex-wrap items-center justify-between gap-[0.75rem] sm:flex-nowrap">
+                <SearchBar
+                  value={query}
+                  placeholder="Search mods, engines, weeks..."
+                  onChange={onQueryChange}
+                />
+                <FilterDropdown
+                  options={BROWSE_FILTER_OPTIONS}
+                  selectedId={selectedFilter}
+                  onSelect={(option) => onSelectFilter(option.id)}
+                />
+              </div>
+            )}
 
-          {sections.map((section) => (
-            <CardSectionRow
-              key={section.id}
-              title={section.title}
-              items={section.items}
-            />
-          ))}
+            <SquareCarousel items={featuredItems} />
+
+            {sections.map((section) => (
+              <CardSectionRow
+                key={section.id}
+                title={section.title}
+                items={section.items}
+              />
+            ))}
+          </div>
         </div>
-      </div>
+      </CustomScrollArea>
     </section>
   );
 }

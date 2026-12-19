@@ -3,16 +3,26 @@ import type { CarouselCardItem } from "core/types/carousel";
 interface MediaCardProps {
   item: CarouselCardItem;
   widthPx?: number;
+  layout?: "row" | "grid";
   onSelect?: (item: CarouselCardItem) => void;
 }
 
-export function MediaCard({ item, widthPx, onSelect }: MediaCardProps) {
+export function MediaCard({
+  item,
+  widthPx,
+  layout = "row",
+  onSelect,
+}: MediaCardProps) {
   return (
     <button
       type="button"
       onClick={() => onSelect?.(item)}
-      style={widthPx ? { width: `${widthPx}px` } : undefined}
-      className="group relative flex-none w-[clamp(14rem,62vw,20rem)] sm:w-[clamp(15rem,28vw,21rem)] aspect-video overflow-hidden border-0 p-0 rounded-[0.5rem] bg-transparent cursor-pointer"
+      style={layout === "row" && widthPx ? { width: `${widthPx}px` } : undefined}
+      className={`group relative aspect-video overflow-hidden border-0 p-0 rounded-[0.5rem] bg-transparent cursor-pointer ${
+        layout === "grid"
+          ? "w-full min-w-0"
+          : "flex-none w-[clamp(14rem,62vw,20rem)] sm:w-[clamp(15rem,28vw,21rem)]"
+      }`}
     >
       {item.image && (
         <img
