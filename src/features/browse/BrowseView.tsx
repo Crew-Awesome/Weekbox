@@ -73,6 +73,7 @@ export function BrowseView({
             <CardSectionRow
               key={section.id}
               title={section.title}
+              icon={section.icon}
               items={section.items}
             />
           ))}

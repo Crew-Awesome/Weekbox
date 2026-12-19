@@ -28,7 +28,7 @@ export function MediaCard({ item, widthPx, onSelect }: MediaCardProps) {
         aria-hidden="true"
       />
       <div className="absolute z-10 bottom-[0.625rem] left-[0.875rem] right-[0.875rem] flex flex-col gap-[0.25rem] text-left pointer-events-none">
-        <span className="wb-media-card-title uppercase text-[clamp(1rem,1.8vw,1.375rem)] leading-[1.1] font-normal tracking-[0.04em] text-[var(--wb-text-topbar)] truncate">
+        <span className="wb-media-card-title uppercase text-[clamp(1rem,1.8vw,1.375rem)] leading-[1.1] font-normal tracking-[0.04em] text-[var(--wb-text-topbar)] [-webkit-text-stroke:0.099rem_#000000] [paint-order:stroke_fill] truncate">
           {item.title}
         </span>
         {item.author && (
