@@ -3,20 +3,36 @@ import type { CarouselCardItem } from "core/types/carousel";
 interface SquareCarouselCardProps {
   item: CarouselCardItem;
   offset: -2 | -1 | 0 | 1 | 2;
+  isMobile?: boolean;
   onSelect?: () => void;
 }
 
-const OFFSET_CLASSES: Record<-2 | -1 | 0 | 1 | 2, string> = {
-  [-2]: "left-[-9%] z-0 w-[18%] h-[82%] opacity-0 pointer-events-none",
-  [-1]: "left-[9%] z-10 w-[18%] h-[82%] opacity-75 hover:opacity-100",
-  [0]: "left-1/2 z-20 w-[64%] aspect-video opacity-100",
-  [1]: "left-[91%] z-10 w-[18%] h-[82%] opacity-75 hover:opacity-100",
-  [2]: "left-[109%] z-0 w-[18%] h-[82%] opacity-0 pointer-events-none",
-};
+function getOffsetClass(offset: -2 | -1 | 0 | 1 | 2, isMobile: boolean): string {
+  if (isMobile) {
+    const mobileClasses: Record<-2 | -1 | 0 | 1 | 2, string> = {
+      [-2]: "left-[-6%] z-0 w-[12%] h-[82%] opacity-0 pointer-events-none",
+      [-1]: "left-[6%] z-10 w-[12%] h-[82%] opacity-75 hover:opacity-100",
+      [0]: "left-1/2 z-20 w-[76%] h-full opacity-100",
+      [1]: "left-[94%] z-10 w-[12%] h-[82%] opacity-75 hover:opacity-100",
+      [2]: "left-[106%] z-0 w-[12%] h-[82%] opacity-0 pointer-events-none",
+    };
+    return mobileClasses[offset];
+  }
+
+  const desktopClasses: Record<-2 | -1 | 0 | 1 | 2, string> = {
+    [-2]: "left-[-9%] z-0 w-[18%] h-[82%] opacity-0 pointer-events-none",
+    [-1]: "left-[9%] z-10 w-[18%] h-[82%] opacity-75 hover:opacity-100",
+    [0]: "left-1/2 z-20 w-[64%] aspect-video opacity-100",
+    [1]: "left-[91%] z-10 w-[18%] h-[82%] opacity-75 hover:opacity-100",
+    [2]: "left-[109%] z-0 w-[18%] h-[82%] opacity-0 pointer-events-none",
+  };
+  return desktopClasses[offset];
+}
 
 export function SquareCarouselCard({
   item,
   offset,
+  isMobile = false,
   onSelect,
 }: SquareCarouselCardProps) {
   const focused = offset === 0;
@@ -26,7 +42,10 @@ export function SquareCarouselCard({
       type="button"
       onClick={onSelect}
       tabIndex={Math.abs(offset) <= 1 ? 0 : -1}
-      className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden border-0 p-0 bg-transparent cursor-pointer transition-all duration-300 ease-out ${OFFSET_CLASSES[offset]}`}
+      className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden border-0 p-0 bg-transparent cursor-pointer transition-all duration-300 ease-out ${getOffsetClass(
+        offset,
+        isMobile,
+      )}`}
     >
       {item.image && (
         <img

@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { NAV_PAGES } from "core/constants/navigation";
-import { mobile } from "core/native/display/device";
 import type { AppRouteId, NavPageId, NavSubItemId } from "core/types/navigation";
+import { useIsMobile } from "features/display/useIsMobile";
 import type { Character } from "features/theme/useCharacterTheme";
 import { useWindowControls } from "features/window/useWindowControls";
+import { HamburgerButton } from "components/atoms/HamburgerButton";
 import { NavDropdownItem } from "components/molecules/NavDropdownItem";
 import { WindowControlsGroup } from "components/molecules/WindowControlsGroup";
 
@@ -14,7 +15,9 @@ interface TitleBarProps {
   character: Character;
   hasCharacterChanged: boolean;
   characterStyle: CSSProperties;
+  sidebarOpen?: boolean;
   mobileToolbar?: ReactNode;
+  onOpenSidebar?: () => void;
   onChangeCharacter: () => void;
   onNavigate: (route: AppRouteId) => void;
 }
@@ -25,10 +28,13 @@ export function TitleBar({
   character,
   hasCharacterChanged,
   characterStyle,
+  sidebarOpen = false,
   mobileToolbar,
+  onOpenSidebar,
   onChangeCharacter,
   onNavigate,
 }: TitleBarProps) {
+  const isMobile = useIsMobile();
   const { controls, triggerControl } = useWindowControls();
   const [openDropdown, setOpenDropdown] = useState<NavPageId | null>(null);
 
@@ -39,43 +45,47 @@ export function TitleBar({
       data-character={character.id}
       style={characterStyle}
     >
-      {!mobile && (
-        <div
-          className="hidden sm:flex flex-none items-center gap-[0.5625rem] h-full mr-[clamp(0.25rem,1vw,0.5rem)] text-[var(--wb-text-muted)]"
-          data-tauri-drag-region
-          aria-hidden="true"
-        >
-          <svg className="w-5 h-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14" data-tauri-drag-region>
-            <path d="M9 2.5 4.5 7 9 11.5" />
-          </svg>
-          <svg className="w-5 h-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14" data-tauri-drag-region>
-            <path d="m5 2.5 4.5 4.5L5 11.5" />
-          </svg>
-        </div>
-      )}
-
-      <button
-        className="wb-no-drag grid flex-none w-[2.5rem] h-[2.5rem] max-[420px]:w-[2rem] max-[420px]:h-[2rem] place-items-center rounded-full border-0 bg-transparent p-0 cursor-pointer"
-        type="button"
-        aria-label={`Change character (currently ${character.name})`}
-        title="Change character"
-        onClick={onChangeCharacter}
-      >
-        <img
-          key={character.id}
-          className={`w-[2.5rem] h-[2.5rem] max-[420px]:w-[2rem] max-[420px]:h-[2rem] object-contain pointer-events-none${hasCharacterChanged ? " wb-titlebar-logo-changing" : ""}`}
-          src={character.icon}
-          alt=""
-          draggable={false}
-        />
-      </button>
-
-      {mobile ? (
-        <div className="flex flex-1 items-center gap-[0.5rem] min-w-0">
-          {activePage === "BROWSE" && mobileToolbar}
-        </div>
+      {isMobile ? (
+        <>
+          <HamburgerButton
+            open={sidebarOpen}
+            onClick={() => onOpenSidebar?.()}
+          />
+          <div className="flex flex-1 items-center gap-[0.5rem] min-w-0">
+            {activePage === "BROWSE" && mobileToolbar}
+          </div>
+        </>
       ) : (
         <>
+          <div
+            className="hidden sm:flex flex-none items-center gap-[0.5625rem] h-full mr-[clamp(0.25rem,1vw,0.5rem)] text-[var(--wb-text-muted)]"
+            data-tauri-drag-region
+            aria-hidden="true"
+          >
+            <svg className="w-5 h-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14" data-tauri-drag-region>
+              <path d="M9 2.5 4.5 7 9 11.5" />
+            </svg>
+            <svg className="w-5 h-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14" data-tauri-drag-region>
+              <path d="m5 2.5 4.5 4.5L5 11.5" />
+            </svg>
+          </div>
+
+          <button
+            className="wb-no-drag grid flex-none w-[2.5rem] h-[2.5rem] max-[420px]:w-[2rem] max-[420px]:h-[2rem] place-items-center rounded-full border-0 bg-transparent p-0 cursor-pointer"
+            type="button"
+            aria-label={`Change character (currently ${character.name})`}
+            title="Change character"
+            onClick={onChangeCharacter}
+          >
+            <img
+              key={character.id}
+              className={`w-[2.5rem] h-[2.5rem] max-[420px]:w-[2rem] max-[420px]:h-[2rem] object-contain pointer-events-none${hasCharacterChanged ? " wb-titlebar-logo-changing" : ""}`}
+              src={character.icon}
+              alt=""
+              draggable={false}
+            />
+          </button>
+
           <nav
             className="flex flex-initial items-center h-full min-w-0 gap-[clamp(0.625rem,2.6vw,1.75rem)] max-sm:gap-[clamp(0.375rem,2vw,0.75rem)] max-[420px]:gap-1"
             aria-label="Pages"

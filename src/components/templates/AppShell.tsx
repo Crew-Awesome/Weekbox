@@ -1,9 +1,10 @@
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { mobile } from "core/native/display/device";
 import type { AppRouteId, NavPageId, NavSubItemId } from "core/types/navigation";
+import { useIsMobile } from "features/display/useIsMobile";
 import { useCharacterTheme } from "features/theme/useCharacterTheme";
 import { CustomCursor } from "components/atoms/CustomCursor";
-import { DownBar } from "components/organisms/DownBar";
+import { MobileSidebar } from "components/organisms/MobileSidebar";
 import { TitleBar } from "components/organisms/TitleBar";
 
 interface AppShellProps {
@@ -21,8 +22,16 @@ export function AppShell({
   onNavigate,
   children,
 }: AppShellProps) {
+  const isMobile = useIsMobile();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const { character, hasCharacterChanged, changeCharacter, characterStyle } =
     useCharacterTheme();
+
+  useEffect(() => {
+    if (!isMobile && sidebarOpen) {
+      setSidebarOpen(false);
+    }
+  }, [isMobile, sidebarOpen]);
 
   return (
     <div className="flex flex-col h-full w-full bg-[var(--wb-bg-stage)]">
@@ -32,23 +41,28 @@ export function AppShell({
         character={character}
         hasCharacterChanged={hasCharacterChanged}
         characterStyle={characterStyle}
+        sidebarOpen={sidebarOpen}
         mobileToolbar={mobileToolbar}
+        onOpenSidebar={() => setSidebarOpen(true)}
         onChangeCharacter={changeCharacter}
         onNavigate={onNavigate}
       />
       <main
-        className={`flex flex-col flex-1 min-h-0 bg-[var(--wb-bg-stage)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] ${
-          mobile ? "" : "pb-[env(safe-area-inset-bottom,0px)]"
-        }`}
+        className="flex flex-col flex-1 min-h-0 bg-[var(--wb-bg-stage)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]"
         aria-label="WeekBox workspace"
       >
         {children}
       </main>
-      {mobile && (
-        <DownBar
+      {isMobile && (
+        <MobileSidebar
+          open={sidebarOpen}
           activePage={activePage}
           activeSubItem={activeSubItem}
+          character={character}
+          hasCharacterChanged={hasCharacterChanged}
           characterStyle={characterStyle}
+          onChangeCharacter={changeCharacter}
+          onClose={() => setSidebarOpen(false)}
           onNavigate={onNavigate}
         />
       )}

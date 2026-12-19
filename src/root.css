@@ -57,6 +57,12 @@
     font-size: clamp(14px, calc(13.5px + 0.18vw), 18px);
   }
 
+  @media (max-width: 640px), (orientation: portrait), (hover: none) and (pointer: coarse) {
+    html {
+      font-size: clamp(17px, calc(16px + 0.45vw), 20px);
+    }
+  }
+
   body,
   #root {
     height: 100%;

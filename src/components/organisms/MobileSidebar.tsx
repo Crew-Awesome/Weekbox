@@ -1,0 +1,126 @@
+import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
+import { NAV_PAGES } from "core/constants/navigation";
+import type { AppRouteId, NavPageId, NavSubItemId } from "core/types/navigation";
+import type { Character } from "features/theme/useCharacterTheme";
+import { SidebarNavGroup } from "components/molecules/SidebarNavGroup";
+
+interface MobileSidebarProps {
+  open: boolean;
+  activePage: NavPageId;
+  activeSubItem: NavSubItemId | null;
+  character: Character;
+  hasCharacterChanged: boolean;
+  characterStyle: CSSProperties;
+  onChangeCharacter: () => void;
+  onClose: () => void;
+  onNavigate: (route: AppRouteId) => void;
+}
+
+export function MobileSidebar({
+  open,
+  activePage,
+  activeSubItem,
+  character,
+  hasCharacterChanged,
+  characterStyle,
+  onChangeCharacter,
+  onClose,
+  onNavigate,
+}: MobileSidebarProps) {
+  const [expandedGroup, setExpandedGroup] = useState<NavPageId | null>(
+    activePage === "BROWSE" ? null : activePage,
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-[120] flex" style={characterStyle}>
+      <div
+        className="fixed inset-0 bg-black/50"
+        aria-hidden="true"
+        onClick={onClose}
+      />
+      <aside
+        className="relative z-[130] flex flex-col w-[min(18rem,82vw)] h-full pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] bg-[var(--wb-bg-titlebar)] text-[var(--wb-text-topbar)] transition-colors duration-500"
+        aria-label="WeekBox navigation sidebar"
+      >
+        <div className="flex items-center justify-between gap-[0.75rem] px-[1rem] h-[3.75rem] border-b border-[var(--wb-bg-control)]">
+          <div className="flex items-center gap-[0.625rem] min-w-0">
+            <button
+              type="button"
+              onClick={onChangeCharacter}
+              aria-label={`Change character (currently ${character.name})`}
+              className="grid flex-none w-[2.25rem] h-[2.25rem] place-items-center rounded-full border-0 bg-transparent p-0 cursor-pointer"
+            >
+              <img
+                key={character.id}
+                src={character.icon}
+                alt=""
+                draggable={false}
+                className={`w-[2.25rem] h-[2.25rem] object-contain pointer-events-none${
+                  hasCharacterChanged ? " wb-titlebar-logo-changing" : ""
+                }`}
+              />
+            </button>
+            <span className="text-[1.5rem] leading-none font-normal tracking-[0.04em] text-[var(--wb-text-topbar)] translate-y-[0.125rem] truncate">
+              WeekBox
+            </span>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Close navigation menu"
+            onClick={onClose}
+            className="grid flex-none w-[2rem] h-[2rem] place-items-center rounded-[0.375rem] border-0 bg-transparent text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)] hover:bg-[var(--wb-bg-control)] cursor-pointer transition-colors duration-150"
+          >
+            <svg
+              className="block w-[1rem] h-[1rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.8px]"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path d="m3 3 10 10M13 3 3 13" />
+            </svg>
+          </button>
+        </div>
+
+        <nav
+          className="flex flex-col flex-1 gap-[0.375rem] p-[0.75rem] overflow-y-auto"
+          aria-label="Mobile navigation"
+        >
+          {NAV_PAGES.map((page) => (
+            <SidebarNavGroup
+              key={page.id}
+              page={page}
+              isActive={activePage === page.id}
+              isOpen={expandedGroup === page.id}
+              activeSubItem={activeSubItem}
+              onToggle={(id) =>
+                setExpandedGroup((prev) => (prev === id ? null : id))
+              }
+              onSelectPage={(pageId) => {
+                if (pageId === "BROWSE") {
+                  onNavigate("BROWSE");
+                  onClose();
+                }
+              }}
+              onSelectSubItem={(subItemId) => {
+                onNavigate(subItemId);
+                onClose();
+              }}
+            />
+          ))}
+        </nav>
+      </aside>
+    </div>
+  );
+}

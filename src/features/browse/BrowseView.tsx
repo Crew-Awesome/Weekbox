@@ -1,7 +1,7 @@
 import placeholderImg from "assets/img/placeholder.jpg";
-import { mobile } from "core/native/display/device";
 import type { CarouselCardItem } from "core/types/carousel";
 import { BROWSE_FILTER_OPTIONS } from "features/browse/browseFilters";
+import { useIsMobile } from "features/display/useIsMobile";
 import { SearchBar } from "components/molecules/SearchBar";
 import { FilterDropdown } from "components/organisms/FilterDropdown";
 import { SquareCarousel } from "components/organisms/SquareCarousel";
@@ -25,12 +25,14 @@ export function BrowseView({
   onQueryChange,
   onSelectFilter,
 }: BrowseViewProps) {
+  const isMobile = useIsMobile();
+
   return (
     <section
       className="flex flex-col flex-1 gap-[1.25rem] w-full min-h-0 overflow-x-hidden overflow-y-auto p-[clamp(1rem,2.5vw,1.75rem)]"
       aria-label="Browse"
     >
-      {!mobile && (
+      {!isMobile && (
         <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-[0.75rem] w-full">
           <SearchBar
             value={query}
