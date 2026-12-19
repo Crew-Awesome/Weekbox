@@ -23,7 +23,11 @@ export function MediaCard({ item, widthPx, onSelect }: MediaCardProps) {
           className="block w-full h-full object-cover pointer-events-none"
         />
       )}
-      <div className="absolute bottom-[0.625rem] left-[0.875rem] right-[0.875rem] flex flex-col gap-[0.25rem] text-left pointer-events-none">
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[45%] bg-gradient-to-t from-[var(--wb-bg-titlebar)]/90 via-[var(--wb-bg-titlebar)]/45 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+        aria-hidden="true"
+      />
+      <div className="absolute z-10 bottom-[0.625rem] left-[0.875rem] right-[0.875rem] flex flex-col gap-[0.25rem] text-left pointer-events-none">
         <span className="wb-media-card-title uppercase text-[clamp(1rem,1.8vw,1.375rem)] leading-[1.1] font-normal tracking-[0.04em] text-[var(--wb-text-topbar)] truncate">
           {item.title}
         </span>
