@@ -54,7 +54,7 @@ export function MobileSidebar({
         className="relative z-[130] flex flex-col w-[min(18rem,82vw)] h-full pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] bg-[var(--wb-bg-titlebar)] text-[var(--wb-text-topbar)] transition-colors duration-500"
         aria-label="WeekBox navigation sidebar"
       >
-        <div className="flex items-center justify-between gap-[0.75rem] px-[1rem] h-[3.75rem] border-b border-[var(--wb-bg-control)]">
+        <div className="flex items-center justify-between gap-[0.75rem] px-[1rem] h-[3.75rem]">
           <div className="flex items-center gap-[0.625rem] min-w-0">
             <button
               type="button"

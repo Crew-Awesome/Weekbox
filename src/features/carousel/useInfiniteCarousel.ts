@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { CarouselCardItem } from "core/types/carousel";
 
 export interface CarouselSlot {
@@ -9,13 +9,27 @@ export interface CarouselSlot {
 
 const OFFSETS: readonly (-2 | -1 | 0 | 1 | 2)[] = [-2, -1, 0, 1, 2];
 
-export function useInfiniteCarousel(items: CarouselCardItem[]) {
+export function useInfiniteCarousel(
+  items: CarouselCardItem[],
+  autoPlayMs = 5000,
+) {
   const [virtualIndex, setVirtualIndex] = useState(items.length >= 3 ? 1 : 0);
+  const [paused, setPaused] = useState(false);
 
   const stepToOffset = useCallback((offset: number) => {
     if (offset === 0) return;
     setVirtualIndex((prev) => prev + offset);
   }, []);
+
+  useEffect(() => {
+    if (paused || items.length <= 1 || autoPlayMs <= 0) return;
+
+    const timer = window.setInterval(() => {
+      setVirtualIndex((prev) => prev + 1);
+    }, autoPlayMs);
+
+    return () => window.clearInterval(timer);
+  }, [paused, items.length, autoPlayMs, virtualIndex]);
 
   const slots: CarouselSlot[] =
     items.length === 0
@@ -34,5 +48,6 @@ export function useInfiniteCarousel(items: CarouselCardItem[]) {
   return {
     slots,
     stepToOffset,
+    setPaused,
   };
 }

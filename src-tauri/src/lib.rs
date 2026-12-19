@@ -1,26 +1,18 @@
 mod commands;
 mod models;
 mod services;
+mod utils;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default();
-
-    #[cfg(debug_assertions)]
-    let builder = builder.invoke_handler(tauri::generate_handler![
+    let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![
         commands::launcher::get_profiles,
         commands::launcher::get_mods,
         commands::launcher::launch_profile,
         commands::launcher::get_platform_info,
         commands::debug::run_debug_command,
-    ]);
-
-    #[cfg(not(debug_assertions))]
-    let builder = builder.invoke_handler(tauri::generate_handler![
-        commands::launcher::get_profiles,
-        commands::launcher::get_mods,
-        commands::launcher::launch_profile,
-        commands::launcher::get_platform_info,
+        commands::gamebanana::get_featured_mods,
+        commands::gamebanana::get_browse_sections,
     ]);
 
     #[cfg(desktop)]
