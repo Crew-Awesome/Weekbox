@@ -3,6 +3,7 @@ import type { CarouselCardItem } from "core/types/carousel";
 import { BROWSE_FILTER_OPTIONS } from "features/browse/browseFilters";
 import { useIsMobile } from "features/display/useIsMobile";
 import { SearchBar } from "components/molecules/SearchBar";
+import { CardSectionRow } from "components/organisms/CardSectionRow";
 import { FilterDropdown } from "components/organisms/FilterDropdown";
 import { SquareCarousel } from "components/organisms/SquareCarousel";
 
@@ -48,6 +49,7 @@ export function BrowseView({
       )}
 
       <SquareCarousel items={CAROUSEL_ITEMS} />
+      <CardSectionRow title="section" items={CAROUSEL_ITEMS} />
     </section>
   );
 }
