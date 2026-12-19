@@ -5,6 +5,7 @@ import type { CarouselCardItem } from "core/types/carousel";
 export interface BrowseCategorySection {
   id: number;
   title: string;
+  icon?: string;
   items: CarouselCardItem[];
 }
 
@@ -164,11 +165,16 @@ export const gamebananaService = {
   },
 
   async getBrowseSections(): Promise<BrowseCategorySection[]> {
+    const iconById = new Map(
+      GAMEBANANA_BROWSE_CATEGORIES.map((category) => [category.id, category.icon]),
+    );
+
     if (!isTauriRuntime()) {
       return Promise.all(
         GAMEBANANA_BROWSE_CATEGORIES.map(async (category) => ({
           id: category.id,
           title: category.title,
+          icon: category.icon,
           items: await fetchCategoryFromWeb(category.id).catch(() => []),
         })),
       );
@@ -178,6 +184,7 @@ export const gamebananaService = {
     return sections.map((section) => ({
       id: section.id,
       title: section.title,
+      icon: iconById.get(section.id),
       items: section.mods.map(mapDtoToCardItem),
     }));
   },

@@ -10,7 +10,6 @@ pub fn run() {
         commands::launcher::get_mods,
         commands::launcher::launch_profile,
         commands::launcher::get_platform_info,
-        commands::debug::open_debug_window,
         commands::debug::run_debug_command,
         commands::gamebanana::get_featured_mods,
         commands::gamebanana::get_browse_sections,
