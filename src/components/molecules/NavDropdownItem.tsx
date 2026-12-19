@@ -6,6 +6,7 @@ interface NavDropdownItemProps {
   isActive: boolean;
   isOpen: boolean;
   activeSubItem: NavSubItemId | null;
+  dropdownDirection?: "down" | "up";
   onOpen: (id: NavPageId) => void;
   onClose: () => void;
   onSelectPage: (id: NavPageId) => void;
@@ -17,12 +18,17 @@ export function NavDropdownItem({
   isActive,
   isOpen,
   activeSubItem,
+  dropdownDirection = "down",
   onOpen,
   onClose,
   onSelectPage,
   onSelectSubItem,
 }: NavDropdownItemProps) {
   const hasItems = Boolean(page.items && page.items.length > 0);
+  const dropdownPosition =
+    dropdownDirection === "up"
+      ? "bottom-full left-1/2 -translate-x-1/2 rounded-t-[0.375rem] rounded-b-none"
+      : "top-full left-0 rounded-b-[0.375rem]";
 
   return (
     <div
@@ -64,7 +70,7 @@ export function NavDropdownItem({
 
       {hasItems && isOpen && page.items && (
         <div
-          className="absolute top-full left-0 z-[100] flex flex-col gap-0.5 min-w-[9.375rem] px-1.5 pb-1.5 pt-0.5 rounded-b-[0.375rem] bg-[var(--wb-bg-titlebar)] transition-colors duration-500 wb-no-drag"
+          className={`absolute ${dropdownPosition} z-[100] flex flex-col gap-0.5 min-w-[9.375rem] px-1.5 pb-1.5 pt-0.5 bg-[var(--wb-bg-titlebar)] transition-colors duration-500 wb-no-drag`}
           role="menu"
           aria-label={page.label}
         >

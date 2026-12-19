@@ -10,7 +10,7 @@ export function FilterButton({ open, onClick }: FilterButtonProps) {
       aria-haspopup="menu"
       aria-expanded={open}
       onClick={onClick}
-      className={`inline-flex items-center gap-[0.625rem] h-[2.875rem] px-[1.125rem] border-0 cursor-pointer text-[1rem] leading-none font-normal tracking-[0.04em] whitespace-nowrap transition-colors duration-150 ${
+      className={`inline-flex items-center gap-[0.625rem] h-[2.875rem] px-[1.125rem] max-sm:h-[2.5rem] max-sm:px-[0.75rem] border-0 cursor-pointer text-[1rem] max-sm:text-[0.875rem] leading-none font-normal tracking-[0.04em] whitespace-nowrap transition-colors duration-150 ${
         open
           ? "rounded-t-[0.375rem] rounded-b-none bg-[var(--wb-bg-surface)] text-[var(--wb-accent)]"
           : "rounded-[0.375rem] bg-[var(--wb-bg-surface)] text-[var(--wb-text-topbar)] hover:bg-[var(--wb-bg-surface-hover)]"

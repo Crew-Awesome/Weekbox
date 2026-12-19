@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import "./root.css";
-import type { AppRouteId, NavPageId } from "core/types/navigation";
+import { mobile } from "core/native/display/device";
 import { debugService } from "core/native/debug/debugService";
+import type { AppRouteId, NavPageId } from "core/types/navigation";
+import { BROWSE_FILTER_OPTIONS } from "features/browse/browseFilters";
 import { BrowseView } from "features/browse/BrowseView";
 import { EventsView } from "features/community/events/EventsView";
 import { NewsView } from "features/community/news/NewsView";
 import { useDpiScale } from "features/display/useDpiScale";
 import { EnginesView } from "features/library/engines/EnginesView";
 import { ModsView } from "features/library/mods/ModsView";
+import { SearchBar } from "components/molecules/SearchBar";
+import { FilterDropdown } from "components/organisms/FilterDropdown";
 import { AppShell } from "components/templates/AppShell";
 
 function resolveParentPage(route: AppRouteId): NavPageId {
@@ -16,17 +20,11 @@ function resolveParentPage(route: AppRouteId): NavPageId {
   return "BROWSE";
 }
 
-function renderRoute(route: AppRouteId) {
-  if (route === "MODS") return <ModsView />;
-  if (route === "ENGINES") return <EnginesView />;
-  if (route === "NEWS") return <NewsView />;
-  if (route === "EVENTS") return <EventsView />;
-  return <BrowseView />;
-}
-
 export function App() {
   useDpiScale();
   const [route, setRoute] = useState<AppRouteId>("BROWSE");
+  const [browseQuery, setBrowseQuery] = useState("");
+  const [browseFilter, setBrowseFilter] = useState<string | null>(null);
 
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -40,13 +38,45 @@ export function App() {
   const activePage = resolveParentPage(route);
   const activeSubItem = route === "BROWSE" ? null : route;
 
+  const mobileBrowseToolbar = mobile ? (
+    <>
+      <SearchBar
+        value={browseQuery}
+        placeholder="Search..."
+        className="flex-1 min-w-0 max-sm:h-[2.5rem] max-sm:px-[0.75rem]"
+        onChange={setBrowseQuery}
+      />
+      <FilterDropdown
+        options={BROWSE_FILTER_OPTIONS}
+        selectedId={browseFilter}
+        onSelect={(option) => setBrowseFilter(option.id)}
+      />
+    </>
+  ) : undefined;
+
   return (
     <AppShell
       activePage={activePage}
       activeSubItem={activeSubItem}
+      mobileToolbar={mobileBrowseToolbar}
       onNavigate={setRoute}
     >
-      {renderRoute(route)}
+      {route === "MODS" ? (
+        <ModsView />
+      ) : route === "ENGINES" ? (
+        <EnginesView />
+      ) : route === "NEWS" ? (
+        <NewsView />
+      ) : route === "EVENTS" ? (
+        <EventsView />
+      ) : (
+        <BrowseView
+          query={browseQuery}
+          selectedFilter={browseFilter}
+          onQueryChange={setBrowseQuery}
+          onSelectFilter={setBrowseFilter}
+        />
+      )}
     </AppShell>
   );
 }
