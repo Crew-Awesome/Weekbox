@@ -31,6 +31,15 @@ function createInitialSections(): BrowseCategorySection[] {
   }));
 }
 
+function shuffleItems<T>(items: readonly T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 export function useCategorySections(): BrowseCategorySection[] {
   const [sections, setSections] = useState<BrowseCategorySection[]>(
     createInitialSections,
@@ -50,7 +59,10 @@ export function useCategorySections(): BrowseCategorySection[] {
             if (!next) return current;
             return {
               ...current,
-              items: next.items.length > 0 ? next.items : FALLBACK_ITEMS,
+              items:
+                next.items.length > 0
+                  ? shuffleItems(next.items)
+                  : FALLBACK_ITEMS,
             };
           }),
         );

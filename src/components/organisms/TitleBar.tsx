@@ -1,11 +1,13 @@
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { NAV_PAGES } from "core/constants/navigation";
+import { playUiSound } from "core/audio/uiSound";
 import { windowService } from "core/native/window/windowService";
 import type { AppRouteId, NavPageId, NavSubItemId } from "core/types/navigation";
 import { useIsMobile } from "features/display/useIsMobile";
 import type { Character } from "features/theme/useCharacterTheme";
 import { useChristmasThemeSetting } from "features/theme/useChristmasThemeSetting";
+import { useSoundSetting } from "features/settings/useSoundSetting";
 import { useWindowControls } from "features/window/useWindowControls";
 import { HamburgerButton } from "components/atoms/HamburgerButton";
 import { NavDropdownItem } from "components/molecules/NavDropdownItem";
@@ -25,6 +27,10 @@ interface TitleBarProps {
   onChangeCharacter: () => void;
   onToggleKeepTheme: (enabled: boolean) => void;
   onNavigate: (route: AppRouteId) => void;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  onGoBack: () => void;
+  onGoForward: () => void;
 }
 
 export function TitleBar({
@@ -40,11 +46,16 @@ export function TitleBar({
   keepTheme,
   onToggleKeepTheme,
   onNavigate,
+  canGoBack,
+  canGoForward,
+  onGoBack,
+  onGoForward,
 }: TitleBarProps) {
   const isMobile = useIsMobile();
   const { controls, triggerControl } = useWindowControls();
   const [christmasThemeEnabled, setChristmasThemeEnabled] =
     useChristmasThemeSetting();
+  const [soundsMuted, setSoundsMuted] = useSoundSetting();
   const [openDropdown, setOpenDropdown] = useState<NavPageId | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -62,24 +73,18 @@ export function TitleBar({
             onClick={() => onOpenSidebar?.()}
           />
           <div className="flex flex-1 items-center gap-[0.5rem] min-w-0">
-            {activePage === "BROWSE" && mobileToolbar}
+            {activePage === "DISCOVER" && mobileToolbar}
           </div>
         </>
       ) : (
         <>
-          <div
-            className="hidden sm:flex flex-none items-center gap-[0.5625rem] h-full mr-[clamp(0.25rem,1vw,0.5rem)] text-[var(--wb-text-muted)]"
-            aria-hidden="true"
-            onMouseDown={(event) => {
-              if (event.button === 0) void windowService.startDrag();
-            }}
-          >
-            <svg className="w-5 h-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14">
-              <path d="M9 2.5 4.5 7 9 11.5" />
-            </svg>
-            <svg className="w-5 h-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14">
-              <path d="m5 2.5 4.5 4.5L5 11.5" />
-            </svg>
+          <div className="hidden sm:flex flex-none items-center gap-[0.125rem] h-full mr-[clamp(0.25rem,1vw,0.5rem)] text-[var(--wb-text-muted)]" aria-label="Navigation history">
+            <button type="button" aria-label="Go back" title="Go back" disabled={!canGoBack} onClick={onGoBack} className="wb-no-drag grid h-[2rem] w-[1.75rem] place-items-center rounded-[0.25rem] border-0 bg-transparent p-0 transition-colors enabled:hover:bg-[var(--wb-bg-control)] enabled:hover:text-[var(--wb-text-topbar)] disabled:cursor-default disabled:opacity-35">
+              <svg className="h-[0.875rem] w-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2.5 4.5 7 9 11.5" /></svg>
+            </button>
+            <button type="button" aria-label="Go forward" title="Go forward" disabled={!canGoForward} onClick={onGoForward} className="wb-no-drag grid h-[2rem] w-[1.75rem] place-items-center rounded-[0.25rem] border-0 bg-transparent p-0 transition-colors enabled:hover:bg-[var(--wb-bg-control)] enabled:hover:text-[var(--wb-text-topbar)] disabled:cursor-default disabled:opacity-35">
+              <svg className="h-[0.875rem] w-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" viewBox="0 0 14 14" aria-hidden="true"><path d="m5 2.5 4.5 4.5L5 11.5" /></svg>
+            </button>
           </div>
 
           <button
@@ -112,7 +117,7 @@ export function TitleBar({
                 onOpen={setOpenDropdown}
                 onClose={() => setOpenDropdown(null)}
                 onSelectPage={(pageId) => {
-                  if (pageId === "BROWSE") onNavigate("BROWSE");
+                  if (pageId === "DISCOVER") onNavigate("DISCOVERY");
                 }}
                 onSelectSubItem={(_pageId, subItemId) => {
                   setOpenDropdown(null);
@@ -131,7 +136,10 @@ export function TitleBar({
           <WindowControlsGroup
             controls={controls}
             onTrigger={triggerControl}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => {
+              playUiSound("open");
+              setSettingsOpen(true);
+            }}
           />
         </>
       )}
@@ -139,11 +147,16 @@ export function TitleBar({
         <SettingsDialog
           character={character}
           keepTheme={keepTheme}
+          soundsMuted={soundsMuted}
           christmasThemeEnabled={christmasThemeEnabled}
           onChangeCharacter={onChangeCharacter}
           onToggleKeepTheme={onToggleKeepTheme}
+          onToggleSoundsMuted={setSoundsMuted}
           onToggleChristmasTheme={setChristmasThemeEnabled}
-          onClose={() => setSettingsOpen(false)}
+          onClose={() => {
+            playUiSound("close");
+            setSettingsOpen(false);
+          }}
         />
       )}
     </header>

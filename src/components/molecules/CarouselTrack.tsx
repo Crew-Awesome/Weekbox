@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import type { PointerEvent } from "react";
+import type { CarouselCardItem } from "core/types/carousel";
 import { useIsMobile } from "features/display/useIsMobile";
 import type { CarouselSlot } from "features/carousel/useInfiniteCarousel";
 import { SquareCarouselCard } from "components/atoms/SquareCarouselCard";
@@ -7,9 +8,10 @@ import { SquareCarouselCard } from "components/atoms/SquareCarouselCard";
 interface CarouselTrackProps {
   slots: CarouselSlot[];
   onStepToOffset: (offset: number) => void;
+  onSelect: (item: CarouselCardItem) => void;
 }
 
-export function CarouselTrack({ slots, onStepToOffset }: CarouselTrackProps) {
+export function CarouselTrack({ slots, onStepToOffset, onSelect }: CarouselTrackProps) {
   const isMobile = useIsMobile();
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
@@ -42,7 +44,7 @@ export function CarouselTrack({ slots, onStepToOffset }: CarouselTrackProps) {
       }}
       className={`relative w-full overflow-hidden touch-pan-y select-none ${
         isMobile
-          ? "h-[clamp(16rem,58vw,28rem)]"
+          ? "h-[clamp(12rem,55vw,22rem)]"
           : "h-[clamp(10rem,36vw,34rem)]"
       }`}
     >
@@ -57,7 +59,8 @@ export function CarouselTrack({ slots, onStepToOffset }: CarouselTrackProps) {
               swiped.current = false;
               return;
             }
-            onStepToOffset(offset);
+            if (offset === 0) onSelect(item);
+            else onStepToOffset(offset);
           }}
         />
       ))}

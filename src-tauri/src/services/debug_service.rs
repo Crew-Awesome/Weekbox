@@ -40,14 +40,24 @@ pub fn execute_command(app: &AppHandle, raw_input: &str) -> DebugCommandOutput {
         "profiles" => {
             let lines = launcher_service::list_profiles()
                 .into_iter()
-                .map(|p| format!("{} | {} {} | installed={}", p.id, p.engine, p.version, p.installed))
+                .map(|p| {
+                    format!(
+                        "{} | {} {} | installed={}",
+                        p.id, p.engine, p.version, p.installed
+                    )
+                })
                 .collect();
             DebugCommandOutput { ok: true, lines }
         }
         "mods" => {
             let lines = launcher_service::list_mods()
                 .into_iter()
-                .map(|m| format!("{} | {} v{} | enabled={}", m.id, m.name, m.version, m.enabled))
+                .map(|m| {
+                    format!(
+                        "{} | {} v{} | enabled={}",
+                        m.id, m.name, m.version, m.enabled
+                    )
+                })
                 .collect();
             DebugCommandOutput { ok: true, lines }
         }
@@ -55,7 +65,9 @@ pub fn execute_command(app: &AppHandle, raw_input: &str) -> DebugCommandOutput {
             #[cfg(desktop)]
             {
                 use tauri::Manager;
-                if let Some(store) = app.try_state::<crate::services::window_state_service::WindowStateStore>() {
+                if let Some(store) =
+                    app.try_state::<crate::services::window_state_service::WindowStateStore>()
+                {
                     if let Ok(guard) = store.0.lock() {
                         return DebugCommandOutput {
                             ok: true,

@@ -71,12 +71,18 @@ export function useCustomCursor(): CursorState {
       setState((prev) => (prev.visible ? { ...prev, visible: false } : prev));
     };
 
+    const handlePointerOver = (event: PointerEvent) => {
+      if (event.target instanceof HTMLIFrameElement) handleLeave();
+    };
+
     window.addEventListener("pointermove", handleMove, { passive: true });
+    window.addEventListener("pointerover", handlePointerOver, { passive: true });
     document.addEventListener("mouseleave", handleLeave);
     window.addEventListener("blur", handleLeave);
 
     return () => {
       window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerover", handlePointerOver);
       document.removeEventListener("mouseleave", handleLeave);
       window.removeEventListener("blur", handleLeave);
     };

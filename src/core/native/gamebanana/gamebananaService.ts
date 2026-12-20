@@ -9,6 +9,32 @@ export interface BrowseCategorySection {
   items: CarouselCardItem[];
 }
 
+export type GameBananaSort = "ripe" | "new" | "updated";
+
+export interface GameModsPage {
+  mods: CarouselCardItem[];
+  totalCount: number;
+}
+
+export interface GameBananaJamsPage {
+  jams: CarouselCardItem[];
+  totalCount: number;
+}
+
+export interface GameBananaJamDetails {
+  title: string;
+  description: string;
+  state?: string;
+  entryCount: number;
+}
+
+export interface GameBananaJamEntriesPage {
+  entries: CarouselCardItem[];
+  totalCount: number;
+  page: number;
+  perPage: number;
+}
+
 interface FeaturedModDto {
   id: number;
   title: string;
@@ -58,6 +84,10 @@ interface GbModIndexRecord {
 
 interface GbModIndexResponse {
   _aRecords?: GbModIndexRecord[];
+  _aMetadata?: {
+    _nRecordCount?: number;
+    _nPerpage?: number;
+  };
 }
 
 const PERIOD_LABELS: Record<string, string> = {
@@ -124,9 +154,94 @@ async function fetchFeaturedFromWeb(): Promise<CarouselCardItem[]> {
   return items;
 }
 
+async function fetchPopularJamsFromWeb(page: number): Promise<GameBananaJamsPage> {
+  const params = new URLSearchParams({
+    _nPerpage: "50",
+    _nPage: String(Math.max(1, page)),
+    "_aFilters[Generic_Game]": "8694",
+    _sSort: "Generic_MostLiked",
+  });
+  const response = await fetch(
+    `https://gamebanana.com/apiv11/Jam/Index?${params.toString()}`,
+  );
+  if (!response.ok) throw new Error("Could not load GameBanana jams.");
+
+  const payload = (await response.json()) as GbModIndexResponse;
+  const jams = (payload._aRecords ?? []).flatMap((record) => {
+    const firstImg = record._aPreviewMedia?._aImages?.[0];
+    const base = firstImg?._sBaseUrl ?? "";
+    const file =
+      firstImg?._sFile530 || firstImg?._sFile220 || firstImg?._sFile || "";
+    if (!base || !file) return [];
+    return [{
+      id: String(record._idRow),
+      title: record._sName?.trim() || "Untitled",
+      author: record._aSubmitter?._sName?.trim() || "Anonymous",
+      authorAvatar: record._aSubmitter?._sAvatarUrl || undefined,
+      image: `${base}/${file}`,
+      url: `https://gamebanana.com/jams/entries/${record._idRow}`,
+    }];
+  });
+  return {
+    jams,
+    totalCount: payload._aMetadata?._nRecordCount ?? 0,
+  };
+}
+
+async function fetchJamDetailsFromWeb(jamId: number): Promise<GameBananaJamDetails> {
+  const response = await fetch(
+    `https://gamebanana.com/apiv11/Jam/${jamId}/ProfilePage`,
+  );
+  if (!response.ok) throw new Error("Could not load GameBanana jam details.");
+  const payload = (await response.json()) as {
+    _sName?: string;
+    _sDescription?: string;
+    _sText?: string;
+    _sState?: string;
+    _nEntryCount?: number;
+  };
+  return {
+    title: payload._sName?.trim() || "Untitled Jam",
+    description: payload._sText || payload._sDescription || "",
+    state: payload._sState,
+    entryCount: payload._nEntryCount ?? 0,
+  };
+}
+
+async function fetchJamEntriesFromWeb(
+  jamId: number,
+  page: number,
+): Promise<GameBananaJamEntriesPage> {
+  const response = await fetch(
+    `https://gamebanana.com/apiv11/Jam/${jamId}/Entries?_nPage=${Math.max(1, page)}`,
+  );
+  if (!response.ok) throw new Error("Could not load GameBanana jam entries.");
+  const payload = (await response.json()) as GbModIndexResponse;
+  const entries = (payload._aRecords ?? []).map((record) => {
+    const firstImg = record._aPreviewMedia?._aImages?.[0];
+    const base = firstImg?._sBaseUrl ?? "";
+    const file =
+      firstImg?._sFile530 || firstImg?._sFile220 || firstImg?._sFile || "";
+    return {
+      id: String(record._idRow),
+      title: record._sName?.trim() || "Untitled",
+      author: record._aSubmitter?._sName?.trim() || "Anonymous",
+      authorAvatar: record._aSubmitter?._sAvatarUrl || undefined,
+      image: base && file ? `${base}/${file}` : "/src/assets/img/placeholder.jpg",
+      url: record._sProfileUrl || "",
+    };
+  });
+  return {
+    entries,
+    totalCount: payload._aMetadata?._nRecordCount ?? 0,
+    page: Math.max(1, page),
+    perPage: payload._aMetadata?._nPerpage ?? 15,
+  };
+}
+
 async function fetchCategoryFromWeb(
   categoryId: number,
-  limit = 15,
+  limit = 50,
 ): Promise<CarouselCardItem[]> {
   const response = await fetch(
     `https://gamebanana.com/apiv11/Mod/Index?_nPerpage=${limit}&_aFilters[Generic_Category]=${categoryId}`,
@@ -167,6 +282,80 @@ export const gamebananaService = {
     return records.map(mapDtoToCardItem);
   },
 
+  async getPopularJams(page = 1): Promise<GameBananaJamsPage> {
+    if (isTauriRuntime()) {
+      try {
+        const result = await invoke<{
+          jams: FeaturedModDto[];
+          totalCount: number;
+        }>("get_popular_jams_page", { page });
+        return {
+          jams: result.jams.map(mapDtoToCardItem),
+          totalCount: result.totalCount,
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (
+          !message.includes("get_popular_jams_page") ||
+          !message.includes("not found")
+        ) {
+          throw error;
+        }
+      }
+    }
+    return fetchPopularJamsFromWeb(page);
+  },
+
+  async getJamDetails(jamId: string): Promise<GameBananaJamDetails> {
+    const numericId = Number(jamId);
+    if (!Number.isSafeInteger(numericId) || numericId <= 0) {
+      throw new Error("Invalid GameBanana jam ID.");
+    }
+    if (isTauriRuntime()) {
+      try {
+        return await invoke<GameBananaJamDetails>("get_gamebanana_jam_details", {
+          jamId: numericId,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (
+          !message.includes("get_gamebanana_jam_details") ||
+          !message.toLowerCase().includes("not found")
+        ) {
+          throw error;
+        }
+      }
+    }
+    return fetchJamDetailsFromWeb(numericId);
+  },
+
+  async getJamEntries(
+    jamId: string,
+    page = 1,
+  ): Promise<GameBananaJamEntriesPage> {
+    const numericId = Number(jamId);
+    if (!Number.isSafeInteger(numericId) || numericId <= 0) {
+      throw new Error("Invalid GameBanana jam ID.");
+    }
+    if (isTauriRuntime()) {
+      try {
+        return await invoke<GameBananaJamEntriesPage>("get_gamebanana_jam_entries", {
+          jamId: numericId,
+          page,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (
+          !message.includes("get_gamebanana_jam_entries") ||
+          !message.toLowerCase().includes("not found")
+        ) {
+          throw error;
+        }
+      }
+    }
+    return fetchJamEntriesFromWeb(numericId, page);
+  },
+
   async getBrowseSections(): Promise<BrowseCategorySection[]> {
     const iconById = new Map(
       GAMEBANANA_BROWSE_CATEGORIES.map((category) => [category.id, category.icon]),
@@ -190,5 +379,71 @@ export const gamebananaService = {
       icon: iconById.get(section.id),
       items: section.mods.map(mapDtoToCardItem),
     }));
+  },
+
+  async getGameMods(
+    page: number,
+    sort: GameBananaSort,
+    categoryId: number | null,
+    query: string,
+  ): Promise<GameModsPage> {
+    if (isTauriRuntime()) {
+      try {
+        const result = await invoke<{
+          mods: FeaturedModDto[];
+          totalCount: number;
+        }>("get_game_mods", { page, sort, categoryId, query });
+        return {
+          mods: result.mods.map(mapDtoToCardItem),
+          totalCount: result.totalCount,
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.includes("get_game_mods") || !message.includes("not found")) {
+          throw error;
+        }
+      }
+    }
+
+    const params = new URLSearchParams({
+      _nPerpage: "50",
+      _nPage: String(Math.max(1, page)),
+      "_aFilters[Generic_Game]": "8694",
+    });
+    if (sort === "new") params.set("_sSort", "Generic_Newest");
+    if (sort === "updated") params.set("_sSort", "Generic_LatestUpdated");
+    if (categoryId !== null) {
+      params.set("_aFilters[Generic_Category]", String(categoryId));
+    }
+    if (query.trim()) {
+      params.set("_aFilters[Generic_Name]", `contains,${query.trim()}`);
+    }
+
+    const response = await fetch(
+      `https://gamebanana.com/apiv11/Mod/Index?${params.toString()}`,
+    );
+    if (!response.ok) throw new Error("Could not load GameBanana mods.");
+
+    const payload = (await response.json()) as GbModIndexResponse;
+    const mods = (payload._aRecords ?? []).flatMap((record) => {
+      const firstImg = record._aPreviewMedia?._aImages?.[0];
+      const base = firstImg?._sBaseUrl ?? "";
+      const file =
+        firstImg?._sFile530 || firstImg?._sFile220 || firstImg?._sFile || "";
+      if (!base || !file) return [];
+      return [{
+        id: String(record._idRow),
+        title: record._sName?.trim() || "Untitled",
+        author: record._aSubmitter?._sName?.trim() || "Anonymous",
+        authorAvatar: record._aSubmitter?._sAvatarUrl || undefined,
+        image: `${base}/${file}`,
+        url: record._sProfileUrl || "",
+      }];
+    });
+
+    return {
+      mods,
+      totalCount: payload._aMetadata?._nRecordCount ?? 0,
+    };
   },
 };

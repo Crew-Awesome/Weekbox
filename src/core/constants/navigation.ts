@@ -1,7 +1,14 @@
 import type { NavPageSpec } from "core/types/navigation";
 
 export const NAV_PAGES: NavPageSpec[] = [
-  { id: "BROWSE", label: "BROWSE" },
+  {
+    id: "DISCOVER",
+    label: "HOME",
+    items: [
+      { id: "DISCOVERY", label: "DISCOVERY" },
+      { id: "BROWSE", label: "BROWSE" },
+    ],
+  },
   {
     id: "LIBRARY",
     label: "LIBRARY",

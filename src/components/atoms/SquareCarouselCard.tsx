@@ -1,4 +1,6 @@
+import { useEffect, useRef, useState } from "react";
 import type { CarouselCardItem } from "core/types/carousel";
+import { CreatorAvatar } from "components/atoms/CreatorAvatar";
 
 interface SquareCarouselCardProps {
   item: CarouselCardItem;
@@ -12,7 +14,7 @@ function getOffsetClass(offset: -2 | -1 | 0 | 1 | 2, isMobile: boolean): string 
     const mobileClasses: Record<-2 | -1 | 0 | 1 | 2, string> = {
       [-2]: "left-[-6%] z-0 w-[12%] h-[82%] opacity-0 pointer-events-none",
       [-1]: "left-[6%] z-10 w-[12%] h-[82%] opacity-75 hover:opacity-100",
-      [0]: "left-1/2 z-20 w-[76%] h-full opacity-100",
+      [0]: "left-1/2 z-20 w-[88%] aspect-video opacity-100",
       [1]: "left-[94%] z-10 w-[12%] h-[82%] opacity-75 hover:opacity-100",
       [2]: "left-[106%] z-0 w-[12%] h-[82%] opacity-0 pointer-events-none",
     };
@@ -36,13 +38,69 @@ export function SquareCarouselCard({
   onSelect,
 }: SquareCarouselCardProps) {
   const focused = offset === 0;
+  const titleViewportRef = useRef<HTMLSpanElement | null>(null);
+  const titleTextRef = useRef<HTMLSpanElement | null>(null);
+  const [titleOverflow, setTitleOverflow] = useState(0);
+  const [titleHovered, setTitleHovered] = useState(false);
+
+  useEffect(() => {
+    const viewport = titleViewportRef.current;
+    const text = titleTextRef.current;
+    if (!focused || !viewport || !text) {
+      setTitleOverflow(0);
+      return;
+    }
+
+    const measureOverflow = () => {
+      const textWidth = Math.max(text.scrollWidth, text.getBoundingClientRect().width);
+      const overflow = Math.ceil(textWidth - viewport.clientWidth);
+      setTitleOverflow((current) => (current === overflow ? current : overflow));
+    };
+
+    measureOverflow();
+    const observer = new ResizeObserver(measureOverflow);
+    observer.observe(viewport);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, [focused, item.title]);
+
+  useEffect(() => {
+    const text = titleTextRef.current;
+    if (
+      !focused ||
+      !titleHovered ||
+      titleOverflow <= 0 ||
+      !text ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const animation = text.animate(
+      [
+        { transform: "translateX(0)" },
+        { transform: `translateX(-${titleOverflow}px)` },
+      ],
+      {
+        duration: 3500,
+        easing: "ease-in-out",
+        direction: "alternate",
+        iterations: Infinity,
+      },
+    );
+    return () => animation.cancel();
+  }, [focused, titleHovered, titleOverflow]);
 
   return (
     <button
       type="button"
       onClick={onSelect}
+      onMouseEnter={() => setTitleHovered(true)}
+      onMouseLeave={() => setTitleHovered(false)}
+      onFocus={() => setTitleHovered(true)}
+      onBlur={() => setTitleHovered(false)}
       tabIndex={Math.abs(offset) <= 1 ? 0 : -1}
-      className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[0.5rem] border-0 p-0 bg-transparent outline-none focus:outline-none focus-visible:outline-none cursor-pointer transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${getOffsetClass(
+      className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[0.5rem] border-0 p-0 bg-[linear-gradient(135deg,var(--wb-bg-surface),var(--wb-bg-surface-hover))] outline-none focus:outline-none focus-visible:outline-none cursor-pointer transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${getOffsetClass(
         offset,
         isMobile,
       )}`}
@@ -66,30 +124,27 @@ export function SquareCarouselCard({
             </span>
           )}
           <div className="absolute bottom-[clamp(0.75rem,2vw,1.5rem)] left-[clamp(1rem,2.2vw,1.75rem)] right-[clamp(1rem,2.2vw,1.75rem)] flex flex-col items-start gap-0 text-left pointer-events-none">
-            <span className="inline-block max-w-full px-[0.875rem] py-[0.375rem] rounded-none bg-[var(--wb-bg-surface)]/90 uppercase text-[clamp(1.25rem,3vw,2.25rem)] leading-[1.1] font-normal tracking-[0.04em] text-[var(--wb-text-topbar)] truncate">
-              {item.title}
+            <span className="inline-block max-w-full px-[0.875rem] py-[0.375rem] rounded-none bg-[var(--wb-bg-surface)]/90 uppercase text-[clamp(1.25rem,3vw,2.25rem)] leading-[1.1] font-normal tracking-[0.04em] text-[var(--wb-text-topbar)]">
+              <span
+                ref={titleViewportRef}
+                className="block max-w-full overflow-hidden"
+              >
+                <span
+                  ref={titleTextRef}
+                  className="inline-block w-max whitespace-nowrap"
+                >
+                  {item.title}
+                </span>
+              </span>
             </span>
             {item.author && (
               <div className="inline-flex items-center max-w-full gap-[0.5rem] px-[0.5rem] py-[0.1875rem] rounded-none bg-[var(--wb-bg-surface)]/90 text-[var(--wb-text-dropdown)]">
-                {item.authorAvatar ? (
-                  <img
-                    src={item.authorAvatar}
-                    alt=""
-                    draggable={false}
-                    aria-hidden="true"
-                    className="block flex-none w-[clamp(1rem,1.8vw,1.375rem)] h-[clamp(1rem,1.8vw,1.375rem)] rounded-full object-cover pointer-events-none"
-                  />
-                ) : (
-                  <svg
-                    className="block flex-none w-[clamp(1rem,1.8vw,1.375rem)] h-[clamp(1rem,1.8vw,1.375rem)] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.6px]"
-                    viewBox="0 0 16 16"
-                    aria-hidden="true"
-                  >
-                    <circle cx="8" cy="5.5" r="2.75" />
-                    <path d="M3 13.5c0-2.5 2.2-4 5-4s5 1.5 5 4" />
-                  </svg>
-                )}
-                <span className="text-[clamp(0.9375rem,1.6vw,1.25rem)] leading-none font-normal truncate translate-y-[0.125rem]">
+                <CreatorAvatar
+                  key={item.authorAvatar ?? "creator-fallback"}
+                  src={item.authorAvatar}
+                  className="block flex-none w-[clamp(1rem,1.8vw,1.375rem)] h-[clamp(1rem,1.8vw,1.375rem)]"
+                />
+                <span className="wb-media-card-author-name text-[clamp(0.9375rem,1.6vw,1.25rem)] leading-none font-normal truncate translate-y-[0.125rem] [-webkit-text-stroke:0.045rem_#000] [paint-order:stroke_fill]">
                   {item.author}
                 </span>
               </div>

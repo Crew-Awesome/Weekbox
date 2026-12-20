@@ -1,5 +1,7 @@
 import { BrowseMobileToolbar } from "features/browse/BrowseMobileToolbar";
+import { BrowseAllView } from "features/browse/BrowseAllView";
 import { BrowseView } from "features/browse/BrowseView";
+import { ModDetailsView } from "features/browse/ModDetailsView";
 import { useBrowseState } from "features/browse/useBrowseState";
 import { EventsView } from "features/community/events/EventsView";
 import { NewsView } from "features/community/news/NewsView";
@@ -11,16 +13,24 @@ import { AppShell } from "components/templates/AppShell";
 
 export function AppRouter() {
   const isMobile = useIsMobile();
-  const { route, activePage, activeSubItem, navigate } = useAppNavigation();
+  const {
+    route,
+    modId,
+    activePage,
+    activeSubItem,
+    navigate,
+    canGoBack,
+    canGoForward,
+    goBack,
+    goForward,
+  } = useAppNavigation();
   const browseState = useBrowseState();
 
   const mobileToolbar =
     isMobile && route === "BROWSE" ? (
       <BrowseMobileToolbar
         query={browseState.query}
-        selectedFilter={browseState.selectedFilter}
         onQueryChange={browseState.setQuery}
-        onSelectFilter={browseState.setSelectedFilter}
       />
     ) : undefined;
 
@@ -30,8 +40,23 @@ export function AppRouter() {
       activeSubItem={activeSubItem}
       mobileToolbar={mobileToolbar}
       onNavigate={navigate}
+      canGoBack={canGoBack}
+      canGoForward={canGoForward}
+      onGoBack={goBack}
+      onGoForward={goForward}
     >
-      {route === "MODS" ? (
+      {route === "BROWSE" ? (
+        <BrowseAllView
+          query={browseState.query}
+          selectedFilter={browseState.selectedFilter}
+          onQueryChange={browseState.setQuery}
+          onSelectFilter={browseState.setSelectedFilter}
+          onSelectMod={(modId) => {
+            if (!Number.isSafeInteger(modId) || modId <= 0) return;
+            navigate("MOD_DETAILS", modId);
+          }}
+        />
+      ) : route === "MODS" ? (
         <ModsView />
       ) : route === "ENGINES" ? (
         <EnginesView />
@@ -39,14 +64,17 @@ export function AppRouter() {
         <NewsView />
       ) : route === "EVENTS" ? (
         <EventsView />
-      ) : (
+      ) : route === "DISCOVERY" ? (
         <BrowseView
-          query={browseState.query}
-          selectedFilter={browseState.selectedFilter}
-          onQueryChange={browseState.setQuery}
-          onSelectFilter={browseState.setSelectedFilter}
+          onNavigateBrowse={() => navigate("BROWSE")}
+          onSelectMod={(modId) => {
+            if (!Number.isSafeInteger(modId) || modId <= 0) return;
+            navigate("MOD_DETAILS", modId);
+          }}
         />
-      )}
+      ) : route === "MOD_DETAILS" && modId ? (
+        <ModDetailsView modId={modId} />
+      ) : null}
     </AppShell>
   );
 }

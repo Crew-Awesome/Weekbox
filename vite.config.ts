@@ -20,6 +20,13 @@ export default defineConfig(async () => ({
     port: 1420,
     strictPort: true,
     host: host || false,
+    proxy: {
+      "/events-api": {
+        target: "https://weekbox-events-api.lefehanims.workers.dev",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/events-api/, "/api/v1"),
+      },
+    },
     hmr: host
       ? {
           protocol: "ws",

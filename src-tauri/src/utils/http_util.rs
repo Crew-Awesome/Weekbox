@@ -1,5 +1,5 @@
-use std::time::Duration;
 use reqwest::Client;
+use std::time::Duration;
 
 pub fn build_http_client() -> Result<Client, String> {
     Client::builder()

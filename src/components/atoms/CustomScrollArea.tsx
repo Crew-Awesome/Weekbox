@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 
 interface ScrollMetrics {
@@ -10,6 +10,7 @@ interface ScrollMetrics {
 interface CustomScrollAreaProps {
   children: ReactNode;
   viewportClassName?: string;
+  onViewportReady?: (viewport: HTMLDivElement | null) => void;
 }
 
 const INITIAL_METRICS: ScrollMetrics = {
@@ -21,11 +22,19 @@ const INITIAL_METRICS: ScrollMetrics = {
 export function CustomScrollArea({
   children,
   viewportClassName = "",
+  onViewportReady,
 }: CustomScrollAreaProps) {
-  const viewportRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
   const dragStart = useRef<{ y: number; scrollTop: number } | null>(null);
   const viewportId = useId();
   const [metrics, setMetrics] = useState(INITIAL_METRICS);
+  const assignViewportRef = useCallback(
+    (viewport: HTMLDivElement | null) => {
+      viewportRef.current = viewport;
+      onViewportReady?.(viewport);
+    },
+    [onViewportReady],
+  );
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -103,15 +112,15 @@ export function CustomScrollArea({
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1">
       <div
-        ref={viewportRef}
+        ref={assignViewportRef}
         id={viewportId}
-        className={`wb-hide-native-scrollbar flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto ${viewportClassName}`}
+        className={`wb-hide-native-scrollbar wb-mobile-hide-y-scrollbar flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain ${viewportClassName}`}
       >
         {children}
       </div>
       {hasOverflow && (
         <div
-          className="absolute inset-y-0 right-0 z-30 flex w-[0.75rem] justify-center py-[0.125rem]"
+          className="wb-custom-scrollbar absolute inset-y-0 right-0 z-30 flex w-[0.75rem] justify-center py-[0.125rem]"
           onPointerDown={handleTrackPointerDown}
         >
           <div

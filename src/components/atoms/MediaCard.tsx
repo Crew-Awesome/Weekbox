@@ -1,4 +1,6 @@
+import { useEffect, useRef, useState } from "react";
 import type { CarouselCardItem } from "core/types/carousel";
+import { CreatorAvatar } from "components/atoms/CreatorAvatar";
 
 interface MediaCardProps {
   item: CarouselCardItem;
@@ -13,12 +15,66 @@ export function MediaCard({
   layout = "row",
   onSelect,
 }: MediaCardProps) {
+  const titleViewportRef = useRef<HTMLSpanElement | null>(null);
+  const titleTextRef = useRef<HTMLSpanElement | null>(null);
+  const [titleOverflow, setTitleOverflow] = useState(0);
+  const [titleHovered, setTitleHovered] = useState(false);
+
+  useEffect(() => {
+    const viewport = titleViewportRef.current;
+    const text = titleTextRef.current;
+    if (!viewport || !text) return;
+
+    const measureOverflow = () => {
+      const textWidth = Math.max(text.scrollWidth, text.getBoundingClientRect().width);
+      const overflow = Math.ceil(textWidth - viewport.clientWidth);
+      setTitleOverflow((current) => (current === overflow ? current : overflow));
+    };
+
+    measureOverflow();
+    const observer = new ResizeObserver(measureOverflow);
+    observer.observe(viewport);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, [item.title]);
+
+  useEffect(() => {
+    const text = titleTextRef.current;
+    if (
+      !titleHovered ||
+      titleOverflow <= 0 ||
+      !text ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const animation = text.animate(
+      [
+        { transform: "translateX(0)" },
+        { transform: `translateX(-${titleOverflow}px)` },
+      ],
+      {
+        duration: 3500,
+        easing: "ease-in-out",
+        direction: "alternate",
+        iterations: Infinity,
+      },
+    );
+
+    return () => animation.cancel();
+  }, [titleHovered, titleOverflow]);
+
   return (
     <button
       type="button"
       onClick={() => onSelect?.(item)}
+      onMouseEnter={() => setTitleHovered(true)}
+      onMouseLeave={() => setTitleHovered(false)}
+      onFocus={() => setTitleHovered(true)}
+      onBlur={() => setTitleHovered(false)}
       style={layout === "row" && widthPx ? { width: `${widthPx}px` } : undefined}
-      className={`group relative aspect-video overflow-hidden border-0 p-0 rounded-[0.5rem] bg-transparent cursor-pointer ${
+      className={`group relative aspect-video overflow-hidden border-0 p-0 rounded-[0.5rem] bg-[linear-gradient(135deg,var(--wb-bg-surface),var(--wb-bg-surface-hover))] cursor-pointer ${
         layout === "grid"
           ? "w-full min-w-0"
           : "flex-none w-[clamp(14rem,62vw,20rem)] sm:w-[clamp(15rem,28vw,21rem)]"
@@ -38,20 +94,27 @@ export function MediaCard({
         aria-hidden="true"
       />
       <div className="absolute z-10 bottom-[0.625rem] left-[0.875rem] right-[0.875rem] flex flex-col gap-[0.25rem] text-left pointer-events-none">
-        <span className="wb-media-card-title uppercase text-[clamp(1rem,1.8vw,1.375rem)] leading-[1.1] font-normal tracking-[0.04em] text-[var(--wb-text-topbar)] [-webkit-text-stroke:0.099rem_#000000] [paint-order:stroke_fill] truncate">
-          {item.title}
+        <span className="wb-media-card-title block w-full overflow-hidden uppercase text-[clamp(1rem,1.8vw,1.375rem)] leading-[1.1] font-normal tracking-[0.04em] text-[var(--wb-text-topbar)] [-webkit-text-stroke:0.099rem_#000000] [paint-order:stroke_fill]">
+          <span
+            ref={titleViewportRef}
+            className="block w-full overflow-hidden"
+          >
+            <span
+              ref={titleTextRef}
+              className="wb-media-card-title-text inline-block w-max whitespace-nowrap"
+            >
+              {item.title}
+            </span>
+          </span>
         </span>
         {item.author && (
           <div className="wb-media-card-author flex items-center gap-[0.375rem] text-[var(--wb-text-dropdown)]">
-            <svg
-              className="block flex-none w-[0.9375rem] h-[0.9375rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.6px]"
-              viewBox="0 0 16 16"
-              aria-hidden="true"
-            >
-              <circle cx="8" cy="5.5" r="2.75" />
-              <path d="M3 13.5c0-2.5 2.2-4 5-4s5 1.5 5 4" />
-            </svg>
-            <span className="text-[0.875rem] leading-none font-normal truncate translate-y-[0.09375rem]">
+            <CreatorAvatar
+              key={item.authorAvatar ?? "creator-fallback"}
+              src={item.authorAvatar}
+              className="block flex-none w-[0.9375rem] h-[0.9375rem]"
+            />
+            <span className="wb-media-card-author-name text-[0.875rem] leading-none font-normal truncate translate-y-[0.09375rem] [-webkit-text-stroke:0.035rem_#000] [paint-order:stroke_fill]">
               {item.author}
             </span>
           </div>

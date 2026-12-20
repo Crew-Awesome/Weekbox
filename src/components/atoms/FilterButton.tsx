@@ -1,9 +1,10 @@
 interface FilterButtonProps {
   open: boolean;
+  label?: string;
   onClick: () => void;
 }
 
-export function FilterButton({ open, onClick }: FilterButtonProps) {
+export function FilterButton({ open, label = "Filters", onClick }: FilterButtonProps) {
   return (
     <button
       type="button"
@@ -17,7 +18,7 @@ export function FilterButton({ open, onClick }: FilterButtonProps) {
       }`}
     >
       <span className="inline-flex items-center leading-none translate-y-[0.125rem]">
-        Filters
+        {label}
       </span>
       <svg
         className="block flex-none w-[1.25rem] h-[1.25rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.8px]"

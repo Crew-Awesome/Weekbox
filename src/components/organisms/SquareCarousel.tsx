@@ -4,9 +4,10 @@ import { CarouselTrack } from "components/molecules/CarouselTrack";
 
 interface SquareCarouselProps {
   items: CarouselCardItem[];
+  onSelect: (item: CarouselCardItem) => void;
 }
 
-export function SquareCarousel({ items }: SquareCarouselProps) {
+export function SquareCarousel({ items, onSelect }: SquareCarouselProps) {
   const { slots, stepToOffset, setPaused } = useInfiniteCarousel(items);
 
   return (
@@ -16,7 +17,7 @@ export function SquareCarousel({ items }: SquareCarouselProps) {
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <CarouselTrack slots={slots} onStepToOffset={stepToOffset} />
+      <CarouselTrack slots={slots} onStepToOffset={stepToOffset} onSelect={onSelect} />
     </section>
   );
 }

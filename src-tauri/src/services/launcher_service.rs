@@ -27,14 +27,12 @@ pub fn list_profiles() -> Vec<EngineProfile> {
 }
 
 pub fn list_mods() -> Vec<ModEntry> {
-    vec![
-        ModEntry {
-            id: String::from("week-template"),
-            name: String::from("Starter Mod Pack"),
-            version: String::from("1.0.0"),
-            enabled: true,
-        },
-    ]
+    vec![ModEntry {
+        id: String::from("week-template"),
+        name: String::from("Starter Mod Pack"),
+        version: String::from("1.0.0"),
+        enabled: true,
+    }]
 }
 
 pub fn launch_by_id(profile_id: &str) -> LaunchResult {
@@ -46,7 +44,10 @@ pub fn launch_by_id(profile_id: &str) -> LaunchResult {
         },
         Some(profile) => LaunchResult {
             success: false,
-            message: format!("{} ({}) is not installed yet", profile.name, profile.version),
+            message: format!(
+                "{} ({}) is not installed yet",
+                profile.name, profile.version
+            ),
         },
         None => LaunchResult {
             success: false,

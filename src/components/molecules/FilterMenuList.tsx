@@ -4,6 +4,7 @@ import type { FilterMenuOption } from "core/types/filter";
 interface FilterMenuListProps {
   options: FilterMenuOption[];
   selectedId: string | null;
+  selectedIds?: string[];
   onSelect: (option: FilterMenuOption) => void;
   depth?: number;
 }
@@ -11,6 +12,7 @@ interface FilterMenuListProps {
 export function FilterMenuList({
   options,
   selectedId,
+  selectedIds,
   onSelect,
   depth = 0,
 }: FilterMenuListProps) {
@@ -28,7 +30,9 @@ export function FilterMenuList({
       {options.map((option) => {
         const hasChildren = Boolean(option.children && option.children.length > 0);
         const isOpen = openId === option.id;
-        const isSelected = selectedId === option.id;
+        const isSelected = selectedIds
+          ? selectedIds.includes(option.id)
+          : selectedId === option.id;
 
         return (
           <div
@@ -59,8 +63,16 @@ export function FilterMenuList({
                   : "text-[var(--wb-text-dropdown)] hover:bg-[var(--wb-bg-surface-hover)] hover:text-[var(--wb-text-topbar)]"
               }`}
             >
-              <span className="leading-none translate-y-[0.09375rem]">
-                {option.label}
+              <span className="flex min-w-0 items-center gap-[0.5rem] leading-none translate-y-[0.09375rem]">
+                {option.icon && (
+                  <img
+                    src={option.icon}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-[1rem] w-[1rem] flex-none object-contain"
+                  />
+                )}
+                <span className="truncate">{option.label}</span>
               </span>
               {hasChildren && (
                 <svg
@@ -77,6 +89,7 @@ export function FilterMenuList({
               <FilterMenuList
                 options={option.children}
                 selectedId={selectedId}
+                selectedIds={selectedIds}
                 onSelect={onSelect}
                 depth={depth + 1}
               />

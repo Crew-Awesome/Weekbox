@@ -6,12 +6,16 @@ import { FilterMenuList } from "components/molecules/FilterMenuList";
 interface FilterDropdownProps {
   options: FilterMenuOption[];
   selectedId: string | null;
+  selectedIds?: string[];
+  buttonLabel?: string;
   onSelect: (option: FilterMenuOption) => void;
 }
 
 export function FilterDropdown({
   options,
   selectedId,
+  selectedIds,
+  buttonLabel,
   onSelect,
 }: FilterDropdownProps) {
   const [open, setOpen] = useState(false);
@@ -47,11 +51,16 @@ export function FilterDropdown({
 
   return (
     <div ref={containerRef} className="relative flex-none ml-auto">
-      <FilterButton open={open} onClick={() => setOpen((prev) => !prev)} />
+      <FilterButton
+        open={open}
+        label={buttonLabel}
+        onClick={() => setOpen((prev) => !prev)}
+      />
       {open && (
         <FilterMenuList
           options={options}
           selectedId={selectedId}
+          selectedIds={selectedIds}
           onSelect={(option) => {
             onSelect(option);
             setOpen(false);

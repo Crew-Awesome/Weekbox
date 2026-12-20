@@ -9,8 +9,19 @@ const FALLBACK_FEATURED: CarouselCardItem[] = [
   { id: "item-3", title: "Title", author: "Anonymous", image: placeholderImg },
 ];
 
+function shuffleItems<T>(items: readonly T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 export function useFeaturedMods(): CarouselCardItem[] {
-  const [items, setItems] = useState<CarouselCardItem[]>(FALLBACK_FEATURED);
+  const [items, setItems] = useState<CarouselCardItem[]>(() =>
+    shuffleItems(FALLBACK_FEATURED),
+  );
 
   useEffect(() => {
     let active = true;
@@ -19,7 +30,7 @@ export function useFeaturedMods(): CarouselCardItem[] {
       .getFeaturedMods()
       .then((mods) => {
         if (active && mods.length > 0) {
-          setItems(mods);
+          setItems(shuffleItems(mods));
         }
       })
       .catch(() => {});

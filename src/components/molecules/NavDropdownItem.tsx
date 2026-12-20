@@ -28,7 +28,7 @@ export function NavDropdownItem({
   const dropdownPosition =
     dropdownDirection === "up"
       ? "bottom-full left-1/2 -translate-x-1/2 rounded-t-[0.375rem] rounded-b-none"
-      : "top-full left-0 rounded-b-[0.375rem]";
+      : "top-full left-[0.5rem] max-[420px]:left-[0.25rem] rounded-b-[0.375rem]";
 
   return (
     <div

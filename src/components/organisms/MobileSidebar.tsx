@@ -28,9 +28,27 @@ export function MobileSidebar({
   onClose,
   onNavigate,
 }: MobileSidebarProps) {
+  const [mounted, setMounted] = useState(open);
+  const [shown, setShown] = useState(false);
   const [expandedGroup, setExpandedGroup] = useState<NavPageId | null>(
-    activePage === "BROWSE" ? null : activePage,
+    activePage === "DISCOVER" ? "DISCOVER" : activePage,
   );
+
+  useEffect(() => {
+    let frame = 0;
+    let timeout = 0;
+    if (open) {
+      setMounted(true);
+      frame = window.requestAnimationFrame(() => setShown(true));
+    } else {
+      setShown(false);
+      timeout = window.setTimeout(() => setMounted(false), 260);
+    }
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timeout);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -41,17 +59,21 @@ export function MobileSidebar({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   return (
-    <div className="fixed inset-0 z-[120] flex" style={characterStyle}>
+    <div
+      className={`fixed inset-0 z-[120] flex transition-opacity duration-[250ms] ${shown ? "opacity-100" : "opacity-0"} ${open ? "" : "pointer-events-none"}`}
+      style={characterStyle}
+      aria-hidden={!open}
+    >
       <div
-        className="fixed inset-0 bg-black/50"
+        className={`fixed inset-0 bg-black/50 transition-opacity duration-[250ms] ${shown ? "opacity-100" : "opacity-0"}`}
         aria-hidden="true"
         onClick={onClose}
       />
       <aside
-        className="relative z-[130] flex flex-col w-[min(18rem,82vw)] h-full pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] bg-[var(--wb-bg-titlebar)] text-[var(--wb-text-topbar)] transition-colors duration-500"
+        className={`relative z-[130] flex flex-col w-[min(18rem,82vw)] h-full pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] bg-[var(--wb-bg-titlebar)] text-[var(--wb-text-topbar)] transition-[transform,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${shown ? "translate-x-0" : "-translate-x-full"}`}
         aria-label="WeekBox navigation sidebar"
       >
         <div className="flex items-center justify-between gap-[0.75rem] px-[1rem] h-[3.75rem]">
@@ -94,7 +116,7 @@ export function MobileSidebar({
         </div>
 
         <nav
-          className="flex flex-col flex-1 gap-[0.375rem] p-[0.75rem] overflow-y-auto"
+          className="wb-mobile-hide-y-scrollbar flex flex-col flex-1 gap-[0.375rem] p-[0.75rem] overflow-y-auto"
           aria-label="Mobile navigation"
         >
           {NAV_PAGES.map((page) => (
@@ -108,8 +130,8 @@ export function MobileSidebar({
                 setExpandedGroup((prev) => (prev === id ? null : id))
               }
               onSelectPage={(pageId) => {
-                if (pageId === "BROWSE") {
-                  onNavigate("BROWSE");
+                if (pageId === "DISCOVER") {
+                  onNavigate("DISCOVERY");
                   onClose();
                 }
               }}
