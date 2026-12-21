@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { enqueueDownload } from "core/native/downloads/downloadService";
@@ -33,6 +33,8 @@ import {
   type LibraryMod,
 } from "core/native/library/libraryService";
 import { MarkdownText } from "components/atoms/MarkdownText";
+import { UiIcon } from "components/atoms/UiIcon";
+import { useAnchoredMenu } from "components/molecules/useAnchoredMenu";
 
 type Workflow = "add" | "import" | null;
 
@@ -80,7 +82,7 @@ function Icon({
 }
 
 function MenuActionIcon({ action }: { action: string }) {
-  const common = "h-4 w-4 flex-none";
+  const common = "h-[1.125rem] w-[1.125rem] flex-none";
   if (action === "launch")
     return (
       <svg
@@ -149,19 +151,7 @@ function MenuActionIcon({ action }: { action: string }) {
       </svg>
     );
   if (action === "folder")
-    return (
-      <svg
-        className={common}
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M1.8 4.2A1.2 1.2 0 0 1 3 3h3l1.3 1.5H13a1.2 1.2 0 0 1 1.2 1.2v6.1A1.2 1.2 0 0 1 13 13H3a1.2 1.2 0 0 1-1.2-1.2V4.2Z" />
-      </svg>
-    );
+    return <UiIcon name="folder" className={common} />;
   if (action === "notes")
     return (
       <svg
@@ -192,6 +182,90 @@ function MenuActionIcon({ action }: { action: string }) {
   );
 }
 
+function EngineInstanceContextMenu({
+  instance,
+  open,
+  running,
+  onToggle,
+  onAction,
+}: {
+  instance: EngineInstance;
+  open: boolean;
+  running: boolean;
+  onToggle: () => void;
+  onAction: (action: string, instance: EngineInstance) => void;
+}) {
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuStyle = useAnchoredMenu({ open, anchorRef, menuRef, align: "end" });
+  const actions = [
+    [running ? "stop" : "launch", running ? "Stop" : "Launch"],
+    ...(instance.missing ? [["repair", "Locate installation"]] : []),
+    ["rename", "Rename"],
+    ["icon", "Change icon"],
+    ["duplicate", "Duplicate"],
+    ["folder", "Open folder"],
+    ["notes", "Release notes"],
+    ["uninstall", "Uninstall"],
+  ];
+
+  return (
+    <>
+      <button
+        ref={anchorRef}
+        type="button"
+        aria-label={`Manage ${instance.name}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(event) => {
+          event.stopPropagation();
+          onToggle();
+        }}
+        className={`${buttonClass(true)} px-[0.5rem]`}
+      >
+        <svg
+          className="h-5 w-5"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <circle cx="4" cy="10" r="1.4" />
+          <circle cx="10" cy="10" r="1.4" />
+          <circle cx="16" cy="10" r="1.4" />
+        </svg>
+      </button>
+      {open && (
+        <div
+          ref={menuRef}
+          style={menuStyle}
+          role="menu"
+          className="z-20 flex w-[12rem] flex-col overflow-y-auto rounded-[0.5rem] bg-[var(--wb-bg-surface-hover)] p-[0.25rem]"
+        >
+          {actions.map(([action, label]) => (
+            <button
+              type="button"
+              role="menuitem"
+              key={action}
+              disabled={
+                (action === "notes" && !instance.releaseNotesUrl) ||
+                (action === "launch" && instance.missing)
+              }
+              onClick={(event) => {
+                event.stopPropagation();
+                onAction(action, instance);
+              }}
+              className={`flex items-center gap-[0.625rem] rounded-[0.375rem] px-[0.625rem] py-[0.5rem] text-left text-[0.8125rem] disabled:opacity-40 ${action === "uninstall" ? "text-[var(--wb-danger)] hover:bg-[var(--wb-bg-surface-active)]" : "text-[var(--wb-text-primary)] hover:bg-[var(--wb-bg-surface-active)]"}`}
+            >
+              <MenuActionIcon action={action} />
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 function ThemedChoice({
   label,
   value,
@@ -204,11 +278,15 @@ function ThemedChoice({
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuStyle = useAnchoredMenu({ open, anchorRef, menuRef });
   const selected = options.find((item) => item.value === value)?.label ?? value;
   return (
     <div className="relative flex flex-col gap-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]">
       <span>{label}</span>
       <button
+        ref={anchorRef}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -220,9 +298,11 @@ function ThemedChoice({
       </button>
       {open && (
         <div
+          ref={menuRef}
+          style={menuStyle}
           role="listbox"
           aria-label={label}
-          className="absolute left-0 right-0 top-full z-30 mt-[0.2rem] max-h-[12rem] overflow-y-auto rounded-[0.375rem] bg-[var(--wb-bg-surface-hover)] p-[0.25rem] shadow-lg"
+          className="z-30 flex w-[min(100%,calc(100vw-1rem))] flex-col overflow-y-auto rounded-[0.375rem] bg-[var(--wb-bg-surface-hover)] p-[0.25rem] shadow-lg"
         >
           {options.map((item) => (
             <button
@@ -245,14 +325,80 @@ function ThemedChoice({
   );
 }
 
+function EngineFamilyPicker({
+  families,
+  value,
+  onChange,
+}: {
+  families: EngineFamily[];
+  value: EngineFamily;
+  onChange: (family: EngineFamily) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuStyle = useAnchoredMenu({ open, anchorRef, menuRef });
+  return (
+    <div className="relative flex flex-col gap-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]">
+      <span>Engine family</span>
+      <button
+        ref={anchorRef}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        className="flex min-h-[2.5rem] items-center gap-[0.625rem] rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.625rem] text-left text-[0.8125rem] text-[var(--wb-text-primary)] transition-colors hover:bg-[var(--wb-bg-surface-hover)]"
+      >
+        <Icon src={engineIcon(value.icon)} name={value.name} size="h-6 w-6" />
+        <span className="min-w-0 flex-1 truncate">{value.name}</span>
+        <span aria-hidden="true" className="text-[var(--wb-text-muted)]">
+          ▾
+        </span>
+      </button>
+      {open && (
+        <div
+          ref={menuRef}
+          style={menuStyle}
+          role="listbox"
+          aria-label="Engine family"
+          className="wb-mobile-hide-y-scrollbar z-40 flex w-[min(100%,calc(100vw-1rem))] flex-col overflow-y-auto rounded-[0.375rem] bg-[var(--wb-bg-surface-hover)] p-[0.25rem]"
+        >
+          {families.map((family) => (
+            <button
+              key={family.id}
+              type="button"
+              role="option"
+              aria-selected={family.id === value.id}
+              onClick={() => {
+                onChange(family);
+                setOpen(false);
+              }}
+              className={`flex w-full items-center gap-[0.5rem] rounded-[0.25rem] px-[0.5rem] py-[0.375rem] text-left text-[0.75rem] transition-colors ${family.id === value.id ? "bg-[var(--wb-bg-surface-active)] text-[var(--wb-accent)]" : "text-[var(--wb-text-primary)] hover:bg-[var(--wb-bg-surface-active)]"}`}
+            >
+              <Icon
+                src={engineIcon(family.icon)}
+                name={family.name}
+                size="h-6 w-6"
+              />
+              <span className="truncate">{family.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AddEngineDialog({
   families,
   onClose,
   onInstalled,
+  onImportCustom,
 }: {
   families: EngineFamily[];
   onClose: () => void;
   onInstalled: () => void;
+  onImportCustom: () => void;
 }) {
   const [family, setFamily] = useState<EngineFamily | undefined>(families[0]);
   const [releases, setReleases] = useState<EngineRelease[]>([]);
@@ -441,7 +587,13 @@ function AddEngineDialog({
               <button
                 type="button"
                 key={item.id}
-                onClick={() => setFamily(item)}
+                onClick={() => {
+                  if (item.id === "custom") {
+                    onImportCustom();
+                    return;
+                  }
+                  setFamily(item);
+                }}
                 className={`flex min-w-[9rem] items-center gap-[0.625rem] rounded-[0.375rem] px-[0.625rem] py-[0.5rem] text-left text-[0.8125rem] transition-colors sm:min-w-0 ${family?.id === item.id ? "bg-[var(--wb-bg-surface-active)] text-[var(--wb-accent)]" : "text-[var(--wb-text-primary)] hover:bg-[var(--wb-bg-surface-hover)]"}`}
               >
                 <Icon
@@ -478,19 +630,6 @@ function AddEngineDialog({
                   <h3 className="font-[var(--wb-font-primary)] text-[1.125rem] uppercase">
                     {family.name}
                   </h3>
-                  {family.id === "vslice" && family.sourceUrl && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void openUrl(family.sourceUrl!).catch(
-                          (reason: unknown) => setError(String(reason)),
-                        )
-                      }
-                      className="mt-[0.125rem] text-[0.6875rem] text-[var(--wb-accent)]"
-                    >
-                      Official itch.io downloads
-                    </button>
-                  )}
                 </div>
               </div>
               {selected ? (
@@ -714,6 +853,7 @@ function ImportEngineDialog({
   const [executable, setExecutable] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
+  const [archive, setArchive] = useState(false);
   const selectFolder = async () => {
     const selected = await open({
       directory: true,
@@ -722,12 +862,13 @@ function ImportEngineDialog({
     });
     if (!selected || Array.isArray(selected)) return;
     setPath(selected);
+    setArchive(false);
     setError(null);
     try {
       const result = await inspectEngineFolder(selected);
       setInspection(result);
       setName(result.path);
-      setExecutable(result.executables[0]);
+      setExecutable(result.executables.length === 1 ? result.executables[0] : "");
       if (result.familyId)
         setFamily(
           families.find((item) => item.id === result.familyId) ?? family,
@@ -738,22 +879,78 @@ function ImportEngineDialog({
       setError(reason instanceof Error ? reason.message : String(reason));
     }
   };
+  const selectArchive = async () => {
+    const selected = await open({
+      multiple: false,
+      title: "Choose an engine archive",
+      filters: [
+        { name: "Engine archives", extensions: ["zip", "7z", "rar", "tar", "gz"] },
+      ],
+    });
+    if (!selected || Array.isArray(selected)) return;
+    const fileName = selected.split(/[\\/]/).pop() ?? "Imported Engine";
+    const baseName = fileName.replace(/\.(?:tar\.gz|tgz|zip|7z|rar|gz)$/i, "");
+    const normalizedName = baseName
+      .normalize("NFKD")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim()
+      .toLocaleLowerCase();
+    const detectedFamily = families.find((item) => {
+      if (item.id === "custom") return false;
+      const familyName = item.name
+        .normalize("NFKD")
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
+        .trim()
+        .toLocaleLowerCase();
+      return (
+        normalizedName.includes(item.id.toLocaleLowerCase()) ||
+        (familyName.length > 4 && normalizedName.includes(familyName))
+      );
+    });
+    const detectedVersion =
+      baseName.match(/(?:^|[^\d])v?(\d+\.\d+(?:\.\d+)?)(?:$|[^\d])/i)?.[1];
+    setPath(selected);
+    setArchive(true);
+    setInspection(null);
+    setName(baseName);
+    setExecutable("");
+    setVersion(detectedVersion ?? "Local");
+    if (detectedFamily) setFamily(detectedFamily);
+    setError(null);
+  };
   const submit = async () => {
-    if (!path || !executable) return;
+    if (!path || (!archive && !executable)) return;
     setWorking(true);
     setError(null);
     try {
-      await importEngineFolder({
-        sourcePath: path,
-        familyId: family.id,
-        familyName: family.name,
-        name: name.trim(),
-        version: version.trim() || "Local",
-        executable,
-        icon: family.icon,
-        copyIntoLibrary: true,
-        modDirectories: inspection?.modDirectories ?? [],
-      });
+      if (archive) {
+        await enqueueDownload({
+          kind: "engine",
+          name: name.trim(),
+          url: "",
+          localPath: path,
+          fileName: path.split(/[\\/]/).pop(),
+          engine: {
+            familyId: family.id,
+            familyName: family.name,
+            instanceName: name.trim(),
+            version: version.trim() || "Local",
+            icon: family.icon,
+          },
+        });
+      } else {
+        await importEngineFolder({
+          sourcePath: path,
+          familyId: family.id,
+          familyName: family.name,
+          name: name.trim(),
+          version: version.trim() || "Local",
+          executable,
+          icon: family.icon,
+          copyIntoLibrary: true,
+          modDirectories: inspection?.modDirectories ?? [],
+        });
+      }
       onImported();
       onClose();
     } catch (reason) {
@@ -783,35 +980,34 @@ function ImportEngineDialog({
           >
             Import engine
           </h2>
-          <button type="button" onClick={onClose} className={buttonClass(true)}>
-            Close
-          </button>
         </header>
-        <p className="text-[0.75rem] text-[var(--wb-text-muted)]">
-          WeekBox copies the engine into its library and leaves the original
-          files unchanged.
-        </p>
-        <button
-          type="button"
-          onClick={() => void selectFolder()}
-          className={`${buttonClass(true)} self-start`}
-        >
-          {path ? path : "Choose engine folder"}
-        </button>
-        {inspection && (
+        <div className="grid grid-cols-2 gap-[0.625rem]">
+          <button
+            type="button"
+            onClick={() => void selectFolder()}
+            className="flex min-h-[5.5rem] flex-col items-center justify-center gap-[0.5rem] rounded-[0.5rem] bg-[var(--wb-bg-surface)] p-[0.75rem] text-[0.8125rem] text-[var(--wb-text-primary)] transition-colors hover:bg-[var(--wb-bg-surface-hover)] hover:text-[var(--wb-accent)]"
+          >
+            <UiIcon name="folder" className="h-8 w-8" />
+            Choose engine folder
+          </button>
+          <button
+            type="button"
+            onClick={() => void selectArchive()}
+            className="flex min-h-[5.5rem] flex-col items-center justify-center gap-[0.5rem] rounded-[0.5rem] bg-[var(--wb-bg-surface)] p-[0.75rem] text-[0.8125rem] text-[var(--wb-text-primary)] transition-colors hover:bg-[var(--wb-bg-surface-hover)] hover:text-[var(--wb-accent)]"
+          >
+            <UiIcon name="collections" className="h-8 w-8" />
+            Choose engine archive
+          </button>
+        </div>
+        {path && (
           <>
-            <ThemedChoice
-              label="Engine family"
-              value={family.id}
-              options={families.map((item) => ({
-                value: item.id,
-                label: item.name,
-              }))}
-              onChange={(value) =>
-                setFamily(
-                  families.find((item) => item.id === value) ?? families[0],
-                )
-              }
+            <p className="truncate text-[0.6875rem] text-[var(--wb-text-muted)]">
+              {path}
+            </p>
+            <EngineFamilyPicker
+              families={families}
+              value={family}
+              onChange={setFamily}
             />
             <label className="flex flex-col gap-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]">
               Instance name
@@ -829,15 +1025,27 @@ function ImportEngineDialog({
                 className="rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.625rem] py-[0.5rem] text-[0.8125rem] text-[var(--wb-text-primary)]"
               />
             </label>
-            <ThemedChoice
-              label="Executable"
-              value={executable}
-              options={inspection.executables.map((item) => ({
-                value: item,
-                label: item,
-              }))}
-              onChange={setExecutable}
-            />
+            {inspection && inspection.executables.length > 1 && (
+              <ThemedChoice
+                label="Executable"
+                value={executable}
+                options={inspection.executables.map((item) => ({
+                  value: item,
+                  label: item,
+                }))}
+                onChange={setExecutable}
+              />
+            )}
+            {inspection && inspection.executables.length === 1 && (
+              <p className="text-[0.75rem] text-[var(--wb-text-muted)]">
+                Executable: {inspection.executables[0]}
+              </p>
+            )}
+            {archive && (
+              <p className="text-[0.75rem] text-[var(--wb-text-muted)]">
+                WeekBox will detect the executable after extraction.
+              </p>
+            )}
           </>
         )}
         {error && (
@@ -851,7 +1059,7 @@ function ImportEngineDialog({
           </button>
           <button
             type="button"
-            disabled={!inspection || !name.trim() || working}
+            disabled={!path || !name.trim() || (!archive && !executable) || working}
             onClick={() => void submit()}
             className={`${buttonClass()} disabled:opacity-50`}
           >
@@ -1133,7 +1341,6 @@ export function EnginesView() {
               .toLowerCase();
             const customName =
               instance.name.trim().toLowerCase() !== defaultName;
-            const action = running ? "stop" : "launch";
             return (
               <div
                 key={instance.id}
@@ -1186,65 +1393,17 @@ export function EnginesView() {
                 >
                   {running ? "Stop" : "Launch"}
                 </button>
-                <button
-                  type="button"
-                  aria-label={`Manage ${instance.name}`}
-                  aria-haspopup="menu"
-                  aria-expanded={contextId === instance.id}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setContextId(
-                      contextId === instance.id ? null : instance.id,
-                    );
-                  }}
-                  className={`${buttonClass(true)} px-[0.5rem]`}
-                >
-                  <svg
-                    className="h-5 w-5"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                    aria-hidden="true"
-                  >
-                    <circle cx="4" cy="10" r="1.4" />
-                    <circle cx="10" cy="10" r="1.4" />
-                    <circle cx="16" cy="10" r="1.4" />
-                  </svg>
-                </button>
-                {contextId === instance.id && (
-                  <div
-                    role="menu"
-                    className="absolute right-[0.5rem] top-[calc(100%-0.125rem)] z-20 flex w-[12rem] flex-col rounded-[0.5rem] bg-[var(--wb-bg-surface-hover)] p-[0.25rem]"
-                  >
-                    {[
-                      [action, running ? "Stop" : "Launch"],
-                      ...(instance.missing
-                        ? [["repair", "Locate installation"]]
-                        : []),
-                      ["rename", "Rename"],
-                      ["icon", "Change icon"],
-                      ["duplicate", "Duplicate"],
-                      ["folder", "Open folder"],
-                      ["notes", "Release notes"],
-                      ["uninstall", "Uninstall"],
-                    ].map(([menuAction, label]) => (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        key={menuAction}
-                        disabled={
-                          (menuAction === "notes" &&
-                            !instance.releaseNotesUrl) ||
-                          (menuAction === "launch" && instance.missing)
-                        }
-                        onClick={() => void handleMenu(menuAction, instance)}
-                        className={`flex items-center gap-[0.625rem] rounded-[0.375rem] px-[0.625rem] py-[0.5rem] text-left text-[0.8125rem] disabled:opacity-40 ${menuAction === "uninstall" ? "text-[var(--wb-danger)] hover:bg-[var(--wb-bg-surface-active)]" : "text-[var(--wb-text-primary)] hover:bg-[var(--wb-bg-surface-active)]"}`}
-                      >
-                        <MenuActionIcon action={menuAction} />
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <EngineInstanceContextMenu
+                  instance={instance}
+                  open={contextId === instance.id}
+                  running={running}
+                  onToggle={() =>
+                    setContextId(contextId === instance.id ? null : instance.id)
+                  }
+                  onAction={(menuAction, selectedInstance) =>
+                    void handleMenu(menuAction, selectedInstance)
+                  }
+                />
               </div>
             );
           })}
@@ -1455,6 +1614,7 @@ export function EnginesView() {
           families={families}
           onClose={() => setWorkflow(null)}
           onInstalled={() => void refresh()}
+          onImportCustom={() => setWorkflow("import")}
         />
       )}
       {workflow === "import" && (

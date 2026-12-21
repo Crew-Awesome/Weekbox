@@ -45,6 +45,8 @@ pub struct ModInstallMetadata {
     pub engine_family_id: Option<String>,
     pub engine_family_name: Option<String>,
     #[serde(default)]
+    pub gamebanana_category_id: Option<u64>,
+    #[serde(default)]
     pub creator: Option<String>,
     #[serde(default)]
     pub creator_avatar: Option<String>,
@@ -61,6 +63,8 @@ pub struct ImportModFolderRequest {
     pub artwork_path: Option<String>,
     pub engine_family_id: Option<String>,
     pub copy_into_library: bool,
+    #[serde(default)]
+    pub metadata: Option<ModInstallMetadata>,
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { ModInstallMetadata } from "core/native/downloads/downloadService";
 
 export interface LibraryMod {
   id: string;
@@ -195,8 +196,16 @@ export function importLibraryModFolder(request: {
   artworkPath?: string;
   engineFamilyId?: string;
   copyIntoLibrary: boolean;
+  metadata?: ModInstallMetadata;
 }): Promise<LibraryMod> {
   return invoke("import_library_mod_folder", { request });
+}
+
+export function linkLibraryModGameBanana(
+  id: string,
+  metadata: ModInstallMetadata,
+): Promise<void> {
+  return invoke("link_library_mod_gamebanana", { id, metadata });
 }
 
 export function getLegacyLibraryCandidates(): Promise<string[]> {

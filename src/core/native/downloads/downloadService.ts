@@ -34,6 +34,19 @@ export interface DownloadSnapshot {
   diskBytesPerSecond: number;
 }
 
+export interface ModInstallMetadata {
+  version?: string;
+  source?: string;
+  gamebananaId?: string;
+  gamebananaType?: string;
+  sourceUrl?: string;
+  engineFamilyId?: string;
+  engineFamilyName?: string;
+  gamebananaCategoryId?: number;
+  creator?: string;
+  creatorAvatar?: string;
+}
+
 export interface EnqueueDownloadRequest {
   kind: DownloadKind;
   name: string;
@@ -53,17 +66,7 @@ export interface EnqueueDownloadRequest {
     itchGameUrl?: string;
     itchUploadId?: string;
   };
-  mod?: {
-    version?: string;
-    source?: string;
-    gamebananaId?: string;
-    gamebananaType?: string;
-    sourceUrl?: string;
-    engineFamilyId?: string;
-    engineFamilyName?: string;
-    creator?: string;
-    creatorAvatar?: string;
-  };
+  mod?: ModInstallMetadata;
 }
 
 export interface EngineBuild {

@@ -6,6 +6,7 @@ import placeholderImg from "assets/img/placeholder.jpg";
 import { playUiSound } from "core/audio/uiSound";
 import type { CarouselCardItem } from "core/types/carousel";
 import { CollectionCard } from "components/molecules/CollectionCard";
+import { UiIcon } from "components/atoms/UiIcon";
 import { LibraryModCard } from "components/molecules/LibraryModCard";
 import { ManageModDialog } from "components/organisms/ManageModDialog";
 import {
@@ -17,11 +18,20 @@ import {
   CollectionDialog,
   ModDetailsModal,
   ModImportDialog,
+  ModImportSourceDialog,
   RemoveModDialog,
 } from "features/library/mods/ModsDialogs";
+import { GameBananaModPicker } from "features/library/mods/GameBananaModPicker";
+import { engineIcon } from "features/library/engines/engineIcons";
 import { enqueueDownload } from "core/native/downloads/downloadService";
-import { getGameBananaModProfile } from "core/native/gamebanana/modProfile";
-import { safeExternalUrl } from "features/browse/mod-details/modDetailsUtils";
+import {
+  getGameBananaModProfile,
+  type GameBananaModProfile,
+} from "core/native/gamebanana/modProfile";
+import {
+  inferEngineFamilyId,
+  safeExternalUrl,
+} from "features/browse/mod-details/modDetailsUtils";
 import {
   getEngineInstances,
   type EngineInstance,
@@ -32,6 +42,7 @@ import {
   getLibraryCollections,
   getLibraryMods,
   importLibraryModFolder,
+  linkLibraryModGameBanana,
   launchLibraryMod,
   listenForLibraryChanges,
   openLibraryModFolder,
@@ -88,6 +99,8 @@ export function ModsView({
   } | null>(null);
   const [importName, setImportName] = useState("");
   const [copyImport, setCopyImport] = useState(true);
+  const [importStep, setImportStep] = useState<"source" | "local" | "gamebanana">("source");
+  const [linkTarget, setLinkTarget] = useState<LibraryMod | null>(null);
   const [removeRequest, setRemoveRequest] = useState<{
     id: string;
     name: string;
@@ -188,11 +201,13 @@ export function ModsView({
           authorSubdued: true,
           image: imageSource(mod.artworkPath),
           engine:
-            engine?.name ??
-            (typeof mod.metadata.engineFamilyName === "string"
-              ? mod.metadata.engineFamilyName
-              : mod.engineFamilyId) ??
-            (mod.kind === "standalone" ? "Standalone" : "Engine required"),
+            mod.kind === "standalone"
+              ? "Executable"
+              : (engine?.name ??
+                (typeof mod.metadata.engineFamilyName === "string"
+                  ? mod.metadata.engineFamilyName
+                  : mod.engineFamilyId) ??
+                "Engine required"),
           engineVersion: engine?.version ?? mod.version,
           engineInstanceId: engine?.id,
           engineInstanceIds: mod.engineInstanceIds,
@@ -335,6 +350,7 @@ export function ModsView({
     );
     setCopyImport(true);
     setImportRequest({ sourcePath: selected, archive: false });
+    setImportStep("source");
   };
 
   const importArchive = async () => {
@@ -349,12 +365,14 @@ export function ModsView({
     const fileName = selected.split(/[\\/]/).pop() ?? "mod archive";
     setImportName(fileName.replace(/\.[^.]+$/, ""));
     setImportRequest({ sourcePath: selected, archive: true });
+    setImportStep("source");
   };
 
   const submitImport = async () => {
     if (!importRequest || !importName.trim()) return;
     const request = importRequest;
     setImportRequest(null);
+    setImportStep("source");
     if (request.archive) {
       const fileName = request.sourcePath.split(/[\\/]/).pop() ?? "mod archive";
       await perform(() =>
@@ -375,6 +393,57 @@ export function ModsView({
         }),
       );
     }
+  };
+
+  const gameBananaMetadata = (profile: GameBananaModProfile) => ({
+    source: "gamebanana",
+    gamebananaId: String(profile.id),
+    gamebananaType: "Mod",
+    sourceUrl: `https://gamebanana.com/mods/${profile.id}`,
+    engineFamilyId: inferEngineFamilyId(profile.category),
+    engineFamilyName: profile.category,
+    gamebananaCategoryId: profile.categoryId,
+    creator: profile.author,
+    creatorAvatar: profile.authorAvatar,
+  });
+
+  const importGameBananaMod = async (profile: GameBananaModProfile) => {
+    if (!importRequest) return;
+    const request = importRequest;
+    const metadata = gameBananaMetadata(profile);
+    setImportRequest(null);
+    setImportStep("source");
+    if (request.archive) {
+      const fileName = request.sourcePath.split(/[\\/]/).pop() ?? "mod archive";
+      await perform(() =>
+        enqueueDownload({
+          kind: "mod",
+          name: profile.name,
+          url: "",
+          localPath: request.sourcePath,
+          fileName,
+          artwork: profile.cover,
+          mod: metadata,
+        }),
+      );
+    } else {
+      await perform(() =>
+        importLibraryModFolder({
+          sourcePath: request.sourcePath,
+          name: profile.name,
+          artworkPath: profile.cover,
+          copyIntoLibrary: copyImport,
+          metadata,
+        }),
+      );
+    }
+  };
+
+  const linkGameBananaMod = async (profile: GameBananaModProfile) => {
+    if (!linkTarget) return;
+    await linkLibraryModGameBanana(linkTarget.id, gameBananaMetadata(profile));
+    await refresh();
+    setLinkTarget(null);
   };
 
   const hasFavorites = useMemo(
@@ -404,13 +473,7 @@ export function ModsView({
             className="inline-flex items-center gap-[0.5rem] rounded-[0.375rem] border-0 bg-transparent px-[0.5rem] py-[0.5rem] text-[0.875rem] text-[var(--wb-text-muted)] transition-colors duration-150 hover:text-[var(--wb-accent)]"
             onClick={() => setOpenCollection(null)}
           >
-            <svg
-              viewBox="0 0 16 16"
-              className="h-4 w-4 fill-none stroke-current"
-              aria-hidden="true"
-            >
-              <path d="m10 3-5 5 5 5" strokeWidth="1.5" />
-            </svg>
+            <UiIcon name="back" className="h-4 w-4" />
           </button>
           <h1 className="text-[1.125rem] leading-none font-normal tracking-[0.04em] text-[var(--wb-text-topbar)]">
             {collections.find((collection) => collection.id === openCollection)
@@ -440,7 +503,13 @@ export function ModsView({
                 }`}
                 onClick={() => setActiveTab(tab)}
               >
-                {tab}
+                <span className="inline-flex items-center gap-[0.4rem]">
+                  <UiIcon
+                    name={tab.toLowerCase() as "mods" | "favorites" | "collections"}
+                    className="h-[1rem] w-[1rem]"
+                  />
+                  {tab}
+                </span>
               </button>
             );
           })}
@@ -797,6 +866,17 @@ export function ModsView({
       {manageItem && (
         <ManageModDialog
           item={manageItem}
+          isExecutable={
+            libraryMods.find((mod) => mod.id === manageItem.id)?.kind ===
+            "standalone"
+          }
+          gameBananaLinked={Boolean(
+            libraryMods.find((mod) => mod.id === manageItem.id)?.gamebananaId,
+          )}
+          canLinkGameBanana={
+            libraryMods.find((mod) => mod.id === manageItem.id)?.source ===
+            "local"
+          }
           engines={engines
             .filter((engine) => !engine.missing)
             .map((engine) => ({
@@ -804,6 +884,8 @@ export function ModsView({
               name: engine.name,
               version: engine.version,
               familyId: engine.familyId,
+              familyName: engine.familyName,
+              iconUrl: engineIcon(engine.icon),
             }))}
           missingEngineNames={engines
             .filter(
@@ -815,6 +897,12 @@ export function ModsView({
             )
             .map((engine) => engine.name)}
           onInstallCompatibleEngine={onOpenEngines}
+          onLinkGameBanana={() => {
+            const record = libraryMods.find((mod) => mod.id === manageItem.id);
+            if (!record) return;
+            setManageItem(null);
+            setLinkTarget(record);
+          }}
           onClose={() => {
             playUiSound("close");
             setManageItem(null);
@@ -854,14 +942,38 @@ export function ModsView({
         />
       )}
       {importRequest && (
-        <ModImportDialog
-          archive={importRequest.archive}
-          importName={importName}
-          copyImport={copyImport}
-          onNameChange={setImportName}
-          onCopyChange={setCopyImport}
-          onCancel={() => setImportRequest(null)}
-          onSubmit={() => void submitImport()}
+        importStep === "source" ? (
+          <ModImportSourceDialog
+            fileName={importName}
+            onGameBanana={() => setImportStep("gamebanana")}
+            onLocal={() => setImportStep("local")}
+            onCancel={() => setImportRequest(null)}
+          />
+        ) : importStep === "local" ? (
+          <ModImportDialog
+            archive={importRequest.archive}
+            importName={importName}
+            copyImport={copyImport}
+            onNameChange={setImportName}
+            onCopyChange={setCopyImport}
+            onCancel={() => setImportRequest(null)}
+            onSubmit={() => void submitImport()}
+          />
+        ) : (
+          <GameBananaModPicker
+            initialQuery={importName}
+            onCancel={() => setImportRequest(null)}
+            onBack={() => setImportStep("source")}
+            onSelect={importGameBananaMod}
+          />
+        )
+      )}
+      {linkTarget && (
+        <GameBananaModPicker
+          initialQuery={linkTarget.name}
+          actionLabel="Link mod"
+          onCancel={() => setLinkTarget(null)}
+          onSelect={linkGameBananaMod}
         />
       )}
       {removeRequest && (

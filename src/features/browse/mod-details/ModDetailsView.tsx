@@ -222,6 +222,7 @@ export function ModDetailsView({ modId, onSelectMod }: ModDetailsViewProps) {
             creatorAvatar: profile.authorAvatar,
             engineFamilyId: inferEngineFamilyId(profile.category),
             engineFamilyName: profile.category,
+            gamebananaCategoryId: profile.categoryId,
           }}
           onClose={() => setFilePickerOpen(false)}
         />

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useAnchoredMenu } from "components/molecules/useAnchoredMenu";
+import { UiIcon } from "components/atoms/UiIcon";
 import type { CarouselCardItem } from "core/types/carousel";
 import { MediaCard } from "components/atoms/MediaCard";
 
@@ -37,6 +39,22 @@ export function LibraryModCard({
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [keyboardFocused, setKeyboardFocused] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
+  const menuAnchorRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const submenuAnchorRef = useRef<HTMLButtonElement>(null);
+  const submenuRef = useRef<HTMLDivElement>(null);
+  const menuStyle = useAnchoredMenu({
+    open: menuOpen,
+    anchorRef: menuAnchorRef,
+    menuRef,
+    align: "end",
+  });
+  const submenuStyle = useAnchoredMenu({
+    open: menuOpen && collectionsOpen,
+    anchorRef: submenuAnchorRef,
+    menuRef: submenuRef,
+    side: "left",
+  });
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -128,6 +146,7 @@ export function LibraryModCard({
         </div>
         <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[0.5rem]">
           <button
+            ref={menuAnchorRef}
             type="button"
             aria-label={`More options for ${item.title}`}
             aria-haspopup="menu"
@@ -156,7 +175,9 @@ export function LibraryModCard({
         <div
           role="menu"
           aria-label={`${item.title} options`}
-          className="absolute right-[0.625rem] bottom-[2.75rem] z-20 flex w-[12rem] flex-col gap-[0.125rem] rounded-[0.5rem] bg-[var(--wb-bg-titlebar)] p-[0.375rem]"
+          ref={menuRef}
+          style={menuStyle}
+          className="z-20 flex w-[12rem] flex-col gap-[0.125rem] overflow-y-auto rounded-[0.5rem] bg-[var(--wb-bg-titlebar)] p-[0.375rem]"
         >
           <button
             type="button"
@@ -167,7 +188,10 @@ export function LibraryModCard({
               closeMenu();
             }}
           >
-            {favorite ? "Remove from favorites" : "Add to favorites"}
+            <span className="flex items-center gap-[0.5rem]">
+              <UiIcon name="favorites" className="h-[1.125rem] w-[1.125rem]" />
+              {favorite ? "Remove from favorites" : "Add to favorites"}
+            </span>
           </button>
           <div
             className="relative"
@@ -175,6 +199,7 @@ export function LibraryModCard({
             onMouseLeave={() => setCollectionsOpen(false)}
           >
             <button
+              ref={submenuAnchorRef}
               type="button"
               role="menuitem"
               aria-haspopup="menu"
@@ -186,7 +211,10 @@ export function LibraryModCard({
               }`}
               onClick={() => setCollectionsOpen((open) => !open)}
             >
-              <span>Add to collection</span>
+              <span className="flex items-center gap-[0.5rem]">
+                <UiIcon name="collections" className="h-[1.125rem] w-[1.125rem]" />
+                Add to collection
+              </span>
               <svg
                 viewBox="0 0 16 16"
                 className="h-4 w-4 fill-none stroke-current"
@@ -199,7 +227,9 @@ export function LibraryModCard({
               <div
                 role="menu"
                 aria-label="Collections"
-                className="sm:absolute sm:right-full sm:top-[-0.375rem] z-30 flex w-full sm:w-[11.5rem] flex-col gap-[0.125rem] rounded-l-[0.5rem] rounded-br-[0.5rem] rounded-tr-none bg-[var(--wb-bg-titlebar)] p-[0.375rem]"
+                ref={submenuRef}
+                style={submenuStyle}
+                className="z-30 flex w-[11.5rem] flex-col gap-[0.125rem] overflow-y-auto rounded-l-[0.5rem] rounded-br-[0.5rem] rounded-tr-none bg-[var(--wb-bg-titlebar)] p-[0.375rem]"
               >
                 {collections.map((collection) => (
                   <button
@@ -247,7 +277,10 @@ export function LibraryModCard({
               closeMenu();
             }}
           >
-            Open folder
+            <span className="flex items-center gap-[0.5rem]">
+              <UiIcon name="folder" className="h-[1.125rem] w-[1.125rem]" />
+              Open folder
+            </span>
           </button>
           {item.missing && (
             <button
@@ -282,7 +315,9 @@ export function LibraryModCard({
               closeMenu();
             }}
           >
-            Uninstall
+            <span className="flex items-center gap-[0.5rem]">
+              Uninstall
+            </span>
           </button>
           <button
             type="button"
@@ -293,7 +328,10 @@ export function LibraryModCard({
               closeMenu();
             }}
           >
-            See page details
+            <span className="flex items-center gap-[0.5rem]">
+              <UiIcon name="mods" className="h-[1.125rem] w-[1.125rem]" />
+              See page details
+            </span>
           </button>
           <button
             type="button"

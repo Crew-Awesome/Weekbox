@@ -39,6 +39,7 @@ pub fn run() {
             commands::library::stop_library_mod,
             commands::library::uninstall_library_mod,
             commands::library::import_library_mod_folder,
+            commands::library::link_library_mod_gamebanana,
             commands::library::preview_legacy_library,
             commands::library::import_legacy_library,
             commands::library::get_legacy_library_candidates,

@@ -1,5 +1,6 @@
 import type { CarouselCardItem } from "core/types/carousel";
 import type { LibraryCollection } from "core/native/library/libraryService";
+import gamebananaServiceIcon from "assets/icons/services/gamebanana.png";
 
 export function ModDetailsModal({
   item,
@@ -119,9 +120,78 @@ export function ModImportDialog({
             onClick={onSubmit}
             className="rounded-[0.375rem] bg-[var(--wb-accent)] px-[0.875rem] py-[0.625rem] text-[0.8125rem] text-[var(--wb-bg-surface)] disabled:opacity-50"
           >
-            {archive ? "Add to downloads" : "Import mod"}
+            Import mod
           </button>
         </div>
+      </section>
+    </div>
+  );
+}
+
+export function ModImportSourceDialog({
+  fileName,
+  onGameBanana,
+  onLocal,
+  onCancel,
+}: {
+  fileName: string;
+  onGameBanana: () => void;
+  onLocal: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-[210] grid place-items-center bg-black/60 p-[1rem]"
+      onClick={onCancel}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="library-import-source-title"
+        className="w-full max-w-[28rem] rounded-[0.75rem] bg-[var(--wb-bg-surface)] p-[1.25rem] text-[var(--wb-text-topbar)] shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <h2 id="library-import-source-title" className="text-[1.125rem]">
+          Import mod
+        </h2>
+        <p className="mt-[0.375rem] truncate text-[0.8125rem] text-[var(--wb-text-muted)]">
+          {fileName}
+        </p>
+        <div className="mt-[1rem] grid grid-cols-2 gap-[0.625rem]">
+          <button
+            type="button"
+            onClick={onGameBanana}
+            className="flex min-h-[6rem] flex-col items-center justify-center gap-[0.625rem] rounded-[0.5rem] border-0 bg-[var(--wb-bg-control)] p-[1.25rem] text-[0.875rem] text-[var(--wb-text-primary)] transition-colors hover:bg-[var(--wb-bg-control-hover)] hover:text-[var(--wb-accent)]"
+          >
+            <img
+              src={gamebananaServiceIcon}
+              alt=""
+              className="h-[2rem] w-[2rem] object-contain"
+            />
+            GameBanana
+          </button>
+          <button
+            type="button"
+            onClick={onLocal}
+            className="flex min-h-[6rem] flex-col items-center justify-center gap-[0.625rem] rounded-[0.5rem] border-0 bg-[var(--wb-bg-control)] p-[1.25rem] text-[0.875rem] text-[var(--wb-text-primary)] transition-colors hover:bg-[var(--wb-bg-control-hover)] hover:text-[var(--wb-accent)]"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-[2rem] w-[2rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.6px]"
+              aria-hidden="true"
+            >
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+            </svg>
+            Local mod
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="mt-[1rem] block ml-auto rounded-[0.375rem] bg-transparent px-[0.75rem] py-[0.5rem] text-[0.8125rem] text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
+        >
+          Cancel
+        </button>
       </section>
     </div>
   );

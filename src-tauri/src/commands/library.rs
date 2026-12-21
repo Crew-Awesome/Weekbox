@@ -2,6 +2,7 @@ use tauri::AppHandle;
 
 use crate::models::library::{
     ImportModFolderRequest, LegacyLibraryPreview, LibraryMod, LibraryStorageInfo,
+    ModInstallMetadata,
 };
 use crate::services::library_service;
 
@@ -124,6 +125,19 @@ pub async fn import_library_mod_folder(
     tokio::task::spawn_blocking(move || library_service::import_mod_folder(&app, &request))
         .await
         .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn link_library_mod_gamebanana(
+    app: AppHandle,
+    id: String,
+    metadata: ModInstallMetadata,
+) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || {
+        library_service::link_mod_to_gamebanana(&app, &id, &metadata)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

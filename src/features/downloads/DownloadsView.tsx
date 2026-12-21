@@ -11,6 +11,7 @@ import {
 } from "core/native/downloads/downloadService";
 import { useDownloads } from "features/downloads/useDownloads";
 import { playUiSound } from "core/audio/uiSound";
+import { UiIcon } from "components/atoms/UiIcon";
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
@@ -259,13 +260,7 @@ function ActiveDownload({
         title="Cancel"
         className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] bg-[var(--wb-bg-control)] text-[var(--wb-text-dropdown)] transition-colors hover:bg-[var(--wb-bg-control-hover)] hover:text-[var(--wb-danger)]"
       >
-        <svg
-          viewBox="0 0 16 16"
-          className="h-[0.875rem] w-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-width:1.8px]"
-          aria-hidden="true"
-        >
-          <path d="m4 4 8 8m0-8-8 8" />
-        </svg>
+        <UiIcon name="close" className="h-4 w-4" />
       </button>
     </div>
   );
@@ -403,13 +398,7 @@ function QueueRow({
           onClick={onRemove}
           className="grid h-[1.75rem] w-[1.75rem] place-items-center rounded-[0.25rem] bg-transparent text-[var(--wb-text-muted)] transition-colors hover:bg-[var(--wb-bg-control)] hover:text-[var(--wb-danger)]"
         >
-          <svg
-            viewBox="0 0 16 16"
-            className="h-[0.75rem] w-[0.75rem] fill-none stroke-current [stroke-linecap:round] [stroke-width:1.8px]"
-            aria-hidden="true"
-          >
-            <path d="m4 4 8 8m0-8-8 8" />
-          </svg>
+          <UiIcon name="close" className="h-4 w-4" />
         </button>
       </div>
     </div>
@@ -454,8 +443,9 @@ function HistoryRow({
         <button
           type="button"
           onClick={onRetry}
-          className="rounded-[0.3rem] px-[0.5rem] py-[0.35rem] text-[0.75rem] text-[var(--wb-accent)] hover:bg-[var(--wb-bg-control)]"
+          className="inline-flex items-center gap-[0.375rem] rounded-[0.3rem] px-[0.5rem] py-[0.35rem] text-[0.75rem] text-[var(--wb-accent)] hover:bg-[var(--wb-bg-control)]"
         >
+          <UiIcon name="refresh" className="h-4 w-4" />
           Retry
         </button>
       )}
@@ -465,13 +455,7 @@ function HistoryRow({
         onClick={onRemove}
         className="grid h-[1.75rem] w-[1.75rem] flex-none place-items-center rounded-[0.25rem] bg-transparent text-[var(--wb-text-muted)] transition-colors hover:bg-[var(--wb-bg-control)] hover:text-[var(--wb-text-topbar)]"
       >
-        <svg
-          viewBox="0 0 16 16"
-          className="h-[0.75rem] w-[0.75rem] fill-none stroke-current [stroke-linecap:round] [stroke-width:1.8px]"
-          aria-hidden="true"
-        >
-          <path d="m4 4 8 8m0-8-8 8" />
-        </svg>
+        <UiIcon name="close" className="h-4 w-4" />
       </button>
     </div>
   );

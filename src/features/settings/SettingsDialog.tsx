@@ -19,6 +19,7 @@ import { SettingsAppearanceSection } from "features/settings/SettingsAppearanceS
 import { SettingsAudioSection } from "features/settings/SettingsAudioSection";
 import { SettingsStorageSection } from "features/settings/SettingsStorageSection";
 import type { Character } from "features/theme/useCharacterTheme";
+import { UiIcon } from "components/atoms/UiIcon";
 
 interface SettingsDialogProps {
   character: Character;
@@ -177,7 +178,7 @@ export function SettingsDialog({
             className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
             onClick={onClose}
           >
-            ×
+            <UiIcon name="close" className="h-4 w-4" />
           </button>
         </header>
 

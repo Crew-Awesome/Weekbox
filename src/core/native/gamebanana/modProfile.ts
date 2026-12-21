@@ -35,6 +35,7 @@ export interface GameBananaAlternateFileSource {
 export interface GameBananaPublicFileMetadata {
   filename?: string;
   size?: number;
+  downloadable: boolean;
 }
 
 export interface GameBananaModCredit {
@@ -57,6 +58,7 @@ export interface GameBananaModProfile {
   description: string;
   version?: string;
   category: string;
+  categoryId?: number;
   updatedAt?: number;
   updateCount: number;
   aiUsage?: GameBananaAiUsage[];
@@ -134,7 +136,7 @@ interface GbModProfileDto {
   _aPreviewContent?: { screenshots?: GbProfileImage[] };
   _aEmbeddedMedia?: string | (string | { _sUrl?: string })[];
   _aSubmitter?: GbProfileAuthor;
-  _aCategory?: { _sName?: string };
+  _aCategory?: { _idRow?: number; _sName?: string };
   _aGame?: { _sName?: string };
   _aFiles?: GbProfileFile[] | GbProfileFile | Record<string, GbProfileFile>;
   _aAlternateFileSources?: GbAlternateFileSource[];
@@ -293,6 +295,7 @@ function mapProfile(
     description: dto._sText || dto._sDescription || "No description provided.",
     version: dto._sVersion?.trim() || undefined,
     category: dto._aCategory?._sName?.trim() || "Uncategorized",
+    categoryId: dto._aCategory?._idRow,
     updatedAt: dto._tsDateUpdated,
     updateCount: dto._nUpdatesCount ?? 0,
     aiUsage: getAiUsage(dto),

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useAnchoredMenu } from "components/molecules/useAnchoredMenu";
 
 interface AppMenuButtonProps {
   onOpenSettings: () => void;
@@ -6,20 +7,28 @@ interface AppMenuButtonProps {
 }
 
 const menuItemClass =
-  "flex w-full items-center rounded-[0.375rem] bg-transparent px-[0.75rem] py-[0.5625rem] text-left text-[0.8125rem] leading-[1.125rem] text-[var(--wb-text-dropdown)] transition-colors duration-150 hover:text-[var(--wb-accent)] focus-visible:text-[var(--wb-accent)]";
+  "flex w-full items-center gap-[0.5rem] rounded-[0.375rem] bg-transparent px-[0.75rem] py-[0.5625rem] text-left text-[0.8125rem] leading-[1.125rem] text-[var(--wb-text-dropdown)] transition-colors duration-150 hover:text-[var(--wb-accent)] focus-visible:text-[var(--wb-accent)]";
 
 export function AppMenuButton({ onOpenSettings, onExit }: AppMenuButtonProps) {
   const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const menuStyle = useAnchoredMenu({
+    open,
+    anchorRef,
+    menuRef,
+    align: "end",
+  });
 
   useEffect(() => {
     if (!open) return;
 
     const closeOnOutsideClick = (event: PointerEvent) => {
       if (
-        menuRef.current &&
+        containerRef.current &&
         event.target instanceof Node &&
-        !menuRef.current.contains(event.target)
+        !containerRef.current.contains(event.target)
       ) {
         setOpen(false);
       }
@@ -37,8 +46,9 @@ export function AppMenuButton({ onOpenSettings, onExit }: AppMenuButtonProps) {
   }, [open]);
 
   return (
-    <div ref={menuRef} className="relative h-full flex-none wb-no-drag">
+    <div ref={containerRef} className="relative h-full flex-none wb-no-drag">
       <button
+        ref={anchorRef}
         type="button"
         aria-label="Open app menu"
         aria-haspopup="menu"
@@ -62,7 +72,9 @@ export function AppMenuButton({ onOpenSettings, onExit }: AppMenuButtonProps) {
         <div
           role="menu"
           aria-label="Application menu"
-          className="absolute right-0 top-full z-[110] flex w-[12rem] flex-col gap-[0.125rem] rounded-b-[0.375rem] rounded-t-none bg-[var(--wb-bg-titlebar)] p-[0.375rem]"
+          ref={menuRef}
+          style={menuStyle}
+          className="z-[110] flex w-[12rem] flex-col gap-[0.125rem] overflow-y-auto rounded-b-[0.375rem] rounded-t-none bg-[var(--wb-bg-titlebar)] p-[0.375rem]"
         >
           <button
             type="button"
@@ -73,7 +85,7 @@ export function AppMenuButton({ onOpenSettings, onExit }: AppMenuButtonProps) {
               onOpenSettings();
             }}
           >
-            Settings
+            <span>Settings</span>
           </button>
           <a
             href="https://github.com/Crew-Awesome/Weekbox/issues"
@@ -83,7 +95,7 @@ export function AppMenuButton({ onOpenSettings, onExit }: AppMenuButtonProps) {
             className={menuItemClass}
             onClick={() => setOpen(false)}
           >
-            Give feedback
+            <span>Give feedback</span>
           </a>
           <button
             type="button"
@@ -91,7 +103,7 @@ export function AppMenuButton({ onOpenSettings, onExit }: AppMenuButtonProps) {
             className={`${menuItemClass} hover:text-[var(--wb-danger)] focus-visible:text-[var(--wb-danger)]`}
             onClick={onExit}
           >
-            Exit
+            <span>Exit</span>
           </button>
         </div>
       )}

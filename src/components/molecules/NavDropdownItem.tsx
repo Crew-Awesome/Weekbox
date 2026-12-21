@@ -4,6 +4,8 @@ import type {
   NavSubItemId,
 } from "core/types/navigation";
 import { NavMenuItem } from "components/atoms/NavMenuItem";
+import { UiIcon } from "components/atoms/UiIcon";
+import type { UiIconName } from "components/atoms/UiIcon";
 
 interface NavDropdownItemProps {
   page: NavPageSpec;
@@ -33,6 +35,11 @@ export function NavDropdownItem({
     dropdownDirection === "up"
       ? "bottom-full left-1/2 -translate-x-1/2 rounded-t-[0.375rem] rounded-b-none"
       : "top-full left-0 rounded-b-[0.375rem]";
+  const pageIcon: Record<NavPageId, UiIconName> = {
+    DISCOVER: "discovery",
+    LIBRARY: "folder",
+    COMMUNITY: "community",
+  };
 
   return (
     <div
@@ -45,7 +52,7 @@ export function NavDropdownItem({
       }}
     >
       <button
-        className={`inline-flex items-center h-full pt-[0.125rem] px-2 border-0 bg-transparent whitespace-nowrap font-normal leading-none tracking-[0.045em] transition-colors duration-150 wb-no-drag text-[clamp(0.75rem,1.55vw,1rem)] max-[420px]:px-1 max-[420px]:text-[clamp(0.625rem,3vw,0.75rem)] max-[420px]:tracking-[0.025em] ${
+        className={`inline-flex items-center gap-[0.35rem] h-full pt-[0.125rem] px-2 border-0 bg-transparent whitespace-nowrap font-normal leading-none tracking-[0.045em] transition-colors duration-150 wb-no-drag text-[clamp(0.75rem,1.55vw,1rem)] max-[420px]:px-1 max-[420px]:text-[clamp(0.625rem,3vw,0.75rem)] max-[420px]:tracking-[0.025em] ${
           hasItems ? "cursor-default" : "cursor-pointer"
         } ${
           isActive
@@ -65,7 +72,8 @@ export function NavDropdownItem({
               }
         }
       >
-        {page.label}
+        <UiIcon name={pageIcon[page.id]} className="h-5 w-5" />
+        <span>{page.label}</span>
       </button>
 
       {hasItems && isOpen && page.items && (
@@ -79,6 +87,7 @@ export function NavDropdownItem({
               key={item.id}
               id={item.id}
               label={item.label}
+              icon={item.id === "DISCOVERY" ? "noEntry" : (item.id.toLowerCase() as UiIconName)}
               active={isActive && activeSubItem === item.id}
               onSelect={(subId) => onSelectSubItem(page.id, subId)}
             />

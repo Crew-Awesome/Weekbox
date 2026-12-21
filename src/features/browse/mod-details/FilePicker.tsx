@@ -12,9 +12,11 @@ import {
   formatFileSize,
   getGameBananaPublicFileMetadata,
   type GameBananaAlternateFileSource,
+  type GameBananaPublicFileMetadata,
   type GameBananaModFile,
 } from "core/native/gamebanana/modProfile";
 import { openExternalLink } from "features/browse/mod-details/modDetailsUtils";
+import { UiIcon } from "components/atoms/UiIcon";
 
 type FileSelection =
   { type: "file"; id: number } | { type: "source"; url: string };
@@ -27,6 +29,7 @@ export interface ModDownloadMetadata {
   sourceUrl?: string;
   engineFamilyId?: string;
   engineFamilyName?: string;
+  gamebananaCategoryId?: number;
   creator?: string;
   creatorAvatar?: string;
 }
@@ -92,7 +95,8 @@ function alternateFileSourceIcon(url: string): string {
     if (
       host === "dropbox.com" ||
       host.endsWith(".dropbox.com") ||
-      host === "dropboxusercontent.com"
+      host === "dropboxusercontent.com" ||
+      host.endsWith(".dropboxusercontent.com")
     ) {
       return dropboxIcon;
     }
@@ -120,34 +124,33 @@ function alternateFileSourceHost(
   }
 }
 
+function canCheckExternalDownload(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === "https:" &&
+      !["mega.nz", "mega.co.nz"].includes(parsed.hostname.toLowerCase())
+    );
+  } catch {
+    return false;
+  }
+}
+
 function AlternateFileSourceRow({
   source,
   selected,
   rowClass,
   selectIcon,
   onSelect,
+  metadata,
 }: {
   source: GameBananaAlternateFileSource;
   selected: boolean;
   rowClass: string;
   selectIcon: (selected: boolean) => ReactNode;
   onSelect: () => void;
+  metadata?: GameBananaPublicFileMetadata | null;
 }) {
-  const [metadata, setMetadata] = useState<{
-    filename?: string;
-    size?: number;
-  }>();
-
-  useEffect(() => {
-    let active = true;
-    void getGameBananaPublicFileMetadata(source.url).then((result) => {
-      if (active) setMetadata(result);
-    });
-    return () => {
-      active = false;
-    };
-  }, [source.url]);
-
   const details = [
     metadata?.filename,
     metadata?.size !== undefined ? formatFileSize(metadata.size) : undefined,
@@ -197,6 +200,9 @@ export function FilePicker({
 }: FilePickerProps) {
   const [queueing, setQueueing] = useState(false);
   const [queueError, setQueueError] = useState<string | null>(null);
+  const [sourceMetadata, setSourceMetadata] = useState<
+    Record<string, GameBananaPublicFileMetadata | null>
+  >({});
   const [selection, setSelection] = useState<FileSelection | null>(() =>
     files[0]
       ? { type: "file", id: files[0].id }
@@ -213,6 +219,23 @@ export function FilePicker({
     selection?.type === "source"
       ? sources.find((source) => source.url === selection.url)
       : undefined;
+
+  useEffect(() => {
+    let active = true;
+    for (const source of sources) {
+      void getGameBananaPublicFileMetadata(source.url).then((result) => {
+        if (active) {
+          setSourceMetadata((current) => ({
+            ...current,
+            [source.url]: result ?? null,
+          }));
+        }
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [sources]);
 
   const rowClass =
     "flex w-full items-center gap-[0.75rem] rounded-[0.375rem] border-0 px-[0.625rem] py-[0.625rem] text-left transition-colors";
@@ -259,7 +282,7 @@ export function FilePicker({
             onClick={onClose}
             className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] border-0 bg-transparent text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
           >
-            ×
+            <UiIcon name="close" className="h-4 w-4" />
           </button>
         </header>
 
@@ -310,6 +333,7 @@ export function FilePicker({
               rowClass={rowClass}
               selectIcon={selectIcon}
               onSelect={() => setSelection({ type: "source", url: source.url })}
+              metadata={sourceMetadata[source.url]}
             />
           ))}
 
@@ -360,15 +384,55 @@ export function FilePicker({
                 {queueing ? "Adding to Downloads…" : actionLabel}
               </button>
             ) : selectedSource ? (
-              <a
-                href={selectedSource.url}
-                target="_blank"
-                rel="noreferrer"
-                onClick={(event) => openExternalLink(event, selectedSource.url)}
-                className="rounded-[0.375rem] bg-[var(--wb-accent)] px-[1rem] py-[0.625rem] text-[0.875rem] text-[#0e141b] no-underline transition-opacity hover:opacity-85"
-              >
-                Open external source
-              </a>
+              <div className="flex items-center gap-[0.5rem]">
+                {sourceMetadata[selectedSource.url]?.downloadable ? (
+                  <button
+                    type="button"
+                    disabled={queueing}
+                    onClick={() => {
+                      setQueueing(true);
+                      setQueueError(null);
+                      void enqueueDownload({
+                        kind: "mod",
+                        name: modName,
+                        url: selectedSource.url,
+                        artwork,
+                        fileName: sourceMetadata[selectedSource.url]?.filename,
+                        expectedSize: sourceMetadata[selectedSource.url]?.size,
+                        mod: modMetadata,
+                      })
+                        .then(onClose)
+                        .catch((reason: unknown) => {
+                          setQueueing(false);
+                          setQueueError(
+                            reason instanceof Error ? reason.message : String(reason),
+                          );
+                        });
+                    }}
+                    className="rounded-[0.375rem] bg-[var(--wb-accent)] px-[1rem] py-[0.625rem] text-[0.875rem] text-[var(--wb-bg-app)] transition-opacity hover:opacity-85 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    {queueing ? "Adding to Downloads…" : actionLabel}
+                  </button>
+                ) : sourceMetadata[selectedSource.url] === undefined &&
+                  canCheckExternalDownload(selectedSource.url) ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="rounded-[0.375rem] bg-[var(--wb-accent)] px-[1rem] py-[0.625rem] text-[0.875rem] text-[var(--wb-bg-app)] opacity-60"
+                  >
+                    Checking source…
+                  </button>
+                ) : null}
+                <a
+                  href={selectedSource.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(event) => openExternalLink(event, selectedSource.url)}
+                  className="rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[1rem] py-[0.625rem] text-[0.875rem] text-[var(--wb-text-topbar)] no-underline transition-colors hover:bg-[var(--wb-bg-control-hover)]"
+                >
+                  Open source
+                </a>
+              </div>
             ) : null}
           </footer>
         )}

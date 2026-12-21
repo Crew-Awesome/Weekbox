@@ -2070,6 +2070,11 @@ async fn download_archive(
         } else {
             request.url.clone()
         }
+    } else if request.kind == DownloadKind::Mod && request.mod_info.is_some() {
+        tokio::select! {
+            resolved = crate::services::file_metadata_service::resolve_public_download_url(&request.url) => resolved?,
+            _ = control.wait_until_cancelled() => return Err("Download cancelled.".into()),
+        }
     } else {
         request.url.clone()
     };
@@ -2100,6 +2105,22 @@ async fn download_archive(
             .map_err(|error| format!("Could not connect to the download server: {error}"))?,
         _ = control.wait_until_cancelled() => return Err("Download cancelled.".into()),
     };
+    if response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| {
+            let value = value.to_ascii_lowercase();
+            value.contains("text/html")
+                || value.contains("application/xhtml")
+                || value.contains("application/json")
+        })
+    {
+        return Err(
+            "The source returned a web page or provider response instead of a downloadable file."
+                .into(),
+        );
+    }
     let status = response.status();
     let content_range = response
         .headers()

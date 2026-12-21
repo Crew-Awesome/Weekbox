@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CarouselCardItem } from "core/types/carousel";
+import { useAnchoredMenu } from "components/molecules/useAnchoredMenu";
+import { UiIcon } from "components/atoms/UiIcon";
 
 interface CollectionCardProps {
   item: CarouselCardItem;
@@ -22,6 +24,14 @@ export function CollectionCard({
 }: CollectionCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuStyle = useAnchoredMenu({
+    open: menuOpen,
+    anchorRef,
+    menuRef,
+    align: "end",
+  });
   useEffect(() => {
     if (!menuOpen) return;
     const close = (event: PointerEvent) => {
@@ -41,6 +51,7 @@ export function CollectionCard({
         aria-hidden="true"
       />
       <button
+        ref={anchorRef}
         type="button"
         onClick={() => onSelect(item)}
         className="relative z-10 block aspect-video w-full overflow-hidden rounded-[0.5rem] border-0 bg-[var(--wb-bg-surface)] p-0 text-left"
@@ -94,7 +105,9 @@ export function CollectionCard({
       {menuOpen && (
         <div
           role="menu"
-          className="absolute right-[0.625rem] bottom-[2.75rem] z-30 flex w-[11rem] flex-col rounded-[0.5rem] bg-[var(--wb-bg-titlebar)] p-[0.375rem]"
+          ref={menuRef}
+          style={menuStyle}
+          className="z-30 flex w-[11rem] flex-col overflow-y-auto rounded-[0.5rem] bg-[var(--wb-bg-titlebar)] p-[0.375rem]"
         >
           {[
             ["Rename", onRename],
@@ -111,7 +124,12 @@ export function CollectionCard({
               }}
               className={`rounded-[0.375rem] px-[0.625rem] py-[0.5rem] text-left text-[0.8125rem] hover:bg-[var(--wb-bg-control)] ${label === "Delete Collection" ? "text-[var(--wb-danger)]" : "text-[var(--wb-text-dropdown)] hover:text-[var(--wb-accent)]"}`}
             >
-              {label as string}
+              <span className="flex items-center gap-[0.5rem]">
+                {label === "Manage Mods" && (
+                  <UiIcon name="mods" className="h-[1.125rem] w-[1.125rem]" />
+                )}
+                {label as string}
+              </span>
             </button>
           ))}
         </div>

@@ -928,6 +928,9 @@ pub fn set_mod_associations(
         .into_iter()
         .find(|item| item.id == mod_id)
         .ok_or("Installed mod not found.")?;
+    if item.kind == "standalone" {
+        return Err("Executable mods do not use engine assignments.".into());
+    }
     let engines = list_engine_instances(app)?;
     for engine_id in &item.engine_instance_ids {
         if let Some(engine) = engines.iter().find(|engine| &engine.id == engine_id) {
@@ -1319,7 +1322,7 @@ pub fn register_downloaded_mod(
             value.source_url.clone(),
             value.engine_family_id.clone(),
             value.version.clone(),
-            json!({"gameBananaType":value.gamebanana_type,"engineFamilyName":value.engine_family_name,"author":value.creator,"authorAvatar":value.creator_avatar,"ownership":"managed"}),
+            json!({"gameBananaType":value.gamebanana_type,"gameBananaCategoryId":value.gamebanana_category_id,"engineFamilyName":value.engine_family_name,"author":value.creator,"authorAvatar":value.creator_avatar,"ownership":"managed"}),
         ),
         None => (None, None, None, None, None, json!({"ownership":"managed"})),
     };
@@ -1329,6 +1332,7 @@ pub fn register_downloaded_mod(
         metadata_value["folderName"] = Value::String(folder.trim().to_string());
     }
     let metadata_json = metadata_value.to_string();
+    let is_executable = executable.is_some();
     let item = LibraryMod {
         id: id.to_string(),
         name: name.into(),
@@ -1348,7 +1352,7 @@ pub fn register_downloaded_mod(
         source,
         gamebanana_id,
         source_url,
-        engine_family_id: family_id,
+        engine_family_id: if is_executable { None } else { family_id },
         engine_instance_id: None,
         engine_instance_ids: Vec::new(),
         injection_paths: std::collections::HashMap::new(),
@@ -1510,7 +1514,18 @@ pub fn import_mod_folder(
     } else {
         source
     };
-    let executable = executable_in_folder(&destination);
+    let executable = mod_executable_in_folder(&destination);
+    let is_executable = executable.is_some();
+    let metadata = request.metadata.as_ref();
+    let metadata_value = json!({
+        "importedInPlace": !copied,
+        "ownership": if copied { "managed" } else { "external" },
+        "gameBananaType": metadata.and_then(|value| value.gamebanana_type.as_deref()),
+        "gameBananaCategoryId": metadata.and_then(|value| value.gamebanana_category_id),
+        "engineFamilyName": metadata.and_then(|value| value.engine_family_name.as_deref()),
+        "author": metadata.and_then(|value| value.creator.as_deref()),
+        "authorAvatar": metadata.and_then(|value| value.creator_avatar.as_deref()),
+    });
     let item = LibraryMod {
         id: id.clone(),
         name: name.into(),
@@ -1526,16 +1541,24 @@ pub fn import_mod_folder(
         favorite: false,
         playtime_seconds: 0,
         last_played_at: None,
-        source: Some("local".into()),
-        gamebanana_id: None,
-        source_url: None,
-        engine_family_id: request.engine_family_id.clone(),
+        source: metadata
+            .and_then(|value| value.source.clone())
+            .or_else(|| Some("local".into())),
+        gamebanana_id: metadata.and_then(|value| value.gamebanana_id.clone()),
+        source_url: metadata.and_then(|value| value.source_url.clone()),
+        engine_family_id: if is_executable {
+            None
+        } else {
+            metadata
+                .and_then(|value| value.engine_family_id.clone())
+                .or_else(|| request.engine_family_id.clone())
+        },
         engine_instance_id: None,
         engine_instance_ids: Vec::new(),
         injection_paths: std::collections::HashMap::new(),
         missing: false,
         running: false,
-        metadata: json!({"importedInPlace":!copied,"ownership":if copied {"managed"} else {"external"}}),
+        metadata: metadata_value,
     };
     let mut conn = connection(app)?;
     let tx = conn.transaction().map_err(|error| error.to_string())?;
@@ -1553,6 +1576,75 @@ pub fn import_mod_folder(
     }
     notify_library_changed(app);
     Ok(item)
+}
+
+pub fn link_mod_to_gamebanana(
+    app: &AppHandle,
+    id: &str,
+    metadata: &ModInstallMetadata,
+) -> Result<(), String> {
+    let _operation = begin_resource_operation("mod", id)?;
+    ensure_library_available(app)?;
+    let gamebanana_id = metadata
+        .gamebanana_id
+        .as_deref()
+        .filter(|value| !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()))
+        .ok_or("Choose a valid GameBanana mod.")?;
+    let source_url = metadata
+        .source_url
+        .as_deref()
+        .ok_or("The selected GameBanana mod has no profile URL.")?;
+    let source =
+        reqwest::Url::parse(source_url).map_err(|_| "The GameBanana profile URL is invalid.")?;
+    let path_id = source.path_segments().and_then(|mut segments| {
+        if segments.next()? != "mods" {
+            return None;
+        }
+        segments.next()
+    });
+    if source.scheme() != "https"
+        || !matches!(
+            source.host_str(),
+            Some("gamebanana.com" | "www.gamebanana.com")
+        )
+        || path_id != Some(gamebanana_id)
+    {
+        return Err("The selected URL does not match this GameBanana mod.".into());
+    }
+
+    let mut conn = connection(app)?;
+    let tx = conn.transaction().map_err(|error| error.to_string())?;
+    let current: Option<String> = tx
+        .query_row("SELECT metadata_json FROM mods WHERE id=?1", [id], |row| {
+            row.get(0)
+        })
+        .optional()
+        .map_err(|error| error.to_string())?;
+    let Some(current) = current else {
+        return Err("Installed mod not found.".into());
+    };
+    let mut value: Value = serde_json::from_str(&current).unwrap_or_else(|_| json!({}));
+    if !value.is_object() {
+        value = json!({});
+    }
+    value["gameBananaType"] = json!(metadata.gamebanana_type);
+    value["gameBananaCategoryId"] = json!(metadata.gamebanana_category_id);
+    value["engineFamilyName"] = json!(metadata.engine_family_name);
+    value["author"] = json!(metadata.creator);
+    value["authorAvatar"] = json!(metadata.creator_avatar);
+    let changed = tx
+        .execute(
+            "UPDATE mods SET source='gamebanana',gamebanana_id=?1,source_url=?2,metadata_json=?3,updated_at=?4 WHERE id=?5",
+            params![gamebanana_id, source_url, value.to_string(), now(), id],
+        )
+        .map_err(|error| format!("Could not link the mod to GameBanana: {error}"))?;
+    if changed != 1 {
+        return Err("Installed mod not found.".into());
+    }
+    tx.commit()
+        .map_err(|error| format!("Could not save the GameBanana link: {error}"))?;
+    notify_library_changed(app);
+    Ok(())
 }
 
 fn verify_tree_copy(source: &Path, destination: &Path) -> Result<(), String> {
@@ -3098,33 +3190,15 @@ fn executable_in_folder(root: &Path) -> Option<String> {
         if depth > 4 {
             continue;
         }
-        let entries = fs::read_dir(folder).ok()?;
-        for entry in entries.flatten() {
-            let kind = entry.file_type().ok()?;
+        for entry in fs::read_dir(folder).ok()?.flatten() {
             let path = entry.path();
             if is_reparse_point(&path) {
                 continue;
             }
+            let kind = entry.file_type().ok()?;
             if kind.is_dir() {
                 pending.push((path, depth + 1));
-                continue;
-            }
-            if !kind.is_file() {
-                continue;
-            }
-            let ext = path
-                .extension()
-                .and_then(|value| value.to_str())
-                .unwrap_or_default()
-                .to_ascii_lowercase();
-            let valid = if cfg!(windows) {
-                ext == "exe"
-            } else if cfg!(target_os = "macos") {
-                ext == "app" || ext == "sh" || ext == "bin"
-            } else {
-                ext == "appimage" || ext == "sh" || ext == "bin"
-            };
-            if valid {
+            } else if kind.is_file() && is_engine_executable_file(&path) {
                 return path
                     .strip_prefix(root)
                     .ok()
@@ -3135,8 +3209,71 @@ fn executable_in_folder(root: &Path) -> Option<String> {
     None
 }
 
+fn is_engine_executable_file(path: &Path) -> bool {
+    let extension = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if cfg!(windows) {
+        extension == "exe"
+    } else if cfg!(target_os = "macos") {
+        matches!(extension.as_str(), "app" | "sh" | "bin")
+    } else {
+        matches!(extension.as_str(), "appimage" | "sh" | "bin")
+    }
+}
+
+fn mod_executable_in_folder(root: &Path) -> Option<String> {
+    let mut candidates = Vec::new();
+    for entry in fs::read_dir(root).ok()? {
+        let entry = entry.ok()?;
+        let path = entry.path();
+        if is_reparse_point(&path) || !entry.file_type().ok()?.is_file() {
+            continue;
+        }
+        if is_runnable_mod_file(&path) {
+            candidates.push(path);
+        }
+    }
+    if candidates.len() != 1 {
+        return None;
+    }
+    candidates
+        .pop()?
+        .strip_prefix(root)
+        .ok()
+        .map(|value| value.to_string_lossy().replace('\\', "/"))
+}
+
+#[cfg(windows)]
+fn is_runnable_mod_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|value| value.to_str())
+        .is_some_and(|value| value.eq_ignore_ascii_case("exe"))
+}
+
+#[cfg(unix)]
+fn is_runnable_mod_file(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    let extension = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    fs::metadata(path).is_ok_and(|metadata| metadata.permissions().mode() & 0o111 != 0)
+        || matches!(extension.as_str(), "appimage" | "sh" | "bin")
+}
+
+#[cfg(not(any(windows, unix)))]
+fn is_runnable_mod_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|value| value.to_str())
+        .is_some_and(|value| value.eq_ignore_ascii_case("exe"))
+}
+
 pub fn detect_executable(root: &Path) -> Option<String> {
-    executable_in_folder(root)
+    mod_executable_in_folder(root)
 }
 
 pub fn safe_executable(root: &Path, relative: &str) -> Option<PathBuf> {
@@ -3309,7 +3446,7 @@ fn legacy_mods_rooted(root: &Path) -> Result<Vec<(Value, PathBuf, Option<String>
             if is_reparse_point(&path) {
                 return None;
             }
-            Some((item, path.clone(), executable_in_folder(&path)))
+            Some((item, path.clone(), mod_executable_in_folder(&path)))
         })
         .collect())
 }
@@ -3859,7 +3996,7 @@ pub fn relocate_mod(app: &AppHandle, id: &str, new_path: &str) -> Result<(), Str
     if !path.is_dir() || is_reparse_point(&path) {
         return Err("Choose the folder containing this installed mod.".into());
     }
-    let executable = executable_in_folder(&path);
+    let executable = mod_executable_in_folder(&path);
     let previous = list_mods(app)?
         .into_iter()
         .find(|item| item.id == id)

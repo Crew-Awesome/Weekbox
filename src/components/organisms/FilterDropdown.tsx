@@ -66,6 +66,7 @@ export function FilterDropdown({
           options={options}
           selectedId={selectedId}
           selectedIds={selectedIds}
+          anchorRef={containerRef}
           onSelect={(option) => {
             onSelect(option);
             setOpen(false);
