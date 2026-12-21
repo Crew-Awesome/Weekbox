@@ -1,8 +1,5 @@
 import type { GameBananaModProfile } from "core/native/gamebanana/modProfile";
-import {
-  formatUpdated,
-  openExternalLink,
-} from "features/browse/mod-details/modDetailsUtils";
+import { formatUpdated } from "features/browse/mod-details/modDetailsUtils";
 
 interface ModDetailsSidebarProps {
   profile: GameBananaModProfile;
@@ -64,7 +61,7 @@ export function ModDetailsSidebar({
         Get Mod
       </button>
 
-      <div className="mt-[1.125rem] grid grid-cols-3 border-b border-dotted border-[var(--wb-border-subtle)] pb-[1rem]">
+      <div className="mt-[1.125rem] grid grid-cols-3 pb-[1rem]">
         <Stat label="Downloads" value={profile.downloadCount} />
         <Stat label="Likes" value={profile.likeCount} />
         <Stat label="Comments" value={profile.commentCount} />
@@ -126,73 +123,6 @@ export function ModDetailsSidebar({
         </section>
       )}
 
-      {profile.credits.length > 0 && (
-        <section
-          aria-label="Credits"
-          className="mt-[1rem] border-t border-dotted border-[var(--wb-border-subtle)] pt-[0.875rem]"
-        >
-          <h2 className="mb-[0.625rem] text-[0.6875rem] uppercase tracking-[0.05em] text-[var(--wb-text-muted)]">
-            Credits
-          </h2>
-          <div className="flex flex-col gap-[0.875rem]">
-            {profile.credits.map((group, index) => (
-              <div key={`${group.group}-${index}`}>
-                <h3 className="mb-[0.5rem] text-[0.6875rem] uppercase tracking-[0.05em] text-[var(--wb-accent)]">
-                  {group.group}
-                </h3>
-                <div className="flex flex-col gap-[0.5rem]">
-                  {group.members.map((member, memberIndex) => (
-                    <div
-                      key={`${member.name}-${memberIndex}`}
-                      className="flex min-w-0 items-start gap-[0.5rem]"
-                    >
-                      {member.avatarUrl ? (
-                        <img
-                          src={member.avatarUrl}
-                          alt=""
-                          loading="lazy"
-                          className="h-[34px] w-[34px] flex-none rounded-[0.25rem] object-cover"
-                        />
-                      ) : (
-                        <span
-                          aria-hidden="true"
-                          className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[0.25rem] bg-[var(--wb-bg-control)] text-[0.7rem] text-[var(--wb-text-muted)]"
-                        >
-                          {member.name.slice(0, 1).toUpperCase()}
-                        </span>
-                      )}
-                      <div className="min-w-0">
-                        {member.profileUrl ? (
-                          <a
-                            href={member.profileUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(event) =>
-                              openExternalLink(event, member.profileUrl!)
-                            }
-                            className="block truncate text-[0.8125rem] text-[var(--wb-text-topbar)] underline-offset-2 hover:text-[var(--wb-accent)] hover:underline"
-                          >
-                            {member.name}
-                          </a>
-                        ) : (
-                          <span className="block truncate text-[0.8125rem] text-[var(--wb-text-topbar)]">
-                            {member.name}
-                          </span>
-                        )}
-                        {member.contribution && (
-                          <p className="wb-font-inconsolata mt-[0.0625rem] text-[0.6875rem] leading-[1.3] text-[var(--wb-text-muted)]">
-                            {member.contribution}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
     </aside>
   );
 }

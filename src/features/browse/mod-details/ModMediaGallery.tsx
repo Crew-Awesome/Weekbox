@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { useIsMobile } from "features/display/useIsMobile";
 import {
   isDirectVideoUrl,
   videoEmbedUrl,
@@ -19,7 +18,6 @@ export function ModMediaGallery({
   modName,
   gallery,
 }: ModMediaGalleryProps) {
-  const isMobile = useIsMobile();
   const [virtualIndex, setVirtualIndex] = useState(0);
   const [galleryPaused, setGalleryPaused] = useState(false);
   const [videoPlaybackStarted, setVideoPlaybackStarted] = useState(false);
@@ -143,11 +141,7 @@ export function ModMediaGallery({
         onPointerCancel={() => {
           swipeStart.current = null;
         }}
-        className={`relative w-full overflow-hidden touch-pan-y select-none ${
-          isMobile
-            ? "h-[clamp(11rem,52vw,20rem)]"
-            : "h-[clamp(16rem,28vw,26rem)]"
-        }`}
+        className="relative aspect-video w-full overflow-hidden touch-pan-y select-none"
       >
         {!selectedMedia ? (
           <div className="grid h-full w-full place-items-center rounded-[0.5rem] bg-[var(--wb-bg-surface)] text-[0.875rem] text-[var(--wb-text-muted)]">
