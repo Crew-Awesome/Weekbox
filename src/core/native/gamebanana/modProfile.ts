@@ -1,5 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 
+export type GameBananaAiUsageLevel = "Minor" | "Moderate" | "Major";
+
+export interface GameBananaAiUsage {
+  category: string;
+  level: GameBananaAiUsageLevel;
+}
+
 export interface GameBananaModImage {
   url: string;
   thumbnailUrl: string;
@@ -20,6 +27,16 @@ export interface GameBananaModFile {
   downloadUrl: string;
 }
 
+export interface GameBananaAlternateFileSource {
+  url: string;
+  description?: string;
+}
+
+export interface GameBananaPublicFileMetadata {
+  filename?: string;
+  size?: number;
+}
+
 export interface GameBananaModCredit {
   group: string;
   members: GameBananaModCreditMember[];
@@ -35,13 +52,14 @@ export interface GameBananaModCreditMember {
 export interface GameBananaModProfile {
   id: number;
   name: string;
+  author?: string;
+  authorAvatar?: string;
   description: string;
   version?: string;
-  author: string;
   category: string;
-  game: string;
   updatedAt?: number;
   updateCount: number;
+  aiUsage?: GameBananaAiUsage[];
   downloadCount: number;
   likeCount: number;
   commentCount: number;
@@ -49,8 +67,12 @@ export interface GameBananaModProfile {
   images: GameBananaModImage[];
   videos: GameBananaModVideo[];
   files: GameBananaModFile[];
+  alternateFileSources: GameBananaAlternateFileSource[];
   credits: GameBananaModCredit[];
 }
+
+const modNameRequests = new Map<number, Promise<string>>();
+const publicFileMetadataRequests = new Map<string, Promise<GameBananaPublicFileMetadata | undefined>>();
 
 interface GbProfileImage {
   _sType?: string;
@@ -75,6 +97,11 @@ interface GbProfileCreditGroup {
   _aAuthors?: GbProfileAuthor[];
 }
 
+interface GbAiUsageMetadata {
+  _aAreas?: Record<string, string>;
+  _aLevels?: Record<string, string>;
+}
+
 interface GbProfileFile {
   _idRow?: number;
   _sFile?: string;
@@ -82,6 +109,11 @@ interface GbProfileFile {
   _sVersion?: string;
   _sDescription?: string;
   _sDownloadUrl?: string;
+}
+
+interface GbAlternateFileSource {
+  url?: string;
+  description?: string;
 }
 
 interface GbModProfileDto {
@@ -96,12 +128,38 @@ interface GbModProfileDto {
   _nLikeCount?: number;
   _nPostCount?: number;
   _aPreviewMedia?: { _aImages?: GbProfileImage[] };
-  _aEmbeddedMedia?: (string | { _sUrl?: string })[];
+  _aPreviewContent?: { screenshots?: GbProfileImage[] };
+  _aEmbeddedMedia?: string | (string | { _sUrl?: string })[];
   _aSubmitter?: GbProfileAuthor;
   _aCategory?: { _sName?: string };
   _aGame?: { _sName?: string };
-  _aFiles?: GbProfileFile[];
+  _aFiles?: GbProfileFile[] | GbProfileFile | Record<string, GbProfileFile>;
+  _aAlternateFileSources?: GbAlternateFileSource[];
   _aCredits?: GbProfileCreditGroup[];
+  _aMetadata?: { _aConfig?: { _aAiUsage?: GbAiUsageMetadata } };
+  _aAiUsage?: Record<string, string>;
+}
+
+function getAiUsage(dto: GbModProfileDto): GameBananaAiUsage[] | undefined {
+  const usage = dto._aAiUsage;
+  const areas = dto._aMetadata?._aConfig?._aAiUsage?._aAreas;
+  const levels = dto._aMetadata?._aConfig?._aAiUsage?._aLevels;
+  if (!usage || !areas || !levels) return undefined;
+
+  return Object.entries(usage).flatMap(([areaKey, levelKey]) => {
+    const category = areas[areaKey];
+    const level = levels[levelKey];
+    return category && (level === "Minor" || level === "Moderate" || level === "Major")
+      ? [{ category, level }]
+      : [];
+  });
+}
+
+function fileRecords(value: GbProfileFile[] | GbProfileFile | Record<string, GbProfileFile> | undefined): GbProfileFile[] {
+  if (!value) return [];
+  if (Array.isArray(value)) return value;
+  if ("_idRow" in value || "_sFile" in value) return [value as GbProfileFile];
+  return Object.values(value);
 }
 
 function imageUrl(image: GbProfileImage, size: "full" | "thumb"): string | undefined {
@@ -162,12 +220,16 @@ function videoThumbnail(url: string): string | undefined {
 }
 
 function mapProfile(dto: GbModProfileDto, requestedId: number): GameBananaModProfile {
-  const allImages = (dto._aPreviewMedia?._aImages ?? []).flatMap((image) => {
+  const previewImages = dto._aPreviewMedia?._aImages ?? dto._aPreviewContent?.screenshots ?? [];
+  const embeddedMedia = Array.isArray(dto._aEmbeddedMedia)
+    ? dto._aEmbeddedMedia
+    : dto._aEmbeddedMedia ? [dto._aEmbeddedMedia] : [];
+  const allImages = previewImages.flatMap((image) => {
     const url = imageUrl(image, "full");
     const thumbnailUrl = imageUrl(image, "thumb");
     return url ? [{ url, thumbnailUrl: thumbnailUrl ?? url, type: image._sType ?? "screenshot" }] : [];
   });
-  const embeddedVideos = (dto._aEmbeddedMedia ?? []).flatMap((entry) => {
+  const embeddedVideos = embeddedMedia.flatMap((entry) => {
     const url = getVideoUrl(entry);
     return url ? [{ url, thumbnailUrl: videoThumbnail(url) }] : [];
   });
@@ -180,20 +242,21 @@ function mapProfile(dto: GbModProfileDto, requestedId: number): GameBananaModPro
   return {
     id: dto._idRow ?? requestedId,
     name: dto._sName?.trim() || "Untitled mod",
+    author: dto._aSubmitter?._sName?.trim() || undefined,
+    authorAvatar: safeProfileUrl(dto._aSubmitter?._sAvatarUrl) ?? safeProfileUrl(dto._aSubmitter?._sUpicUrl),
     description: dto._sText || dto._sDescription || "No description provided.",
     version: dto._sVersion?.trim() || undefined,
-    author: dto._aSubmitter?._sName?.trim() || "Unknown creator",
     category: dto._aCategory?._sName?.trim() || "Uncategorized",
-    game: dto._aGame?._sName?.trim() || "Unknown game",
     updatedAt: dto._tsDateUpdated,
     updateCount: dto._nUpdatesCount ?? 0,
+    aiUsage: getAiUsage(dto),
     downloadCount: dto._nDownloadCount ?? 0,
     likeCount: dto._nLikeCount ?? 0,
     commentCount: dto._nPostCount ?? 0,
     cover: allImages[0]?.url,
     images,
     videos,
-    files: (dto._aFiles ?? []).flatMap((file) => {
+    files: fileRecords(dto._aFiles).flatMap((file) => {
       const downloadUrl = safeDownloadUrl(file._sDownloadUrl);
       if (!file._idRow || !downloadUrl) return [];
       return [{
@@ -204,6 +267,19 @@ function mapProfile(dto: GbModProfileDto, requestedId: number): GameBananaModPro
         description: file._sDescription || undefined,
         downloadUrl,
       }];
+    }),
+    alternateFileSources: (dto._aAlternateFileSources ?? []).flatMap((source) => {
+      if (!source.url) return [];
+      try {
+        const url = new URL(source.url);
+        const host = url.hostname.toLowerCase();
+        const isYouTube = host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be" || host === "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com");
+        const isSupportedProtocol = url.protocol === "https:" || url.protocol === "http:" || url.protocol === "magnet:";
+        if (isYouTube || !isSupportedProtocol) return [];
+        return [{ url: url.toString(), description: source.description?.trim() || undefined }];
+      } catch {
+        return [];
+      }
     }),
     credits: (dto._aCredits ?? []).flatMap((group) => {
       const members = (group._aAuthors ?? []).flatMap((member) => {
@@ -226,16 +302,45 @@ function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+export function getGameBananaPublicFileMetadata(url: string): Promise<GameBananaPublicFileMetadata | undefined> {
+  const cached = publicFileMetadataRequests.get(url);
+  if (cached) return cached;
+  if (!isTauriRuntime()) return Promise.resolve(undefined);
+
+  const request = invoke<GameBananaPublicFileMetadata | null>("get_public_file_metadata", { url })
+    .then((metadata) => metadata ?? undefined)
+    .catch(() => {
+      publicFileMetadataRequests.delete(url);
+      return undefined;
+    });
+  publicFileMetadataRequests.set(url, request);
+  return request;
+}
+
 export async function getGameBananaModProfile(modId: number): Promise<GameBananaModProfile> {
   let response: GbModProfileDto;
   if (isTauriRuntime()) {
     response = await invoke<GbModProfileDto>("get_gamebanana_mod_profile", { modId });
   } else {
-    const result = await fetch(`https://gamebanana.com/apiv11/Mod/${modId}/ProfilePage`);
+    const result = await fetch(`https://gamebanana.com/apiv13/Mod/${modId}/ProfilePage`);
     if (!result.ok) throw new Error("Could not load this mod from GameBanana.");
     response = await result.json() as GbModProfileDto;
   }
   return mapProfile(response, modId);
+}
+
+export function getGameBananaModName(modId: number): Promise<string> {
+  const cached = modNameRequests.get(modId);
+  if (cached) return cached;
+
+  const request = getGameBananaModProfile(modId)
+    .then((profile) => profile.name)
+    .catch((error: unknown) => {
+      modNameRequests.delete(modId);
+      throw error;
+    });
+  modNameRequests.set(modId, request);
+  return request;
 }
 
 export function formatFileSize(bytes: number): string {

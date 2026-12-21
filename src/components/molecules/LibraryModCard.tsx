@@ -13,6 +13,9 @@ interface LibraryModCardProps {
   onUninstall: () => void;
   onManage: () => void;
   onSeeDetails: () => void;
+  onLaunch?: () => void;
+  onOpenFolder?: () => void;
+  onLocate?: () => void;
 }
 
 export function LibraryModCard({
@@ -26,10 +29,12 @@ export function LibraryModCard({
   onUninstall,
   onManage,
   onSeeDetails,
+  onLaunch,
+  onOpenFolder,
+  onLocate,
 }: LibraryModCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
-  const [actionsPinned, setActionsPinned] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -63,7 +68,7 @@ export function LibraryModCard({
       <MediaCard
         item={item}
         layout="grid"
-        onSelect={() => setActionsPinned(true)}
+        onSelect={() => undefined}
       />
       <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[0.5rem]">
         <button
@@ -72,10 +77,8 @@ export function LibraryModCard({
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           data-open={menuOpen || undefined}
-          data-pinned={actionsPinned || undefined}
           className="wb-library-card-more pointer-events-auto absolute right-[0.625rem] bottom-[0.625rem] grid h-[2rem] w-[2rem] place-items-center border-0 bg-transparent text-[var(--wb-text-topbar)] hover:text-[var(--wb-accent)] cursor-pointer"
           onClick={() => {
-            setActionsPinned(true);
             setMenuOpen((open) => !open);
             setCollectionsOpen(false);
           }}
@@ -181,6 +184,18 @@ export function LibraryModCard({
             role="menuitem"
             className={menuItemClass}
             onClick={() => {
+              onOpenFolder?.();
+              closeMenu();
+            }}
+          >
+            Open folder
+          </button>
+          {item.missing && <button type="button" role="menuitem" className={menuItemClass} onClick={() => { onLocate?.(); closeMenu(); }}>Locate installation</button>}
+          <button
+            type="button"
+            role="menuitem"
+            className={menuItemClass}
+            onClick={() => {
               onManage();
               closeMenu();
             }}
@@ -213,9 +228,12 @@ export function LibraryModCard({
             type="button"
             role="menuitem"
             className={menuItemClass}
-            onClick={closeMenu}
+            onClick={() => {
+              onLaunch?.();
+              closeMenu();
+            }}
           >
-            Launch
+            {item.running ? "Stop" : "Launch"}
           </button>
         </div>
       )}

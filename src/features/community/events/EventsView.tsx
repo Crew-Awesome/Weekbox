@@ -6,15 +6,17 @@ import { usePopularJams } from "features/browse/usePopularJams";
 import { CustomScrollArea } from "components/atoms/CustomScrollArea";
 import { MediaCard } from "components/atoms/MediaCard";
 import { CardSectionRow } from "components/organisms/CardSectionRow";
+import { EdgeArrowButton } from "components/atoms/EdgeArrowButton";
+import { playUiSound } from "core/audio/uiSound";
 
 function formatEventDate(start: string | null, end: string | null): string {
-  if (!start) return "Date to be announced";
+  if (!start) return "Coming soon";
   const formatter = new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
   });
   const startDate = new Date(start);
-  if (Number.isNaN(startDate.getTime())) return "Date to be announced";
+  if (Number.isNaN(startDate.getTime())) return "Coming soon";
   const startLabel = formatter.format(startDate);
   if (!end) return startLabel;
   const endDate = new Date(end);
@@ -89,11 +91,12 @@ export function EventsView() {
   const [modsError, setModsError] = useState(false);
   const [showAllJams, setShowAllJams] = useState(false);
   const [showAllEvents, setShowAllEvents] = useState(false);
+  const [upcomingIndex, setUpcomingIndex] = useState(0);
 
   useEffect(() => {
     let active = true;
     eventsService.getEvents()
-      .then((data) => { if (active) setEvents(data); })
+      .then((data) => { if (active) setEvents([...new Map(data.map((event) => [event.id, event])).values()]); })
       .catch(() => { if (active) setEventsError(true); })
       .finally(() => { if (active) setEventsLoading(false); });
     return () => { active = false; };
@@ -229,7 +232,21 @@ export function EventsView() {
     selectedJam,
   ]);
 
-  const eventCards = useMemo(() => events.map(eventCard), [events]);
+  const now = useMemo(() => Date.now(), []);
+  const upcomingEvents = useMemo(() => events.filter((event) => {
+    const time = event.startsAt ? Date.parse(event.startsAt) : NaN;
+    const status = event.status.toLowerCase();
+    return (Number.isFinite(time) && time >= now) || (!Number.isFinite(time) && (status.includes("upcoming") || status.includes("coming")));
+  }).sort((a, b) => {
+    const left = a.startsAt ? Date.parse(a.startsAt) : Number.POSITIVE_INFINITY;
+    const right = b.startsAt ? Date.parse(b.startsAt) : Number.POSITIVE_INFINITY;
+    return left - right;
+  }), [events, now]);
+  const eventCards = useMemo(() => uniqueById([...events]
+    .sort((a, b) => (Date.parse(b.startsAt ?? "") || 0) - (Date.parse(a.startsAt ?? "") || 0))
+    .map(eventCard)), [events]);
+  const jamCards = useMemo(() => uniqueById(jams), [jams]);
+  const currentUpcoming = upcomingEvents.length ? upcomingEvents[upcomingIndex % upcomingEvents.length] : null;
   const openCard = (item: CarouselCardItem) => {
     if (item.id.startsWith("weekbox-event:")) {
       const event = events.find(({ id }) => item.id === `weekbox-event:${id}`);
@@ -312,7 +329,7 @@ export function EventsView() {
                     <button
                       type="button"
                       className="rounded-[0.375rem] border-0 bg-[var(--wb-bg-control)] px-[0.875rem] py-[0.5rem] text-[var(--wb-text-topbar)] transition-colors hover:text-[var(--wb-accent)]"
-                      onClick={() => void retryJamEntries()}
+                      onClick={() => { playUiSound("refresh"); void retryJamEntries(); }}
                     >
                       Retry
                     </button>
@@ -407,9 +424,7 @@ export function EventsView() {
                 {backButton("Back to Events", () => setShowAllJams(false))}
                 <h1 className="min-w-0 truncate text-[1.25rem] uppercase tracking-[0.04em] text-[var(--wb-text-topbar)]">Mod Jams</h1>
               </header>
-              <div className="grid w-full grid-cols-1 gap-[0.875rem] sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                {jams.map((jam) => <MediaCard key={jam.id} item={jam} layout="grid" onSelect={openCard} />)}
-              </div>
+              <div className="grid w-full grid-cols-1 gap-[0.875rem] sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">{jamCards.map((jam) => <MediaCard key={jam.id} item={jam} layout="grid" onSelect={openCard} />)}</div>
               {jamsLoading && <p className="py-[1rem] text-center text-[0.875rem] text-[var(--wb-text-muted)]">Loading all jams…</p>}
               {!jamsLoading && jamsError && <p className="py-[1rem] text-center text-[0.875rem] text-[var(--wb-text-muted)]">Could not load all jams. Showing the jams already available.</p>}
             </>
@@ -417,12 +432,12 @@ export function EventsView() {
             <>
               <header className="flex w-full items-center gap-[0.75rem]">
                 {backButton("Back to Events", () => setShowAllEvents(false))}
-                <h1 className="min-w-0 truncate text-[1.25rem] uppercase tracking-[0.04em] text-[var(--wb-text-topbar)]">Events and Directs</h1>
+                <h1 className="min-w-0 truncate text-[1.25rem] uppercase tracking-[0.04em] text-[var(--wb-text-topbar)]">Events</h1>
               </header>
               {eventsLoading && <p className="py-[1rem] text-center text-[0.875rem] text-[var(--wb-text-muted)]">Loading events…</p>}
               {eventsError && <p className="py-[1rem] text-center text-[0.875rem] text-[var(--wb-text-muted)]">Could not load events.</p>}
               {!eventsLoading && !eventsError && eventCards.length === 0 && (
-                <p className="py-[1rem] text-center text-[0.875rem] text-[var(--wb-text-muted)]">There are no events to show right now.</p>
+                <p className="py-[1rem] text-center text-[0.875rem] text-[var(--wb-text-muted)]">No events are available.</p>
               )}
               {eventCards.length > 0 && (
                 <div className="grid w-full grid-cols-1 gap-[0.875rem] sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
@@ -432,29 +447,17 @@ export function EventsView() {
             </>
           ) : (
             <>
-              <CardSectionRow
-                title="Mod Jams"
-                items={jams.slice(0, 10)}
-                onSelect={openCard}
-                onViewAll={() => setShowAllJams(true)}
-              />
-              {eventsLoading ? (
-                <p className="py-[1rem] text-center text-[0.875rem] text-[var(--wb-text-muted)]">Loading events…</p>
-              ) : eventsError ? (
-                <p className="py-[1rem] text-center text-[0.875rem] text-[var(--wb-text-muted)]">Could not load events.</p>
-              ) : eventCards.length > 0 ? (
-                <CardSectionRow
-                  title="Events and Directs"
-                  items={eventCards.slice(0, 10)}
-                  onSelect={openCard}
-                  onViewAll={() => setShowAllEvents(true)}
-                />
-              ) : (
-                <section className="flex w-full flex-col gap-[0.75rem]" aria-label="Events and Directs">
-                  <h2 className="text-[1.125rem] uppercase tracking-[0.04em] text-[var(--wb-text-primary)]">Events and Directs</h2>
-                  <p className="text-[0.875rem] text-[var(--wb-text-muted)]">There are no events to show right now.</p>
-                </section>
-              )}
+              {upcomingEvents.length > 0 && currentUpcoming && <section className="flex flex-col gap-[0.75rem]" aria-label="Upcoming events">
+                <div className="flex items-center justify-between"><h2 className="text-[1.125rem] uppercase tracking-[0.04em] text-[var(--wb-text-primary)]">Upcoming events</h2>{upcomingEvents.length > 1 && <div className="flex items-center gap-[0.25rem]"><EdgeArrowButton direction="left" onClick={() => setUpcomingIndex((index) => (index - 1 + upcomingEvents.length) % upcomingEvents.length)} /><EdgeArrowButton direction="right" onClick={() => setUpcomingIndex((index) => (index + 1) % upcomingEvents.length)} /></div>}</div>
+                <div className="grid grid-cols-1 overflow-hidden rounded-[0.625rem] bg-[var(--wb-bg-surface)] lg:h-[clamp(11rem,21vw,17rem)] lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,0.85fr)]">
+                  <button type="button" onClick={() => setSelectedEvent(currentUpcoming)} className="aspect-video w-full overflow-hidden border-0 bg-[var(--wb-bg-control)] p-0 text-left lg:aspect-auto lg:h-full">{currentUpcoming.bannerUrl ? <img src={currentUpcoming.bannerUrl} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full" />}</button>
+                  <div className="flex min-w-0 flex-col items-start justify-center gap-[0.875rem] p-[clamp(1rem,3vw,2.25rem)]"><p className="text-[0.75rem] uppercase tracking-[0.08em] text-[var(--wb-accent)]">{currentUpcoming.status}</p><h3 className="font-[var(--wb-font-primary)] text-[clamp(1.5rem,3vw,2.5rem)] uppercase leading-[1.08] text-[var(--wb-text-primary)]">{currentUpcoming.name}</h3><p className="text-[0.875rem] text-[var(--wb-text-muted)]">{currentUpcoming.startsAt ? formatEventDate(currentUpcoming.startsAt, currentUpcoming.endsAt) : "Coming soon"}</p><button type="button" onClick={() => setSelectedEvent(currentUpcoming)} className="rounded-[0.375rem] bg-[var(--wb-accent)] px-[0.875rem] py-[0.55rem] text-[0.8125rem] text-[var(--wb-bg-app)]">View event</button></div>
+                </div>
+              </section>}
+              {(jamsLoading || jamCards.length > 0) && <CardSectionRow title="Mod Jams" items={jamCards} onSelect={openCard} onViewAll={() => setShowAllJams(true)} />}
+              {eventsLoading && <p className="py-[1rem] text-[0.8125rem] text-[var(--wb-text-muted)]">Loading events…</p>}
+              {!eventsLoading && eventsError && <p className="py-[1rem] text-[0.8125rem] text-[var(--wb-text-muted)]">Could not load events.</p>}
+              {!eventsLoading && eventCards.length > 0 && <CardSectionRow title="Events" items={eventCards} onSelect={openCard} onViewAll={() => setShowAllEvents(true)} />}
             </>
           )}
         </div>

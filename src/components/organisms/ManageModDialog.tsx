@@ -1,19 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { createPortal } from "react-dom";
 import type { CarouselCardItem } from "core/types/carousel";
 
 interface ManageModDialogProps {
   item: CarouselCardItem;
+  engines: { id: string; name: string; version: string; familyId: string }[];
+  missingEngineNames?: string[];
+  onInstallCompatibleEngine?: () => void;
   onClose: () => void;
   onSave: (item: CarouselCardItem) => void;
 }
 
-export function ManageModDialog({ item, onClose, onSave }: ManageModDialogProps) {
-  const [draft, setDraft] = useState(item);
-  const [engineOpen, setEngineOpen] = useState(false);
+export function ManageModDialog({ item, engines, missingEngineNames = [], onInstallCompatibleEngine, onClose, onSave }: ManageModDialogProps) {
+  const [draft, setDraft] = useState({ ...item, engineInstanceIds: item.engineInstanceIds ?? (item.engineInstanceId ? [item.engineInstanceId] : []) });
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const engineRef = useRef<HTMLDivElement>(null);
 
   const handleThumbnailChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -34,46 +35,7 @@ export function ManageModDialog({ item, onClose, onSave }: ManageModDialogProps)
 
   const fieldClass =
     "mt-[0.375rem] h-[2.5rem] w-full rounded-[0.375rem] border-0 bg-[var(--wb-bg-control)] px-[0.75rem] text-[0.875rem] text-[var(--wb-text-topbar)] outline-none transition-colors focus:bg-[var(--wb-bg-control-hover)] focus:outline-none focus:ring-0";
-  const engineOptions = [
-    { engine: "Psych Engine", version: "0.7.3" },
-    { engine: "Kade Engine", version: "1.8.1" },
-    { engine: "Base game", version: "1.0.0" },
-  ];
-  const engineValue = `${draft.engine ?? "Psych Engine"} (${draft.engineVersion ?? "0.7.3"})`;
-  const engineOptionsWithCurrent = engineOptions.some(
-    ({ engine, version }) => `${engine} (${version})` === engineValue,
-  )
-    ? engineOptions
-    : [
-        {
-          engine: draft.engine ?? "Psych Engine",
-          version: draft.engineVersion ?? "0.7.3",
-        },
-        ...engineOptions,
-      ];
-
-  useEffect(() => {
-    if (!engineOpen) return;
-    const closeOnOutsideClick = (event: PointerEvent) => {
-      if (
-        engineRef.current &&
-        event.target instanceof Node &&
-        !engineRef.current.contains(event.target)
-      ) {
-        setEngineOpen(false);
-      }
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setEngineOpen(false);
-    };
-
-    document.addEventListener("pointerdown", closeOnOutsideClick);
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOnOutsideClick);
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [engineOpen]);
+  const compatibleEngines = engines.filter((engine) => !draft.engineFamilyId || engine.familyId === draft.engineFamilyId);
 
   return createPortal(
     <div
@@ -128,69 +90,26 @@ export function ManageModDialog({ item, onClose, onSave }: ManageModDialogProps)
             </label>
 
             <div className="block py-[1rem]">
-              <span className="block text-[0.9375rem]">Engine</span>
-              <div ref={engineRef} className="relative mt-[0.375rem]">
-                <button
-                  type="button"
-                  role="combobox"
-                  aria-haspopup="listbox"
-                  aria-expanded={engineOpen}
-                  className="flex h-[2.5rem] w-full items-center justify-between rounded-[0.375rem] border-0 bg-[var(--wb-bg-control)] px-[0.75rem] text-left text-[0.875rem] text-[var(--wb-text-topbar)] transition-colors hover:bg-[var(--wb-bg-control-hover)]"
-                  onClick={() => setEngineOpen((open) => !open)}
-                >
-                  <span>{engineValue}</span>
-                  <svg
-                    viewBox="0 0 16 16"
-                    className={`h-4 w-4 flex-none fill-none stroke-current text-[var(--wb-text-muted)] transition-transform duration-200 ${engineOpen ? "rotate-180" : ""}`}
-                    aria-hidden="true"
-                  >
-                    <path d="m3 6 5 5 5-5" strokeWidth="1.5" />
-                  </svg>
-                </button>
-                {engineOpen && (
-                  <div
-                    role="listbox"
-                    aria-label="Engine and version"
-                    className="absolute bottom-full left-0 z-20 mb-[0.375rem] flex max-h-[12rem] w-full flex-col gap-[0.125rem] overflow-y-auto rounded-[0.5rem] bg-[var(--wb-bg-titlebar)] p-[0.375rem] shadow-[0_0.5rem_1.5rem_rgba(0,0,0,0.4)]"
-                  >
-                    {engineOptionsWithCurrent.map(({ engine, version }) => {
-                      const value = `${engine} (${version})`;
-                      const selected = value === engineValue;
-                      return (
-                        <button
-                          key={value}
-                          type="button"
-                          role="option"
-                          aria-selected={selected}
-                          className={`flex w-full items-center justify-between rounded-[0.375rem] border-0 px-[0.625rem] py-[0.5rem] text-left text-[0.8125rem] transition-colors duration-150 ${
-                            selected
-                              ? "bg-transparent text-[var(--wb-accent)]"
-                              : "bg-transparent text-[var(--wb-text-dropdown)] hover:text-[var(--wb-accent)]"
-                          }`}
-                          onClick={() => {
-                            setDraft((current) => ({
-                              ...current,
-                              engine,
-                              engineVersion: version,
-                            }));
-                            setEngineOpen(false);
-                          }}
-                        >
-                          <span>{value}</span>
-                          {selected && (
-                            <svg
-                              viewBox="0 0 16 16"
-                              className="h-4 w-4 flex-none fill-none stroke-current"
-                              aria-hidden="true"
-                            >
-                              <path d="m3 8 3.25 3.25L13 4.5" strokeWidth="1.7" />
-                            </svg>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+              <span className="block text-[0.9375rem]">Engine instances</span>
+              {draft.engineFamilyId && <p className="mt-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]">Requires {draft.engineFamilyName ?? draft.engineFamilyId}</p>}
+              {!!missingEngineNames.length && <div className="mt-[0.375rem] rounded-[0.375rem] bg-[var(--wb-bg-surface-active)] px-[0.625rem] py-[0.5rem] text-[0.75rem] text-[var(--wb-text-muted)]"><p>Missing assigned engine{missingEngineNames.length > 1 ? "s" : ""}: {missingEngineNames.join(", ")}</p>{onInstallCompatibleEngine && <button type="button" onClick={onInstallCompatibleEngine} className="mt-[0.25rem] text-[var(--wb-accent)]">Install a compatible engine</button>}</div>}
+              <div className="mt-[0.5rem] flex flex-col gap-[0.25rem]">
+                <label className={`flex items-center gap-[0.5rem] rounded-[0.375rem] px-[0.625rem] py-[0.5rem] text-[0.8125rem] ${draft.engineInstanceIds.length === 0 ? "bg-[var(--wb-bg-surface-active)] text-[var(--wb-accent)]" : "text-[var(--wb-text-dropdown)] hover:bg-[var(--wb-bg-control)]"}`}>
+                  <input type="checkbox" checked={draft.engineInstanceIds.length === 0} onChange={() => setDraft((current) => ({ ...current, engineInstanceIds: [], engineInstanceId: undefined, engine: undefined, engineVersion: undefined }))} />
+                  Unassigned
+                </label>
+                {compatibleEngines.map((engine) => {
+                  const selected = draft.engineInstanceIds.includes(engine.id);
+                  return <label key={engine.id} className={`flex items-center gap-[0.5rem] rounded-[0.375rem] px-[0.625rem] py-[0.5rem] text-[0.8125rem] ${selected ? "bg-[var(--wb-bg-surface-active)] text-[var(--wb-accent)]" : "text-[var(--wb-text-dropdown)] hover:bg-[var(--wb-bg-control)]"}`}>
+                    <input type="checkbox" checked={selected} onChange={() => setDraft((current) => {
+                      const next = selected ? current.engineInstanceIds.filter((id) => id !== engine.id) : [...current.engineInstanceIds, engine.id];
+                      return { ...current, engineInstanceIds: next, engineInstanceId: next[0], engine: engine.name, engineVersion: engine.version };
+                    })} />
+                    <span>{engine.name} {engine.version}</span>
+                  </label>;
+                })}
+                {compatibleEngines.length === 0 && !missingEngineNames.length && <p className="px-[0.625rem] py-[0.5rem] text-[0.75rem] text-[var(--wb-text-muted)]">No compatible installed engine instances are available.</p>}
+                {compatibleEngines.length === 0 && onInstallCompatibleEngine && <button type="button" onClick={onInstallCompatibleEngine} className="self-start px-[0.625rem] text-[0.75rem] text-[var(--wb-accent)]">Install a compatible engine</button>}
               </div>
             </div>
           </div>

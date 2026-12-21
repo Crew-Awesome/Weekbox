@@ -71,7 +71,7 @@ const CHARACTERS = [
     id: "darnell",
     name: "Darnell",
     icon: darnellIcon,
-    background: "#1a1028",
+    background: "#130d1e",
     app: "#130d1e",
     stage: "#191126",
     surface: "#21162f",

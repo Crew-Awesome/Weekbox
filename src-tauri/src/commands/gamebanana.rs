@@ -2,6 +2,7 @@ use crate::models::gamebanana::{
     CategoryModsSection, FeaturedMod, GameBananaJamDetails, GameBananaJamEntriesPage,
     GameBananaJamsPage, GameModsPage,
 };
+use crate::services::file_metadata_service::{self, PublicFileMetadata};
 use crate::services::gamebanana_service;
 
 #[tauri::command]
@@ -52,4 +53,9 @@ pub async fn get_game_mods(
 #[tauri::command(rename_all = "camelCase")]
 pub async fn get_gamebanana_mod_profile(mod_id: u64) -> Result<serde_json::Value, String> {
     gamebanana_service::fetch_mod_profile(mod_id).await
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn get_public_file_metadata(url: String) -> Result<Option<PublicFileMetadata>, String> {
+    file_metadata_service::fetch_public_file_metadata(url).await
 }

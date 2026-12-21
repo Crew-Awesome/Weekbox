@@ -1,55 +1,164 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
+import { openPath } from "@tauri-apps/plugin-opener";
 import placeholderImg from "assets/img/placeholder.jpg";
 import { playUiSound } from "core/audio/uiSound";
 import type { CarouselCardItem } from "core/types/carousel";
 import { CollectionCard } from "components/molecules/CollectionCard";
 import { LibraryModCard } from "components/molecules/LibraryModCard";
 import { ManageModDialog } from "components/organisms/ManageModDialog";
+import { enqueueDownload } from "core/native/downloads/downloadService";
+import { getGameBananaModProfile } from "core/native/gamebanana/modProfile";
+import { getEngineInstances, type EngineInstance } from "core/native/engines/engineService";
+import { createLibraryCollection, deleteLibraryCollection, getLibraryCollections, getLibraryMods, importLibraryModFolder, launchLibraryMod, listenForLibraryChanges, renameLibraryCollection, renameLibraryMod, repairLibraryMod, setLibraryModEngine, setLibraryCollectionMod, setLibraryModArtwork, setLibraryModEngines, setLibraryModCreator, setLibraryModFavorite, stopLibraryMod, uninstallLibraryMod, type LibraryCollection, type LibraryMod } from "core/native/library/libraryService";
 
 type LibraryTab = "Mods" | "Favorites" | "Collections";
 
-const LIBRARY_ITEMS: CarouselCardItem[] = Array.from(
-  { length: 8 },
-  (_, index) => ({
-    id: `library-item-${index + 1}`,
-    title: "Title",
-    author: "Anonymous",
-    image: placeholderImg,
-    engine: "Psych Engine",
-    engineVersion: "0.7.3",
-  }),
-);
-
 const TABS: LibraryTab[] = ["Mods", "Favorites", "Collections"];
-const INITIAL_COLLECTIONS = ["Collection 1", "Collection 2", "Collection 3"];
+function imageSource(path?: string) {
+  if (!path) return placeholderImg;
+  if (/^(https?:|asset:|data:)/i.test(path)) return path;
+  try { return convertFileSrc(path); } catch { return path; }
+}
 
-export function ModsView() {
+export function ModsView({ onOpenEngines }: { onOpenEngines?: () => void }) {
   const [activeTab, setActiveTab] = useState<LibraryTab>("Mods");
   const [openCollection, setOpenCollection] = useState<string | null>(null);
-  const [mods, setMods] = useState(LIBRARY_ITEMS);
-  const [collections, setCollections] = useState<string[]>(INITIAL_COLLECTIONS);
-  const [favorites, setFavorites] = useState<Set<string>>(new Set());
-  const [collectionAssignments, setCollectionAssignments] = useState<
-    Record<string, string[]>
-  >({});
+  const [libraryMods, setLibraryMods] = useState<LibraryMod[]>([]);
+  const [engines, setEngines] = useState<EngineInstance[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [collections, setCollections] = useState<LibraryCollection[]>([]);
   const [detailsItem, setDetailsItem] = useState<CarouselCardItem | null>(null);
   const [manageItem, setManageItem] = useState<CarouselCardItem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const collectionCards = collections.map((name, index) => ({
-    id: `collection-${index + 1}`,
-    title: name,
-    author: `${collectionAssignments[name]?.length ?? 0} mods`,
+  const [importRequest, setImportRequest] = useState<{ sourcePath: string; archive: boolean } | null>(null);
+  const [importName, setImportName] = useState("");
+  const [copyImport, setCopyImport] = useState(true);
+  const [removeRequest, setRemoveRequest] = useState<{ id: string; name: string; managed: boolean } | null>(null);
+  const [removeFiles, setRemoveFiles] = useState(false);
+  const [collectionDialog, setCollectionDialog] = useState<"new" | "rename" | "delete" | null>(null);
+  const [collectionTarget, setCollectionTarget] = useState<LibraryCollection | null>(null);
+  const [collectionName, setCollectionName] = useState("");
+  const creatorLookups = useRef(new Set<string>());
+  const refresh = useCallback(async () => {
+    try {
+      const [nextMods, nextEngines, nextCollections] = await Promise.all([getLibraryMods(), getEngineInstances(), getLibraryCollections()]);
+      setLibraryMods(nextMods);
+      setEngines(nextEngines);
+      setCollections(nextCollections);
+      setError(null);
+    } catch (reason) { setError(String(reason)); }
+  }, []);
+  useEffect(() => {
+    let live = true;
+    let unlisten: (() => void) | undefined;
+    void listenForLibraryChanges(() => { void refresh(); }).then((stop) => {
+      if (live) unlisten = stop;
+      else stop();
+    });
+    void refresh();
+    return () => { live = false; unlisten?.(); };
+  }, [refresh]);
+  useEffect(() => {
+    let live = true;
+    const missing = libraryMods.filter((mod) => (!mod.metadata.author || !mod.metadata.authorAvatar) && /^\d+$/.test(mod.gamebananaId ?? "") && !creatorLookups.current.has(mod.id));
+    void (async () => {
+      for (let offset = 0; offset < missing.length; offset += 3) {
+        if (!live) return;
+        await Promise.all(missing.slice(offset, offset + 3).map(async (mod) => {
+          creatorLookups.current.add(mod.id);
+          try {
+            const profile = await getGameBananaModProfile(Number(mod.gamebananaId));
+            if (live && profile.author) await setLibraryModCreator(mod.id, profile.author, profile.authorAvatar);
+          } catch { creatorLookups.current.delete(mod.id); }
+        }));
+      }
+    })();
+    return () => { live = false; };
+  }, [libraryMods]);
+  const mods = useMemo(() => libraryMods.map((mod) => {
+    const assigned = engines.filter((item) => mod.engineInstanceIds.includes(item.id));
+    const engine = assigned.find((item) => !item.missing);
+    const author = typeof mod.metadata.author === "string" && mod.metadata.author.trim() ? mod.metadata.author.trim() : undefined;
+    const authorAvatar = typeof mod.metadata.authorAvatar === "string" ? mod.metadata.authorAvatar : undefined;
+    return { id: mod.id, title: mod.name, author, authorAvatar, authorSubdued: true, image: imageSource(mod.artworkPath), engine: engine?.name ?? (typeof mod.metadata.engineFamilyName === "string" ? mod.metadata.engineFamilyName : mod.engineFamilyId) ?? (mod.kind === "standalone" ? "Standalone" : "Engine required"), engineVersion: engine?.version ?? mod.version, engineInstanceId: engine?.id, engineInstanceIds: mod.engineInstanceIds, engineFamilyId: mod.engineFamilyId, engineFamilyName: typeof mod.metadata.engineFamilyName === "string" ? mod.metadata.engineFamilyName : undefined, running: mod.running, missing: mod.missing, url: mod.sourceUrl, subtitle: mod.missing ? "Installation missing" : undefined } satisfies CarouselCardItem;
+  }), [libraryMods, engines]);
+  const collectionCards = collections.map((collection) => ({
+    id: collection.id,
+    title: collection.name,
     image: placeholderImg,
   }));
+  const collectionArtwork = (collection: LibraryCollection) => collection.modIds.map((id) => mods.find((item) => item.id === id)?.image).filter((image): image is string => Boolean(image)).slice(0, 3);
+
+  const saveCollectionDialog = async () => {
+    try {
+      if (collectionDialog === "new") await createLibraryCollection(collectionName);
+      else if (collectionDialog === "rename" && collectionTarget) await renameLibraryCollection(collectionTarget.id, collectionName);
+      else if (collectionDialog === "delete" && collectionTarget) await deleteLibraryCollection(collectionTarget.id);
+      await refresh();
+      playUiSound(collectionDialog === "delete" ? "trash" : "notification");
+      if (openCollection === collectionTarget?.id && collectionDialog === "delete") setOpenCollection(null);
+      setCollectionDialog(null);
+      setCollectionTarget(null);
+      setCollectionName("");
+    } catch (reason) { setError(String(reason)); playUiSound("error"); }
+  };
   const visibleItems = openCollection
     ? mods.filter((item) =>
-        collectionAssignments[openCollection]?.includes(item.id),
+        collections.find((collection) => collection.id === openCollection)?.modIds.includes(item.id),
       )
     : activeTab === "Collections"
       ? collectionCards
       : activeTab === "Favorites"
-        ? mods.filter((item) => favorites.has(item.id))
+        ? mods.filter((item) => libraryMods.find((mod) => mod.id === item.id)?.favorite)
         : mods;
+
+  const perform = async (task: () => Promise<unknown>) => {
+    try { await task(); await refresh(); }
+    catch (reason) { setError(String(reason)); playUiSound("error"); }
+  };
+
+  const launch = (item: CarouselCardItem) => {
+    const record = libraryMods.find((mod) => mod.id === item.id);
+    if (!record) return;
+    if (record.running) { void perform(() => stopLibraryMod(item.id)); return; }
+    if (record.kind === "standalone") { void perform(() => launchLibraryMod(item.id)); return; }
+    const compatible = engines.filter((engine) => !engine.missing && (!record.engineFamilyId || engine.familyId === record.engineFamilyId));
+    const selected = compatible.find((engine) => record.engineInstanceIds.includes(engine.id));
+    if (selected) { void perform(() => launchLibraryMod(item.id, selected.id)); return; }
+    if (compatible.length === 1) { void perform(async () => { await setLibraryModEngine(item.id, compatible[0].id); await launchLibraryMod(item.id, compatible[0].id); }); return; }
+    playUiSound("open");
+    setManageItem(item);
+  };
+
+  const importFolder = async () => {
+    const selected = await open({ directory: true, multiple: false, title: "Choose a mod folder" });
+    if (!selected || Array.isArray(selected)) return;
+    setImportName(selected.split(/[\\/]/).filter(Boolean).pop() ?? "Imported mod");
+    setCopyImport(true);
+    setImportRequest({ sourcePath: selected, archive: false });
+  };
+
+  const importArchive = async () => {
+    const selected = await open({ multiple: false, title: "Choose a mod archive", filters: [{ name: "Mod archives", extensions: ["zip", "7z", "rar", "tar", "gz"] }] });
+    if (!selected || Array.isArray(selected)) return;
+    const fileName = selected.split(/[\\/]/).pop() ?? "mod archive";
+    setImportName(fileName.replace(/\.[^.]+$/, ""));
+    setImportRequest({ sourcePath: selected, archive: true });
+  };
+
+  const submitImport = async () => {
+    if (!importRequest || !importName.trim()) return;
+    const request = importRequest;
+    setImportRequest(null);
+    if (request.archive) {
+      const fileName = request.sourcePath.split(/[\\/]/).pop() ?? "mod archive";
+      await perform(() => enqueueDownload({ kind: "mod", name: importName.trim(), url: "", localPath: request.sourcePath, fileName }));
+    } else {
+      await perform(() => importLibraryModFolder({ sourcePath: request.sourcePath, name: importName.trim(), copyIntoLibrary: copyImport }));
+    }
+  };
 
   return (
     <section
@@ -57,7 +166,7 @@ export function ModsView() {
       aria-label="Library"
     >
       {openCollection ? (
-        <div className="mb-[1.25rem] flex flex-none items-center gap-[0.75rem]">
+        <div className="mx-auto mb-[1.25rem] flex w-full max-w-[90rem] flex-none items-center gap-[0.75rem]">
           <button
             type="button"
             aria-label="Back to collections"
@@ -73,12 +182,12 @@ export function ModsView() {
             </svg>
           </button>
           <h1 className="text-[1.125rem] leading-none font-normal tracking-[0.04em] text-[var(--wb-text-topbar)]">
-            {openCollection}
+            {collections.find((collection) => collection.id === openCollection)?.name ?? "Collection"}
           </h1>
         </div>
       ) : (
         <div
-          className="mb-[1.25rem] flex flex-none items-center gap-[0.5rem]"
+          className="mx-auto mb-[1.25rem] flex w-full max-w-[90rem] flex-none items-center gap-[0.5rem]"
           role="tablist"
           aria-label="Library sections"
         >
@@ -103,6 +212,14 @@ export function ModsView() {
               </button>
             );
           })}
+          {activeTab === "Mods" && <details className="relative ml-auto">
+            <summary className="cursor-pointer list-none rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.75rem] py-[0.625rem] text-[0.8125rem] text-[var(--wb-text-primary)] hover:text-[var(--wb-accent)]">Import</summary>
+            <div className="absolute top-full right-0 z-40 mt-[0.25rem] flex w-[10rem] flex-col rounded-[0.5rem] bg-[var(--wb-bg-titlebar)] p-[0.375rem]">
+              <button type="button" onClick={() => void importFolder()} className="rounded-[0.375rem] bg-transparent px-[0.625rem] py-[0.5rem] text-left text-[0.8125rem] text-[var(--wb-text-dropdown)] hover:text-[var(--wb-accent)]">Import folder</button>
+              <button type="button" onClick={() => void importArchive()} className="rounded-[0.375rem] bg-transparent px-[0.625rem] py-[0.5rem] text-left text-[0.8125rem] text-[var(--wb-text-dropdown)] hover:text-[var(--wb-accent)]">Import archive</button>
+            </div>
+          </details>}
+          {activeTab === "Collections" && <button type="button" className="ml-auto rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.75rem] py-[0.625rem] text-[0.8125rem] text-[var(--wb-text-primary)] hover:text-[var(--wb-accent)]" onClick={() => { setCollectionName(""); setCollectionTarget(null); setCollectionDialog("new"); }}>New Collection</button>}
         </div>
       )}
 
@@ -123,68 +240,46 @@ export function ModsView() {
                 <CollectionCard
                   key={item.id}
                   item={item}
-                  onSelect={(collection) => setOpenCollection(collection.title)}
+                  artwork={collectionArtwork(collections.find((value) => value.id === item.id)!)}
+                  count={collections.find((value) => value.id === item.id)?.modIds.length ?? 0}
+                  onSelect={(collection) => setOpenCollection(collection.id)}
+                  onRename={() => { const target = collections.find((value) => value.id === item.id); if (target) { setCollectionTarget(target); setCollectionName(target.name); setCollectionDialog("rename"); } }}
+                  onManage={() => setOpenCollection(item.id)}
+                  onDelete={() => { const target = collections.find((value) => value.id === item.id); if (target) { setCollectionTarget(target); setCollectionDialog("delete"); } }}
                 />
               ) : (
                 <LibraryModCard
                   key={item.id}
                   item={item}
-                  favorite={favorites.has(item.id)}
-                  collections={collections}
-                  selectedCollections={collections.filter((name) =>
-                    collectionAssignments[name]?.includes(item.id),
-                  )}
+                  favorite={libraryMods.find((mod) => mod.id === item.id)?.favorite ?? false}
+                  collections={collections.map((collection) => collection.name)}
+                  selectedCollections={collections.filter((collection) => collection.modIds.includes(item.id)).map((collection) => collection.name)}
                   onAddCollection={() => {
-                    const nextName = `Collection ${collections.length + 1}`;
-                    setCollections((current) => [...current, nextName]);
-                    setCollectionAssignments((current) => ({
-                      ...current,
-                      [nextName]: [item.id],
-                    }));
-                    setNotice(`Created ${nextName}`);
-                    window.setTimeout(() => setNotice(null), 1800);
+                    void (async () => {
+                      try {
+                        const next = await createLibraryCollection(`Collection ${collections.length + 1}`);
+                        await setLibraryCollectionMod(next.id, item.id, true);
+                        await refresh();
+                        setNotice(`Created ${next.name}`);
+                        window.setTimeout(() => setNotice(null), 1800);
+                      } catch (reason) { setError(String(reason)); }
+                    })();
                   }}
                   onToggleFavorite={() => {
-                    setFavorites((current) => {
-                      const next = new Set(current);
-                      if (next.has(item.id)) next.delete(item.id);
-                      else next.add(item.id);
-                      return next;
-                    });
+                    const record = libraryMods.find((mod) => mod.id === item.id);
+                    if (record) { playUiSound(record.favorite ? "toggleOff" : "toggleOn"); void perform(() => setLibraryModFavorite(item.id, !record.favorite)); }
                   }}
                   onToggleCollection={(collection) => {
-                    const wasAssigned =
-                      collectionAssignments[collection]?.includes(item.id) ??
-                      false;
-                    setCollectionAssignments((current) => {
-                      const assigned = current[collection] ?? [];
-                      const nextAssigned = wasAssigned
-                        ? assigned.filter((id) => id !== item.id)
-                        : [...assigned, item.id];
-                      return { ...current, [collection]: nextAssigned };
-                    });
-                    setNotice(
-                      wasAssigned
-                        ? `Removed from ${collection}`
-                        : `Added to ${collection}`,
-                    );
-                    window.setTimeout(() => setNotice(null), 1800);
+                    const record = collections.find((value) => value.name === collection);
+                    if (record) { playUiSound(record.modIds.includes(item.id) ? "toggleOff" : "toggleOn"); void perform(() => setLibraryCollectionMod(record.id, item.id, !record.modIds.includes(item.id))); }
                   }}
                   onUninstall={() => {
-                    setMods((current) => current.filter((mod) => mod.id !== item.id));
-                    setFavorites((current) => {
-                      const next = new Set(current);
-                      next.delete(item.id);
-                      return next;
-                    });
-                    setCollectionAssignments((current) =>
-                      Object.fromEntries(
-                        Object.entries(current).map(([name, assigned]) => [
-                          name,
-                          assigned.filter((id) => id !== item.id),
-                        ]),
-                      ),
-                    );
+                    const record = libraryMods.find((mod) => mod.id === item.id);
+                    if (!record) return;
+                    const ownership = record.metadata.ownership;
+                    const managed = ownership === "managed" || ownership === "legacy";
+                    setRemoveFiles(false);
+                    setRemoveRequest({ id: item.id, name: record.name, managed });
                   }}
                   onManage={() => {
                     playUiSound("open");
@@ -194,6 +289,9 @@ export function ModsView() {
                     playUiSound("open");
                     setDetailsItem(item);
                   }}
+                  onLaunch={() => launch(item)}
+                  onOpenFolder={() => { const record = libraryMods.find((mod) => mod.id === item.id); if (record) void openPath(record.installPath).catch((reason: unknown) => setError(String(reason))); }}
+                  onLocate={() => void (async () => { const record = libraryMods.find((mod) => mod.id === item.id); if (!record) return; const path = await open({ directory: true, multiple: false, title: `Locate ${record.name}` }); if (path && typeof path === "string") await perform(() => repairLibraryMod(item.id,path)); })()}
                 />
               ),
             )}
@@ -216,6 +314,7 @@ export function ModsView() {
           {notice}
         </div>
       )}
+      {error && <p role="alert" className="mt-[0.5rem] text-center text-[0.75rem] text-[var(--wb-danger)]">{error}</p>}
       {detailsItem && (
         <div
           className="fixed inset-0 z-[200] grid place-items-center bg-black/60 p-[1rem]"
@@ -269,20 +368,58 @@ export function ModsView() {
       {manageItem && (
         <ManageModDialog
           item={manageItem}
+          engines={engines.filter((engine) => !engine.missing).map((engine) => ({ id: engine.id, name: engine.name, version: engine.version, familyId: engine.familyId }))}
+          missingEngineNames={engines.filter((engine) => engine.missing && libraryMods.find((mod) => mod.id === manageItem.id)?.engineInstanceIds.includes(engine.id)).map((engine) => engine.name)}
+          onInstallCompatibleEngine={onOpenEngines}
           onClose={() => {
             playUiSound("close");
             setManageItem(null);
           }}
           onSave={(updatedItem) => {
-            playUiSound("close");
-            setMods((current) =>
-              current.map((mod) =>
-                mod.id === updatedItem.id ? updatedItem : mod,
-              ),
-            );
-            setManageItem(null);
+            void (async () => {
+              const previous = libraryMods.find((mod) => mod.id === updatedItem.id);
+              if (!previous) return;
+              try {
+                await renameLibraryMod(updatedItem.id, updatedItem.title);
+                if (updatedItem.image !== imageSource(previous.artworkPath)) await setLibraryModArtwork(updatedItem.id, updatedItem.image);
+                const nextEngineIds = updatedItem.engineInstanceIds ?? (updatedItem.engineInstanceId ? [updatedItem.engineInstanceId] : []);
+                if (nextEngineIds.join("\0") !== previous.engineInstanceIds.join("\0")) await setLibraryModEngines(updatedItem.id, nextEngineIds);
+                await refresh();
+                playUiSound("close");
+                setManageItem(null);
+              } catch (reason) { setError(String(reason)); }
+            })();
           }}
         />
+      )}
+      {importRequest && (
+        <div className="fixed inset-0 z-[210] grid place-items-center bg-black/60 p-[1rem]" onClick={() => setImportRequest(null)}>
+          <section role="dialog" aria-modal="true" aria-labelledby="library-import-title" className="w-full max-w-[28rem] rounded-[0.75rem] bg-[var(--wb-bg-surface)] p-[1.25rem] text-[var(--wb-text-topbar)] shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <h2 id="library-import-title" className="text-[1.125rem]">Import mod</h2>
+            <label className="mt-[1rem] block text-[0.8125rem] text-[var(--wb-text-muted)]">Mod name<input autoFocus value={importName} onChange={(event) => setImportName(event.target.value)} className="mt-[0.375rem] w-full rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.75rem] py-[0.625rem] text-[0.9375rem] text-[var(--wb-text-primary)] outline-none focus:ring-1 focus:ring-[var(--wb-accent)]" /></label>
+            {!importRequest.archive && <label className="mt-[0.875rem] flex items-center gap-[0.5rem] text-[0.875rem]"><input type="checkbox" checked={copyImport} onChange={(event) => setCopyImport(event.target.checked)} />Copy files into WeekBox</label>}
+            <div className="mt-[1.25rem] flex justify-end gap-[0.5rem]"><button type="button" onClick={() => setImportRequest(null)} className="rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.875rem] py-[0.625rem] text-[0.8125rem]">Cancel</button><button type="button" disabled={!importName.trim()} onClick={() => void submitImport()} className="rounded-[0.375rem] bg-[var(--wb-accent)] px-[0.875rem] py-[0.625rem] text-[0.8125rem] text-[var(--wb-bg-surface)] disabled:opacity-50">{importRequest.archive ? "Add to downloads" : "Import mod"}</button></div>
+          </section>
+        </div>
+      )}
+      {removeRequest && (
+        <div className="fixed inset-0 z-[210] grid place-items-center bg-black/60 p-[1rem]" onClick={() => setRemoveRequest(null)}>
+          <section role="dialog" aria-modal="true" aria-labelledby="library-remove-title" className="w-full max-w-[28rem] rounded-[0.75rem] bg-[var(--wb-bg-surface)] p-[1.25rem] text-[var(--wb-text-topbar)] shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <h2 id="library-remove-title" className="text-[1.125rem]">Remove mod?</h2>
+            <p className="mt-[0.5rem] text-[0.875rem] text-[var(--wb-text-muted)]">{removeRequest.name} will be removed from your library.</p>
+            {removeRequest.managed && <label className="mt-[0.875rem] flex items-center gap-[0.5rem] text-[0.875rem]"><input type="checkbox" checked={removeFiles} onChange={(event) => setRemoveFiles(event.target.checked)} />Move its files to recoverable removal</label>}
+            <div className="mt-[1.25rem] flex justify-end gap-[0.5rem]"><button type="button" onClick={() => setRemoveRequest(null)} className="rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.875rem] py-[0.625rem] text-[0.8125rem]">Cancel</button><button type="button" onClick={() => { const request = removeRequest; setRemoveRequest(null); playUiSound("trash"); void perform(() => uninstallLibraryMod(request.id, request.managed && removeFiles)); }} className="rounded-[0.375rem] bg-[var(--wb-danger)] px-[0.875rem] py-[0.625rem] text-[0.8125rem]">Remove</button></div>
+          </section>
+        </div>
+      )}
+      {collectionDialog && (
+        <div className="fixed inset-0 z-[220] grid place-items-center bg-black/60 p-[1rem]" onClick={() => setCollectionDialog(null)}>
+          <section role="dialog" aria-modal="true" aria-labelledby="collection-dialog-title" className="w-full max-w-[26rem] rounded-[0.75rem] bg-[var(--wb-bg-surface)] p-[1.25rem] text-[var(--wb-text-topbar)]" onClick={(event) => event.stopPropagation()}>
+            <h2 id="collection-dialog-title" className="text-[1.125rem]">{collectionDialog === "new" ? "New Collection" : collectionDialog === "rename" ? "Rename Collection" : "Delete Collection?"}</h2>
+            {collectionDialog === "delete" ? <p className="mt-[0.5rem] text-[0.8125rem] text-[var(--wb-text-muted)]">{collectionTarget?.name} will be removed. Its mods will stay in your library.</p> : <label className="mt-[0.75rem] block text-[0.75rem] text-[var(--wb-text-muted)]">Collection name<input autoFocus value={collectionName} maxLength={80} onChange={(event) => setCollectionName(event.target.value)} className="mt-[0.3rem] w-full rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.625rem] py-[0.5rem] text-[0.875rem] text-[var(--wb-text-primary)] outline-none focus:ring-1 focus:ring-[var(--wb-accent)]" /></label>}
+            <div className="mt-[1rem] flex justify-end gap-[0.5rem]"><button type="button" onClick={() => setCollectionDialog(null)} className="rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.75rem] py-[0.5rem] text-[0.8125rem]">Cancel</button><button type="button" disabled={collectionDialog !== "delete" && !collectionName.trim()} onClick={() => void saveCollectionDialog()} className={`rounded-[0.375rem] px-[0.75rem] py-[0.5rem] text-[0.8125rem] disabled:opacity-50 ${collectionDialog === "delete" ? "bg-[var(--wb-danger)] text-[var(--wb-bg-app)]" : "bg-[var(--wb-accent)] text-[var(--wb-bg-app)]"}`}>{collectionDialog === "delete" ? "Delete Collection" : "Save"}</button></div>
+          </section>
+        </div>
       )}
     </section>
   );

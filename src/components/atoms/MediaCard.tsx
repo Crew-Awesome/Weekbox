@@ -108,13 +108,13 @@ export function MediaCard({
           </span>
         </span>
         {item.author && (
-          <div className="wb-media-card-author flex items-center gap-[0.375rem] text-[var(--wb-text-dropdown)]">
+          <div className={`wb-media-card-author flex items-center gap-[0.375rem] ${item.authorSubdued ? "text-[0.6875rem] text-[var(--wb-text-muted)]" : "text-[var(--wb-text-dropdown)]"}`}>
             <CreatorAvatar
               key={item.authorAvatar ?? "creator-fallback"}
               src={item.authorAvatar}
-              className="block flex-none w-[0.9375rem] h-[0.9375rem]"
+              className={`block flex-none ${item.authorSubdued ? "h-[0.6875rem] w-[0.6875rem]" : "h-[0.9375rem] w-[0.9375rem]"}`}
             />
-            <span className="wb-media-card-author-name text-[0.875rem] leading-none font-normal truncate translate-y-[0.09375rem] [-webkit-text-stroke:0.035rem_#000] [paint-order:stroke_fill]">
+            <span className={`wb-media-card-author-name leading-none font-normal truncate ${item.authorSubdued ? "text-[0.6875rem]" : "text-[0.875rem] translate-y-[0.09375rem] [-webkit-text-stroke:0.035rem_#000] [paint-order:stroke_fill]"}`}>
               {item.author}
             </span>
           </div>

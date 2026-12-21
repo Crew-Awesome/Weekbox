@@ -13,7 +13,7 @@ interface NavigationHistory {
 
 function resolveParentPage(route: AppRouteId): NavPageId {
   if (route === "BROWSE" || route === "DISCOVERY" || route === "MOD_DETAILS") return "DISCOVER";
-  if (route === "MODS" || route === "ENGINES") return "LIBRARY";
+  if (route === "MODS" || route === "ENGINES" || route === "DOWNLOADS") return "LIBRARY";
   if (route === "NEWS" || route === "EVENTS") return "COMMUNITY";
   return "DISCOVER";
 }

@@ -17,8 +17,8 @@ pub async fn fetch_mod_profile(mod_id: u64) -> Result<serde_json::Value, String>
     let client = http_util::build_http_client()?;
     let response = client
         .get(format!(
-            "{}/Mod/{}/ProfilePage",
-            GAMEBANANA_API_BASE, mod_id
+            "https://gamebanana.com/apiv13/Mod/{}/ProfilePage",
+            mod_id
         ))
         .send()
         .await

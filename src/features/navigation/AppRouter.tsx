@@ -7,11 +7,14 @@ import { EventsView } from "features/community/events/EventsView";
 import { NewsView } from "features/community/news/NewsView";
 import { useIsMobile } from "features/display/useIsMobile";
 import { EnginesView } from "features/library/engines/EnginesView";
+import { DownloadsView } from "features/downloads/DownloadsView";
+import { useDownloadSounds } from "features/downloads/useDownloadSounds";
 import { ModsView } from "features/library/mods/ModsView";
 import { useAppNavigation } from "features/navigation/useAppNavigation";
 import { AppShell } from "components/templates/AppShell";
 
 export function AppRouter() {
+  useDownloadSounds();
   const isMobile = useIsMobile();
   const {
     route,
@@ -57,9 +60,11 @@ export function AppRouter() {
           }}
         />
       ) : route === "MODS" ? (
-        <ModsView />
+        <ModsView onOpenEngines={() => navigate("ENGINES")} />
       ) : route === "ENGINES" ? (
         <EnginesView />
+      ) : route === "DOWNLOADS" ? (
+        <DownloadsView />
       ) : route === "NEWS" ? (
         <NewsView />
       ) : route === "EVENTS" ? (
@@ -73,7 +78,7 @@ export function AppRouter() {
           }}
         />
       ) : route === "MOD_DETAILS" && modId ? (
-        <ModDetailsView modId={modId} />
+        <ModDetailsView modId={modId} onSelectMod={(nextModId) => navigate("MOD_DETAILS", nextModId)} />
       ) : null}
     </AppShell>
   );

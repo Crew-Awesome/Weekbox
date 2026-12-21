@@ -1,0 +1,207 @@
+use tauri::AppHandle;
+
+use crate::models::library::{
+    ImportModFolderRequest, LegacyLibraryPreview, LibraryMod, LibraryStorageInfo,
+    RecoverableRemoval,
+};
+use crate::services::library_service;
+
+#[tauri::command]
+pub fn get_library_mods(app: AppHandle) -> Result<Vec<LibraryMod>, String> {
+    library_service::list_mods(&app)
+}
+
+#[tauri::command]
+pub fn get_library_collections(
+    app: AppHandle,
+) -> Result<Vec<crate::models::library::LibraryCollection>, String> {
+    library_service::list_collections(&app)
+}
+
+#[tauri::command]
+pub fn create_library_collection(
+    app: AppHandle,
+    name: String,
+) -> Result<crate::models::library::LibraryCollection, String> {
+    library_service::create_collection(&app, &name)
+}
+
+#[tauri::command]
+pub fn rename_library_collection(app: AppHandle, id: String, name: String) -> Result<(), String> {
+    library_service::rename_collection(&app, &id, &name)
+}
+
+#[tauri::command]
+pub fn delete_library_collection(app: AppHandle, id: String) -> Result<(), String> {
+    library_service::delete_collection(&app, &id)
+}
+
+#[tauri::command]
+pub fn set_library_collection_mod(
+    app: AppHandle,
+    collection_id: String,
+    mod_id: String,
+    included: bool,
+) -> Result<(), String> {
+    library_service::set_collection_mod(&app, &collection_id, &mod_id, included)
+}
+
+#[tauri::command]
+pub fn set_library_mod_favorite(app: AppHandle, id: String, favorite: bool) -> Result<(), String> {
+    library_service::set_favorite(&app, &id, favorite)
+}
+
+#[tauri::command]
+pub fn rename_library_mod(app: AppHandle, id: String, name: String) -> Result<(), String> {
+    library_service::rename_mod(&app, &id, &name)
+}
+
+#[tauri::command]
+pub fn set_library_mod_artwork(
+    app: AppHandle,
+    id: String,
+    path: Option<String>,
+) -> Result<(), String> {
+    library_service::set_artwork(&app, &id, path.as_deref())
+}
+
+#[tauri::command]
+pub fn set_library_mod_creator(
+    app: AppHandle,
+    id: String,
+    creator: String,
+    avatar_url: Option<String>,
+) -> Result<(), String> {
+    library_service::set_mod_creator(&app, &id, &creator, avatar_url.as_deref())
+}
+
+#[tauri::command]
+pub fn set_library_mod_engine(
+    app: AppHandle,
+    id: String,
+    engine_id: Option<String>,
+) -> Result<(), String> {
+    library_service::set_mod_engine(&app, &id, engine_id.as_deref())
+}
+
+#[tauri::command]
+pub fn set_library_mod_engines(
+    app: AppHandle,
+    id: String,
+    engine_ids: Vec<String>,
+) -> Result<(), String> {
+    library_service::set_mod_associations(&app, &id, &engine_ids)
+}
+
+#[tauri::command]
+pub fn launch_library_mod(
+    app: AppHandle,
+    id: String,
+    engine_id: Option<String>,
+) -> Result<(), String> {
+    library_service::launch_library_mod(&app, &id, engine_id.as_deref())
+}
+
+#[tauri::command]
+pub fn stop_library_mod(app: AppHandle, id: String) -> Result<(), String> {
+    library_service::stop_library_mod(&app, &id)
+}
+
+#[tauri::command]
+pub fn uninstall_library_mod(app: AppHandle, id: String, remove_files: bool) -> Result<(), String> {
+    library_service::uninstall_mod(&app, &id, remove_files)
+}
+
+#[tauri::command]
+pub async fn import_library_mod_folder(
+    app: AppHandle,
+    request: ImportModFolderRequest,
+) -> Result<LibraryMod, String> {
+    tokio::task::spawn_blocking(move || library_service::import_mod_folder(&app, &request))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub fn preview_legacy_library(
+    app: AppHandle,
+    source_path: String,
+) -> Result<LegacyLibraryPreview, String> {
+    library_service::preview_legacy_library(&app, &source_path)
+}
+
+#[tauri::command]
+pub fn import_legacy_library(
+    app: AppHandle,
+    source_path: String,
+) -> Result<LegacyLibraryPreview, String> {
+    library_service::import_legacy_library(&app, &source_path)
+}
+
+#[tauri::command]
+pub fn get_legacy_library_candidates(app: AppHandle) -> Result<Vec<String>, String> {
+    library_service::detect_legacy_libraries(&app)
+}
+
+#[tauri::command]
+pub async fn get_library_storage_info(app: AppHandle) -> Result<LibraryStorageInfo, String> {
+    tokio::task::spawn_blocking(move || library_service::storage_info(&app))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn change_library_location(
+    app: AppHandle,
+    selected_parent: String,
+) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        library_service::change_library_location(&app, &selected_parent)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub fn repair_library_mod(app: AppHandle, id: String, path: String) -> Result<(), String> {
+    library_service::relocate_mod(&app, &id, &path)
+}
+
+#[tauri::command]
+pub fn repair_library_engine(app: AppHandle, id: String, path: String) -> Result<(), String> {
+    library_service::relocate_engine_instance(&app, &id, &path)
+}
+
+#[tauri::command]
+pub fn get_storage_transfer_recovery(
+    app: AppHandle,
+) -> Result<Option<crate::models::library::StorageTransferRecovery>, String> {
+    library_service::storage_transfer_recovery(&app)
+}
+
+#[tauri::command]
+pub fn get_recoverable_removals(app: AppHandle) -> Result<Vec<RecoverableRemoval>, String> {
+    library_service::list_recoverable_removals(&app)
+}
+
+#[tauri::command]
+pub fn restore_recoverable_removal(app: AppHandle, removal_id: String) -> Result<(), String> {
+    library_service::restore_recoverable_removal(&app, &removal_id)
+}
+
+#[tauri::command]
+pub fn delete_recoverable_removal(app: AppHandle, removal_id: String) -> Result<(), String> {
+    library_service::delete_recoverable_removal(&app, &removal_id)
+}
+
+#[tauri::command]
+pub fn empty_recoverable_removals(app: AppHandle) -> Result<(), String> {
+    library_service::empty_recoverable_removals(&app)
+}
+
+#[tauri::command]
+pub async fn recover_storage_transfer(app: AppHandle, action: String) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || library_service::recover_storage_transfer(&app, &action))
+        .await
+        .map_err(|error| error.to_string())?
+}

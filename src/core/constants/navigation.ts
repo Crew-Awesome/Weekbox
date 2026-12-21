@@ -15,6 +15,7 @@ export const NAV_PAGES: NavPageSpec[] = [
     items: [
       { id: "MODS", label: "MODS" },
       { id: "ENGINES", label: "ENGINES" },
+      { id: "DOWNLOADS", label: "DOWNLOADS" },
     ],
   },
   {

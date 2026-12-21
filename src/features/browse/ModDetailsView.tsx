@@ -1,11 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { formatFileSize, getGameBananaModProfile } from "core/native/gamebanana/modProfile";
-import type { GameBananaModFile, GameBananaModProfile } from "core/native/gamebanana/modProfile";
+import { isTauri } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import dropboxIcon from "assets/icons/services/dropbox.svg";
+import gamebananaServiceIcon from "assets/icons/services/gamebanana.png";
+import githubIcon from "assets/icons/services/github.svg";
+import googleDriveIcon from "assets/icons/services/google-drive.svg";
+import linkIcon from "assets/icons/services/link.svg";
+import mediaFireIcon from "assets/icons/services/mediafire.svg";
+import megaIcon from "assets/icons/services/mega.svg";
+import { enqueueDownload } from "core/native/downloads/downloadService";
+import { formatFileSize, getGameBananaModName, getGameBananaModProfile, getGameBananaPublicFileMetadata } from "core/native/gamebanana/modProfile";
+import type { GameBananaAlternateFileSource, GameBananaModFile, GameBananaModProfile } from "core/native/gamebanana/modProfile";
 import { CustomScrollArea } from "components/atoms/CustomScrollArea";
 
 interface ModDetailsViewProps {
   modId: number;
+  onSelectMod: (modId: number) => void;
 }
 
 type GalleryItem =
@@ -19,6 +30,76 @@ function safeExternalUrl(url: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+function gameBananaModId(url: string): number | undefined {
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname !== "gamebanana.com" && parsed.hostname !== "www.gamebanana.com") return undefined;
+    const match = parsed.pathname.match(/^\/mods\/(\d+)(?:\/|$)/);
+    const modId = match ? Number(match[1]) : undefined;
+    return modId && Number.isSafeInteger(modId) ? modId : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function openExternalLink(event: React.MouseEvent<HTMLAnchorElement>, url: string) {
+  if (!isTauri()) return;
+  event.preventDefault();
+  void openUrl(url).catch((error: unknown) => console.error("Could not open description link", error));
+}
+
+function ServiceIcon({ src, selected = false }: { src: string; selected?: boolean }) {
+  const mask = `url("${src}")`;
+  return <span aria-hidden="true" className={`inline-block h-6 w-6 flex-none ${selected ? "bg-[var(--wb-accent)]" : "bg-[var(--wb-text-muted)]"}`} style={{ maskImage: mask, WebkitMaskImage: mask, maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat", maskPosition: "center", WebkitMaskPosition: "center", maskSize: "contain", WebkitMaskSize: "contain" }} />;
+}
+
+function DescriptionLink({
+  href,
+  children,
+  onSelectMod,
+}: {
+  href: string;
+  children: ReactNode;
+  onSelectMod: (modId: number) => void;
+}) {
+  const modId = gameBananaModId(href);
+  const [resolvedName, setResolvedName] = useState<{ modId: number; name: string }>();
+  const [failedModId, setFailedModId] = useState<number>();
+  const modName = resolvedName && resolvedName.modId === modId ? resolvedName.name : undefined;
+
+  useEffect(() => {
+    if (!modId) return;
+    let active = true;
+    void getGameBananaModName(modId).then((name) => {
+      if (active) setResolvedName({ modId, name });
+    }).catch(() => {
+      if (active) setFailedModId(modId);
+    });
+    return () => {
+      active = false;
+    };
+  }, [modId]);
+
+  if (modId && failedModId !== modId) {
+    return (
+      <a
+        href={href}
+        onClick={(event) => {
+          event.preventDefault();
+          onSelectMod(modId);
+        }}
+        title={modName ?? href}
+        className="inline-flex max-w-[18rem] translate-y-[-0.0625rem] items-center gap-[0.25rem] rounded-[0.25rem] bg-[var(--wb-bg-control)] px-[0.375rem] py-[0.125rem] align-middle text-[var(--wb-accent)] no-underline transition-colors hover:bg-[var(--wb-bg-control-hover)]"
+      >
+        <ServiceIcon src={gamebananaServiceIcon} selected />
+        <span className="truncate">{modName ?? children}</span>
+      </a>
+    );
+  }
+
+  return <a href={href} target="_blank" rel="noopener noreferrer" onClick={(event) => openExternalLink(event, href)} className="text-[var(--wb-accent)] underline decoration-[var(--wb-accent-muted)] underline-offset-2">{children}</a>;
 }
 
 function videoEmbedUrl(url: string): string | undefined {
@@ -67,7 +148,7 @@ function isDirectVideoUrl(url: string): boolean {
   }
 }
 
-function FormattedDescription({ html }: { html: string }) {
+function FormattedDescription({ html, onSelectMod }: { html: string; onSelectMod: (modId: number) => void }) {
   const content = useMemo(() => {
     if (typeof DOMParser === "undefined") return html.replace(/<[^>]*>/g, " ");
     const document = new DOMParser().parseFromString(html, "text/html");
@@ -80,7 +161,7 @@ function FormattedDescription({ html }: { html: string }) {
       if (tag === "a") {
         const href = safeExternalUrl(node.getAttribute("href") ?? "");
         return href
-          ? <a key={key} href={href} target="_blank" rel="noreferrer" className="text-[var(--wb-accent)] underline decoration-[var(--wb-accent-muted)] underline-offset-2">{children}</a>
+          ? <DescriptionLink key={key} href={href} onSelectMod={onSelectMod}>{children}</DescriptionLink>
           : <span key={key}>{children}</span>;
       }
       switch (tag) {
@@ -97,7 +178,7 @@ function FormattedDescription({ html }: { html: string }) {
       }
     };
     return Array.from(document.body.childNodes).map((node, index) => renderNode(node, `description-${index}`));
-  }, [html]);
+  }, [html, onSelectMod]);
 
   return <div className="text-[0.9375rem] leading-[1.65] text-[var(--wb-text-primary)]">{content}</div>;
 }
@@ -117,35 +198,128 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
-function FilePicker({ files, onClose }: { files: GameBananaModFile[]; onClose: () => void }) {
-  const [selectedId, setSelectedId] = useState<number | null>(files[0]?.id ?? null);
-  const selected = files.find((file) => file.id === selectedId);
+type FileSelection = { type: "file"; id: number } | { type: "source"; url: string };
+
+function alternateFileSourceIcon(url: string): string {
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    if (host === "gamebanana.com" || host.endsWith(".gamebanana.com")) return gamebananaServiceIcon;
+    if (["drive.google.com", "docs.google.com"].includes(host)) return googleDriveIcon;
+    if (host === "mediafire.com" || host.endsWith(".mediafire.com") || host === "mfi.re") return mediaFireIcon;
+    if (host === "mega.nz" || host === "mega.co.nz") return megaIcon;
+    if (host === "dropbox.com" || host.endsWith(".dropbox.com") || host === "dropboxusercontent.com") return dropboxIcon;
+    if (host === "github.com" || host.endsWith(".github.com") || host === "githubusercontent.com") return githubIcon;
+  } catch {
+    return linkIcon;
+  }
+  return linkIcon;
+}
+
+function alternateFileSourceHost(source: GameBananaAlternateFileSource): string {
+  try {
+    const url = new URL(source.url);
+    return url.hostname.replace(/^www\./, "") || "Magnet link";
+  } catch {
+    return "External source";
+  }
+}
+
+function AlternateFileSourceRow({ source, selected, rowClass, selectIcon, onSelect }: {
+  source: GameBananaAlternateFileSource;
+  selected: boolean;
+  rowClass: string;
+  selectIcon: (selected: boolean) => ReactNode;
+  onSelect: () => void;
+}) {
+  const [metadata, setMetadata] = useState<{ filename?: string; size?: number }>();
+
+  useEffect(() => {
+    let active = true;
+    void getGameBananaPublicFileMetadata(source.url).then((result) => {
+      if (active) setMetadata(result);
+    });
+    return () => { active = false; };
+  }, [source.url]);
+
+  const details = [metadata?.filename, metadata?.size !== undefined ? formatFileSize(metadata.size) : undefined]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <button type="button" aria-pressed={selected} onClick={onSelect} className={rowClass + " " + (selected ? "bg-[var(--wb-accent)]/10 text-[var(--wb-text-topbar)]" : "bg-transparent text-[var(--wb-text-dropdown)] hover:bg-[var(--wb-bg-control)]")}>
+      <ServiceIcon src={alternateFileSourceIcon(source.url)} selected={selected} />
+      <span className="min-w-0 flex-1">
+        <span className="block [overflow-wrap:anywhere] text-[0.875rem] leading-[1.35]">{source.description || alternateFileSourceHost(source)}</span>
+        <span className="mt-[0.125rem] block [overflow-wrap:anywhere] text-[0.75rem] leading-[1.35] text-[var(--wb-text-muted)]">{details || alternateFileSourceHost(source)}</span>
+      </span>
+      {selectIcon(selected)}
+    </button>
+  );
+}
+
+export function FilePicker({ files, sources, modName, artwork, onClose, title = "Choose a file", actionLabel = "Download selected file", providerIcon = gamebananaServiceIcon, onSelectFile, modMetadata }: { files: GameBananaModFile[]; sources: GameBananaAlternateFileSource[]; modName: string; artwork?: string; onClose: () => void; title?: string; actionLabel?: string; providerIcon?: string; onSelectFile?: (file: GameBananaModFile) => Promise<void>; modMetadata?: { version?: string; source?: string; gamebananaId?: string; gamebananaType?: string; sourceUrl?: string; engineFamilyId?: string; engineFamilyName?: string; creator?: string; creatorAvatar?: string } }) {
+  const [queueing, setQueueing] = useState(false);
+  const [queueError, setQueueError] = useState<string | null>(null);
+  const [selection, setSelection] = useState<FileSelection | null>(() => files[0]
+    ? { type: "file", id: files[0].id }
+    : sources[0] ? { type: "source", url: sources[0].url } : null);
+  const selectedFile = selection?.type === "file" ? files.find((file) => file.id === selection.id) : undefined;
+  const selectedSource = selection?.type === "source" ? sources.find((source) => source.url === selection.url) : undefined;
+  const rowClass = "flex w-full items-center gap-[0.75rem] rounded-[0.375rem] border-0 px-[0.625rem] py-[0.625rem] text-left transition-colors";
+  const selectIcon = (selected: boolean) => (
+    <span aria-hidden="true" className={"grid h-[1.125rem] w-[1.125rem] flex-none place-items-center rounded-full " + (selected ? "bg-[var(--wb-accent)] text-[var(--wb-bg-stage)]" : "bg-[var(--wb-bg-control)] text-transparent")}>
+      <svg viewBox="0 0 16 16" className="h-[0.75rem] w-[0.75rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:2px]"><path d="m3.25 8.25 3 3 6.5-6.5" /></svg>
+    </span>
+  );
+
   return (
     <div className="fixed inset-0 z-[300] grid place-items-center bg-black/65 p-[1rem]" onClick={onClose}>
-      <section role="dialog" aria-modal="true" aria-labelledby="get-mod-title" onClick={(event) => event.stopPropagation()} className="flex max-h-[min(85vh,40rem)] w-full max-w-[34rem] flex-col overflow-hidden rounded-[0.75rem] bg-[var(--wb-bg-surface)] text-[var(--wb-text-topbar)] shadow-2xl">
-        <header className="flex items-center justify-between gap-[1rem] px-[1.25rem] py-[1rem]">
-          <h2 id="get-mod-title" className="text-[1.125rem] uppercase tracking-[0.04em]">Choose a file</h2>
+      <section role="dialog" aria-modal="true" aria-labelledby="get-mod-title" onClick={(event) => event.stopPropagation()} className="flex max-h-[min(85vh,40rem)] w-full max-w-[35rem] flex-col overflow-hidden rounded-[0.75rem] bg-[var(--wb-bg-surface)] text-[var(--wb-text-topbar)] shadow-2xl">
+        <header className="flex items-center justify-between gap-[1rem] px-[1.25rem] pb-[0.75rem] pt-[1rem]">
+          <h2 id="get-mod-title" className="text-[1.125rem] uppercase tracking-[0.04em]">{title}</h2>
           <button type="button" aria-label="Close" onClick={onClose} className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] border-0 bg-transparent text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]">×</button>
         </header>
-        <div className="wb-mobile-hide-y-scrollbar min-h-0 flex-1 overflow-y-auto px-[1.25rem] pb-[1rem]">
-          {files.length ? files.map((file) => (
-            <button key={file.id} type="button" aria-pressed={selectedId === file.id} onClick={() => setSelectedId(file.id)} className={`flex w-full items-center justify-between gap-[1rem] border-0 border-t border-[var(--wb-border-subtle)] bg-transparent py-[0.875rem] text-left ${selectedId === file.id ? "text-[var(--wb-accent)]" : "text-[var(--wb-text-dropdown)]"}`}>
-              <span className="min-w-0"><span className="block truncate text-[0.9375rem]">{file.name}</span><span className="mt-[0.25rem] block truncate text-[0.75rem] text-[var(--wb-text-muted)]">{file.version ? `Version ${file.version} · ` : ""}{formatFileSize(file.size)}{file.description ? ` · ${file.description}` : ""}</span></span>
-              <span aria-hidden="true" className="flex-none text-[0.875rem]">{selectedId === file.id ? "●" : "○"}</span>
-            </button>
-          )) : <p className="border-t border-[var(--wb-border-subtle)] py-[1rem] text-[0.875rem] text-[var(--wb-text-muted)]">No downloadable files are available.</p>}
+        <div className="wb-mobile-hide-y-scrollbar min-h-0 flex-1 space-y-[0.25rem] overflow-y-auto px-[1rem] pb-[1rem]">
+          {files.map((file) => {
+            const isSelected = selection?.type === "file" && selection.id === file.id;
+            return <button key={file.id} type="button" aria-pressed={isSelected} onClick={() => setSelection({ type: "file", id: file.id })} className={rowClass + " " + (isSelected ? "bg-[var(--wb-accent)]/10 text-[var(--wb-text-topbar)]" : "bg-transparent text-[var(--wb-text-dropdown)] hover:bg-[var(--wb-bg-control)]")}>
+              <ServiceIcon src={providerIcon} selected={isSelected} />
+              <span className="min-w-0 flex-1">
+                <span className="block [overflow-wrap:anywhere] text-[0.875rem] leading-[1.35]">{file.name}</span>
+                <span className="mt-[0.125rem] block text-[0.75rem] leading-[1.35] text-[var(--wb-text-muted)]">{file.version ? file.version + " (" + formatFileSize(file.size) + ")" : formatFileSize(file.size)}</span>
+                {file.description && <span className="mt-[0.25rem] block [overflow-wrap:anywhere] text-[0.75rem] leading-[1.35] text-[var(--wb-text-muted)]">{file.description}</span>}
+              </span>
+              {selectIcon(isSelected)}
+            </button>;
+          })}
+          {sources.map((source) => <AlternateFileSourceRow key={source.url} source={source} selected={selection?.type === "source" && selection.url === source.url} rowClass={rowClass} selectIcon={selectIcon} onSelect={() => setSelection({ type: "source", url: source.url })} />)}
+          {!files.length && !sources.length && <p className="px-[0.625rem] py-[0.5rem] text-[0.875rem] text-[var(--wb-text-muted)]">No downloadable files are available.</p>}
         </div>
-        {selected && (
-          <footer className="flex justify-end border-t border-[var(--wb-border-subtle)] px-[1.25rem] py-[1rem]">
-            <a href={selected.downloadUrl} target="_blank" rel="noreferrer" className="rounded-[0.375rem] bg-[var(--wb-accent)] px-[1rem] py-[0.625rem] text-[0.875rem] text-[#0e141b] no-underline transition-opacity hover:opacity-85">Download selected file</a>
+        {(selectedFile || selectedSource) && (
+          <footer className="flex justify-end px-[1.25rem] pb-[1rem] pt-[0.5rem]">
+            {queueError && <p role="alert" className="mr-auto self-center text-[0.75rem] text-[var(--wb-danger)]">{queueError}</p>}
+            {selectedFile ? (
+              <button type="button" disabled={queueing} onClick={() => {
+                setQueueing(true);
+                setQueueError(null);
+                const operation = onSelectFile
+                  ? onSelectFile(selectedFile)
+                  : enqueueDownload({ kind: "mod", name: modName, url: selectedFile.downloadUrl, artwork, fileName: selectedFile.name, expectedSize: selectedFile.size, mod: modMetadata }).then(() => undefined);
+                void operation.then(onClose).catch((reason: unknown) => {
+                  setQueueing(false);
+                  setQueueError(reason instanceof Error ? reason.message : String(reason));
+                });
+              }} className="rounded-[0.375rem] bg-[var(--wb-accent)] px-[1rem] py-[0.625rem] text-[0.875rem] text-[var(--wb-bg-app)] transition-opacity hover:opacity-85 disabled:cursor-wait disabled:opacity-60">{queueing ? "Adding to Downloads…" : actionLabel}</button>
+            ) : selectedSource ? (
+              <a href={selectedSource.url} target="_blank" rel="noreferrer" onClick={(event) => openExternalLink(event, selectedSource.url)} className="rounded-[0.375rem] bg-[var(--wb-accent)] px-[1rem] py-[0.625rem] text-[0.875rem] text-[#0e141b] no-underline transition-opacity hover:opacity-85">Open external source</a>
+            ) : null}
           </footer>
         )}
       </section>
     </div>
   );
 }
-
-export function ModDetailsView({ modId }: ModDetailsViewProps) {
+export function ModDetailsView({ modId, onSelectMod }: ModDetailsViewProps) {
   const [profile, setProfile] = useState<GameBananaModProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "credits">("overview");
@@ -301,7 +475,7 @@ export function ModDetailsView({ modId }: ModDetailsViewProps) {
                         </div>
                       )}
                       </div>
-                      <div className="mt-[1.5rem]"><FormattedDescription html={profile.description} /></div>
+                      <div className="mt-[1.5rem]"><FormattedDescription html={profile.description} onSelectMod={onSelectMod} /></div>
                     </>
                   ) : profile.credits.length ? (
                     <div>
@@ -344,23 +518,32 @@ export function ModDetailsView({ modId }: ModDetailsViewProps) {
                     <Stat label="Likes" value={profile.likeCount} />
                     <Stat label="Comments" value={profile.commentCount} />
                   </div>
-                  <dl className="mt-[0.375rem] divide-y divide-dotted divide-[var(--wb-border-subtle)] text-[0.8125rem]">
+                  <dl className="mt-[0.75rem] grid grid-cols-2 gap-[0.5rem] text-[0.8125rem]">
                     {[
                       ["Version", profile.version || "Not specified"],
-                      ["Game", profile.game],
                       ["Category", profile.category],
-                      ["Updated", formatUpdated(profile.updatedAt)],
-                      ["Updates", String(profile.updateCount)],
-                      ["Submitted by", profile.author],
-                    ].map(([label, value]) => <div key={label} className="grid grid-cols-[minmax(5.5rem,0.8fr)_minmax(0,1.2fr)] gap-[0.75rem] py-[0.625rem]"><dt className="text-[var(--wb-text-muted)]">{label}</dt><dd className="m-0 break-words text-right text-[var(--wb-text-dropdown)]">{value}</dd></div>)}
+                      ...(profile.updateCount > 0 ? [["Updated", formatUpdated(profile.updatedAt)], ["Updates", String(profile.updateCount)]] : []),
+                    ].map(([label, value]) => <div key={label} className="min-w-0 rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.625rem] py-[0.5rem]"><dt className="text-[0.625rem] uppercase tracking-[0.05em] text-[var(--wb-text-muted)]">{label}</dt><dd className="m-0 mt-[0.125rem] break-words text-[var(--wb-text-dropdown)]">{value}</dd></div>)}
                   </dl>
+                  {!!profile.aiUsage?.length && <section aria-label="AI usage disclosure" className="mt-[0.75rem] rounded-[0.375rem] bg-amber-400/[0.08] p-[0.625rem]">
+                    <h2 className="flex items-center gap-[0.375rem] text-[0.6875rem] uppercase tracking-[0.05em] text-[var(--wb-text-topbar)]">
+                      <svg aria-hidden="true" viewBox="0 0 20 20" className="h-[0.875rem] w-[0.875rem] flex-none fill-none stroke-amber-300/75 [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.5px]"><path d="M10 2.75 18 17H2L10 2.75Z" /><path d="M10 7v4.25M10 14.25v.1" /></svg>
+                      AI-assisted content
+                    </h2>
+                    <div className="mt-[0.375rem] grid grid-cols-1 gap-y-[0.25rem]">
+                      {profile.aiUsage.map(({ category, level }) => {
+                        const severityColor = level === "Minor" ? "text-[var(--wb-text-muted)]" : level === "Moderate" ? "text-amber-200/75" : "text-orange-200/75";
+                        return <div key={category} className="flex min-w-0 items-center justify-between gap-[0.75rem] text-[0.75rem]"><span className="min-w-0 truncate text-[var(--wb-text-dropdown)]">{category}</span><span className={`flex-none ${severityColor}`}>{level}</span></div>;
+                      })}
+                    </div>
+                  </section>}
                 </aside>
               </div>
             </>
           )}
         </div>
       </CustomScrollArea>
-      {filePickerOpen && profile && <FilePicker files={profile.files} onClose={() => setFilePickerOpen(false)} />}
+        {filePickerOpen && profile && <FilePicker files={profile.files} sources={profile.alternateFileSources} modName={profile.name} artwork={profile.cover} modMetadata={{ version: profile.version, source: "gamebanana", gamebananaId: String(profile.id), gamebananaType: "Mod", sourceUrl: `https://gamebanana.com/mods/${profile.id}`, creator: profile.author, creatorAvatar: profile.authorAvatar, engineFamilyId: (() => { const category = profile.category.toLowerCase(); return category.includes("psych online") ? "psychonline" : category.includes("psych") ? "psych" : category.includes("codename") ? "codename" : category.includes("p-slice") || category.includes("pslice") ? "pslice" : category.includes("fps plus") ? "fpsplus" : category.includes("base game") || category.includes("vanilla") ? "vslice" : undefined; })(), engineFamilyName: profile.category }} onClose={() => setFilePickerOpen(false)} />}
     </section>
   );
 }

@@ -1,156 +1,74 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CSSProperties } from "react";
 import type { Character } from "features/theme/useCharacterTheme";
 import { ToggleSwitch } from "components/atoms/ToggleSwitch";
+import { open } from "@tauri-apps/plugin-dialog";
+import { changeLibraryLocation, deleteRecoverableRemoval, emptyRecoverableRemovals, getLibraryStorageInfo, getLegacyLibraryCandidates, getRecoverableRemovals, getStorageTransferRecovery, importLegacyLibrary, previewLegacyLibrary, recoverStorageTransfer, restoreRecoverableRemoval, type LegacyLibraryPreview, type LibraryStorageInfo, type RecoverableRemoval, type StorageTransferRecovery } from "core/native/library/libraryService";
+import { playUiSound } from "core/audio/uiSound";
 
 interface SettingsDialogProps {
-  character: Character;
-  keepTheme: boolean;
-  soundsMuted: boolean;
-  christmasThemeEnabled: boolean;
-  onChangeCharacter: () => void;
-  onToggleKeepTheme: (enabled: boolean) => void;
-  onToggleSoundsMuted: (muted: boolean) => void;
-  onToggleChristmasTheme: (enabled: boolean) => void;
-  onClose: () => void;
+  character: Character; keepTheme: boolean; soundsMuted: boolean; christmasThemeEnabled: boolean;
+  onChangeCharacter: () => void; onToggleKeepTheme: (enabled: boolean) => void;
+  onToggleSoundsMuted: (muted: boolean) => void; onToggleChristmasTheme: (enabled: boolean) => void; onClose: () => void;
 }
+type Category = "General" | "Appearance" | "Audio" | "Storage";
+const categories: Category[] = ["General", "Appearance", "Audio", "Storage"];
+const cleanPath = (path: string) => path.replace(/^\\\\\?\\UNC\\/i, "\\\\").replace(/^\\\\\?\\/, "");
 
-export function SettingsDialog({
-  character,
-  keepTheme,
-  soundsMuted,
-  christmasThemeEnabled,
-  onChangeCharacter,
-  onToggleKeepTheme,
-  onToggleSoundsMuted,
-  onToggleChristmasTheme,
-  onClose,
-}: SettingsDialogProps) {
+export function SettingsDialog({ character, keepTheme, soundsMuted, christmasThemeEnabled, onToggleKeepTheme, onToggleSoundsMuted, onToggleChristmasTheme, onClose }: SettingsDialogProps) {
+  const [category, setCategory] = useState<Category>("General");
+  const [subdialog, setSubdialog] = useState<"migration" | "removed" | null>(null);
+  const [libraryPreview, setLibraryPreview] = useState<LegacyLibraryPreview | null>(null);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
+  const [libraryBusy, setLibraryBusy] = useState(false);
+  const [libraryCandidates, setLibraryCandidates] = useState<string[]>([]);
+  const [storageInfo, setStorageInfo] = useState<LibraryStorageInfo | null>(null);
+  const [transferRecovery, setTransferRecovery] = useState<StorageTransferRecovery | null>(null);
+  const [recoverableRemovals, setRecoverableRemovals] = useState<RecoverableRemoval[]>([]);
+  const [confirmRemoval, setConfirmRemoval] = useState<string | null>(null);
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
   useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [onClose]);
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[999] grid place-items-center bg-black/65 p-[1rem]"
-      style={{ "--wb-accent": character.accent } as CSSProperties}
-      onClick={onClose}
-    >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-dialog-title"
-        className="w-full max-w-[32rem] rounded-[0.75rem] bg-[var(--wb-bg-surface)] p-[1.25rem] text-[var(--wb-text-topbar)] shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="mb-[1.5rem] flex items-center justify-between">
-          <h2 id="settings-dialog-title" className="text-[1.25rem]">
-            Settings
-          </h2>
-          <button
-            type="button"
-            aria-label="Close settings"
-            className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] border-0 bg-transparent text-[var(--wb-text-muted)] transition-colors hover:text-[var(--wb-text-topbar)]"
-            onClick={onClose}
-          >
-            <svg
-              viewBox="0 0 16 16"
-              className="h-4 w-4 fill-none stroke-current"
-              aria-hidden="true"
-            >
-              <path d="m4 4 8 8M12 4l-8 8" strokeWidth="1.5" />
-            </svg>
-          </button>
-        </header>
-
-        <section aria-labelledby="settings-general-title">
-          <h3
-            id="settings-general-title"
-            className="mb-[0.75rem] text-[0.8125rem] uppercase tracking-[0.05em] text-[var(--wb-text-muted)]"
-          >
-            General
-          </h3>
-          <div className="flex items-center justify-between gap-[1rem] rounded-[0.5rem] bg-[var(--wb-bg-control)] p-[0.75rem]">
-            <span className="text-[0.9375rem]">Keep theme</span>
-            <ToggleSwitch
-              label="Keep character theme"
-              checked={keepTheme}
-              onChange={onToggleKeepTheme}
-            />
-          </div>
-        </section>
-
-        <section className="mt-[1.5rem]" aria-labelledby="settings-audio-title">
-          <h3
-            id="settings-audio-title"
-            className="mb-[0.75rem] text-[0.8125rem] uppercase tracking-[0.05em] text-[var(--wb-text-muted)]"
-          >
-            Audio
-          </h3>
-          <div className="flex items-center justify-between gap-[1rem] rounded-[0.5rem] bg-[var(--wb-bg-control)] p-[0.75rem]">
-            <span className="text-[0.9375rem]">Mute sound effects</span>
-            <ToggleSwitch
-              label="Mute sound effects"
-              checked={soundsMuted}
-              onChange={onToggleSoundsMuted}
-            />
-          </div>
-        </section>
-
-        <section className="mt-[1.5rem]" aria-labelledby="settings-appearance-title">
-          <h3
-            id="settings-appearance-title"
-            className="mb-[0.75rem] text-[0.8125rem] uppercase tracking-[0.05em] text-[var(--wb-text-muted)]"
-          >
-            Appearance
-          </h3>
-          <div className="flex items-center justify-between gap-[1rem] rounded-[0.5rem] bg-[var(--wb-bg-control)] p-[0.75rem]">
-            <div className="flex min-w-0 items-center gap-[0.75rem]">
-              <img
-                src={character.icon}
-                alt=""
-                className="h-[2.25rem] w-[2.25rem] flex-none object-contain"
-              />
-              <span className="truncate text-[0.9375rem]">
-                {character.name} theme
-              </span>
-            </div>
-            <button
-              type="button"
-              className="flex-none rounded-[0.375rem] border-0 bg-[var(--wb-bg-control-hover)] px-[0.75rem] py-[0.5rem] text-[0.8125rem] text-[var(--wb-text-topbar)] transition-colors hover:text-[var(--wb-accent)]"
-              onClick={onChangeCharacter}
-            >
-              Change
-            </button>
-          </div>
-        </section>
-
-        <section
-          className="mt-[1.5rem]"
-          aria-labelledby="settings-seasonal-title"
-        >
-          <h3
-            id="settings-seasonal-title"
-            className="mb-[0.75rem] text-[0.8125rem] uppercase tracking-[0.05em] text-[var(--wb-text-muted)]"
-          >
-            Seasonal theme
-          </h3>
-          <div className="flex items-center justify-between gap-[1rem] rounded-[0.5rem] bg-[var(--wb-bg-control)] p-[0.75rem]">
-            <span className="text-[0.9375rem]">Christmas Browse theme</span>
-            <ToggleSwitch
-              label="Christmas Browse theme"
-              checked={christmasThemeEnabled}
-              onChange={onToggleChristmasTheme}
-            />
-          </div>
-        </section>
-      </section>
-    </div>,
-    document.body,
-  );
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") { if (subdialog) setSubdialog(null); else onClose(); } };
+    window.addEventListener("keydown", closeOnEscape); return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose, subdialog]);
+  useEffect(() => { void getLegacyLibraryCandidates().then(setLibraryCandidates).catch(() => undefined); void getLibraryStorageInfo().then(setStorageInfo).catch(() => undefined); void getStorageTransferRecovery().then(setTransferRecovery).catch(() => undefined); void getRecoverableRemovals().then(setRecoverableRemovals).catch(() => undefined); }, []);
+  const formatBytes = (bytes: number) => { const units = ["B", "KB", "MB", "GB", "TB"]; const index = Math.min(Math.floor(Math.log(Math.max(1, bytes)) / Math.log(1024)), 4); return `${(bytes / 1024 ** index).toFixed(index ? 1 : 0)} ${units[index]}`; };
+  const preview = async (path: string) => { setLibraryBusy(true); try { setLibraryPreview(await previewLegacyLibrary(path)); setLibraryError(null); } catch (reason) { setLibraryError(String(reason)); setLibraryPreview(null); } finally { setLibraryBusy(false); } };
+  const restore = async (item: RecoverableRemoval) => { setLibraryBusy(true); try { await restoreRecoverableRemoval(item.id); setRecoverableRemovals(await getRecoverableRemovals()); setStorageInfo(await getLibraryStorageInfo()); setLibraryError(null); } catch (reason) { setLibraryError(String(reason)); } finally { setLibraryBusy(false); } };
+  const permanentlyDelete = async (id: string) => { setLibraryBusy(true); try { await deleteRecoverableRemoval(id); playUiSound("trash"); setRecoverableRemovals(await getRecoverableRemovals()); setStorageInfo(await getLibraryStorageInfo()); setConfirmRemoval(null); setLibraryError(null); } catch (reason) { setLibraryError(String(reason)); setRecoverableRemovals(await getRecoverableRemovals().catch(() => recoverableRemovals)); setStorageInfo(await getLibraryStorageInfo().catch(() => storageInfo)); } finally { setLibraryBusy(false); } };
+  const emptyTrash = async () => { setLibraryBusy(true); try { await emptyRecoverableRemovals(); playUiSound("trash"); setLibraryError(null); setConfirmEmpty(false); } catch (reason) { setLibraryError(String(reason)); } finally { setRecoverableRemovals(await getRecoverableRemovals().catch(() => recoverableRemovals)); setStorageInfo(await getLibraryStorageInfo().catch(() => storageInfo)); setLibraryBusy(false); } };
+  const transfer = async (action: "resume" | "rollback" | "cancel") => { setLibraryBusy(true); try { await recoverStorageTransfer(action); setTransferRecovery(await getStorageTransferRecovery()); setStorageInfo(await getLibraryStorageInfo()); setLibraryError(null); } catch (reason) { setLibraryError(String(reason)); setTransferRecovery(await getStorageTransferRecovery().catch(() => null)); } finally { setLibraryBusy(false); } };
+  const chooseLibrary = async () => { const path = await open({ directory: true, multiple: false, title: "Choose your WeekBoxLibrary folder" }); if (path && !Array.isArray(path)) await preview(path); };
+  const panel = "rounded-[0.5rem] bg-[var(--wb-bg-control)] p-[0.75rem]";
+  const action = "rounded-[0.375rem] bg-[var(--wb-bg-control-hover)] px-[0.75rem] py-[0.5rem] text-[0.8125rem] text-[var(--wb-text-primary)] hover:text-[var(--wb-accent)] disabled:opacity-50";
+  return createPortal(<div className="fixed inset-0 z-[999] grid place-items-center bg-black/65 p-[1rem]" style={{ "--wb-accent": character.accent } as CSSProperties} onClick={onClose}>
+    <section role="dialog" aria-modal="true" aria-labelledby="settings-dialog-title" className="w-full max-w-[54rem] rounded-[0.75rem] bg-[var(--wb-bg-surface)] p-[1.25rem] text-[var(--wb-text-topbar)] shadow-2xl" onClick={(event) => event.stopPropagation()}>
+      <header className="mb-[1.25rem] flex items-center justify-between"><h2 id="settings-dialog-title" className="text-[1.25rem]">Settings</h2><button type="button" aria-label="Close settings" className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]" onClick={onClose}>×</button></header>
+      <div className="grid min-h-[20rem] grid-cols-1 gap-[1rem] sm:grid-cols-[10rem_minmax(0,1fr)]">
+        <nav aria-label="Settings categories" className="flex gap-[0.25rem] overflow-x-auto sm:flex-col">{categories.map((item) => <button key={item} type="button" onClick={() => setCategory(item)} className={`rounded-[0.375rem] px-[0.75rem] py-[0.625rem] text-left text-[0.8125rem] ${category === item ? "bg-[var(--wb-bg-surface-active)] text-[var(--wb-accent)]" : "text-[var(--wb-text-muted)] hover:bg-[var(--wb-bg-surface-hover)] hover:text-[var(--wb-text-primary)]"}`}>{item}</button>)}</nav>
+        <main className="min-w-0">
+          {category === "General" && <div className={panel}><div className="flex items-center justify-between gap-[1rem]"><span className="text-[0.9375rem]">Keep theme</span><ToggleSwitch label="Keep character theme" checked={keepTheme} onChange={(value) => { playUiSound(value ? "toggleOn" : "toggleOff"); onToggleKeepTheme(value); }} /></div></div>}
+          {category === "Audio" && <div className={panel}><div className="flex items-center justify-between gap-[1rem]"><span className="text-[0.9375rem]">Mute sound effects</span><ToggleSwitch label="Mute sound effects" checked={soundsMuted} onChange={(value) => { if (value) playUiSound("toggleOff"); onToggleSoundsMuted(value); if (!value) playUiSound("toggleOn"); }} /></div></div>}
+          {category === "Appearance" && <div className={`${panel} flex items-center justify-between gap-[1rem]`}><span className="text-[0.9375rem]">Christmas Browse theme</span><ToggleSwitch label="Christmas Browse theme" checked={christmasThemeEnabled} onChange={(value) => { playUiSound(value ? "toggleOn" : "toggleOff"); onToggleChristmasTheme(value); }} /></div>}
+          {category === "Storage" && <div className="flex flex-col gap-[0.625rem]">
+            <div className={panel}>{storageInfo ? <><p className="break-all text-[0.8125rem] text-[var(--wb-text-primary)]">{cleanPath(storageInfo.root)}</p><p className="mt-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]">{storageInfo.mods} mods · {storageInfo.engines} engines · {formatBytes(storageInfo.registeredBytes)} installed{storageInfo.missingInstallations ? ` · ${storageInfo.missingInstallations} missing` : ""} · {formatBytes(storageInfo.trashBytes)} in trash</p></> : <p className="text-[0.8125rem] text-[var(--wb-text-muted)]">Loading storage information…</p>}<button type="button" disabled={libraryBusy} className={`${action} mt-[0.625rem]`} onClick={() => void (async () => { const parent = await open({ directory: true, multiple: false, title: "Choose a parent folder for WeekBoxLibrary" }); if (!parent || Array.isArray(parent)) return; setLibraryBusy(true); try { await changeLibraryLocation(parent); setStorageInfo(await getLibraryStorageInfo()); setLibraryError(null); } catch (reason) { setLibraryError(String(reason)); } finally { setLibraryBusy(false); } })()}>Change location</button></div>
+            {transferRecovery && <div className={panel}><p className="text-[0.8125rem] text-[var(--wb-text-primary)]">An interrupted library move needs recovery.</p><p className="mt-[0.25rem] break-all text-[0.6875rem] text-[var(--wb-text-muted)]">{cleanPath(transferRecovery.sourceRoot)} → {cleanPath(transferRecovery.targetRoot)}</p><div className="mt-[0.5rem] flex flex-wrap gap-[0.375rem]">{(["resume", "rollback", "cancel"] as const).map((actionName) => <button key={actionName} type="button" disabled={libraryBusy} onClick={() => void transfer(actionName)} className={action}>{actionName === "rollback" ? "Roll Back" : actionName[0].toUpperCase() + actionName.slice(1)}</button>)}</div></div>}
+            <div className={`${panel} flex flex-wrap items-center justify-between gap-[0.75rem]`}><span className="text-[0.875rem]">Recently removed installations</span><button type="button" className={action} onClick={() => setSubdialog("removed")}>View {recoverableRemovals.length || ""}</button></div>
+            <div className={`${panel} flex flex-wrap items-center justify-between gap-[0.75rem]`}><span className="text-[0.875rem]">Import a WeekBox v2 library</span><button type="button" className={action} onClick={() => { setSubdialog("migration"); setLibraryPreview(null); setLibraryError(null); }}>Import</button></div>
+            {libraryError && <p role="alert" className="text-[0.75rem] text-[var(--wb-danger)]">{libraryError}</p>}
+          </div>}
+        </main>
+      </div>
+      {subdialog && <div className="fixed inset-0 z-[1000] grid place-items-center bg-black/65 p-[1rem]" onClick={() => setSubdialog(null)}><section role="dialog" aria-modal="true" aria-labelledby="storage-subdialog-title" className="max-h-[85vh] w-full max-w-[38rem] overflow-y-auto rounded-[0.75rem] bg-[var(--wb-bg-surface)] p-[1rem] text-[var(--wb-text-primary)]" onClick={(event) => event.stopPropagation()}>
+        <header className="mb-[0.75rem] flex items-center justify-between"><h3 id="storage-subdialog-title" className="text-[1rem]">{subdialog === "removed" ? "Recently removed" : "Import WeekBox Library"}</h3><button type="button" className={action} onClick={() => setSubdialog(null)}>Close</button></header>
+        {subdialog === "removed" ? <div className="flex flex-col gap-[0.375rem]">{recoverableRemovals.length > 0 && <div className="flex justify-end">{confirmEmpty ? <div className="flex items-center gap-[0.375rem]"><span className="text-[0.75rem] text-[var(--wb-text-muted)]">Permanently delete all recoverable files?</span><button type="button" disabled={libraryBusy} className={action} onClick={() => void emptyTrash()}>Delete all</button><button type="button" className={action} onClick={() => setConfirmEmpty(false)}>Cancel</button></div> : <button type="button" disabled={libraryBusy} className={`${action} text-[var(--wb-danger)]`} onClick={() => setConfirmEmpty(true)}>Empty trash</button>}</div>}{recoverableRemovals.length ? recoverableRemovals.map((item) => <div key={item.id} className={`${panel} flex items-center justify-between gap-[0.5rem]`}><div className="min-w-0"><p className="truncate text-[0.8125rem]">{item.name}</p><p className="text-[0.6875rem] text-[var(--wb-text-muted)]">{item.kind === "engine" ? "Engine" : "Mod"}{!item.recoverablePath && " · metadata only"}</p></div><div className="flex flex-none gap-[0.25rem]"><button type="button" disabled={libraryBusy} className={action} onClick={() => void restore(item)}>Restore</button>{confirmRemoval === item.id ? <><button type="button" disabled={libraryBusy} className={`${action} text-[var(--wb-danger)]`} onClick={() => void permanentlyDelete(item.id)}>Delete</button><button type="button" className={action} onClick={() => setConfirmRemoval(null)}>Cancel</button></> : <button type="button" disabled={libraryBusy} className={`${action} text-[var(--wb-danger)]`} onClick={() => setConfirmRemoval(item.id)}>Delete permanently</button>}</div></div>) : <p className="text-[0.8125rem] text-[var(--wb-text-muted)]">There are no recoverable installations.</p>}{libraryError && <p role="alert" className="text-[0.75rem] text-[var(--wb-danger)]">{libraryError}</p>}</div> : <>
+          <p className="mb-[0.625rem] text-[0.75rem] text-[var(--wb-text-muted)]">Existing files are imported in place. Close WeekBox v2 while using this library in v3.</p><button type="button" disabled={libraryBusy} className={action} onClick={() => void chooseLibrary()}>{libraryBusy ? "Checking…" : "Choose library folder"}</button>
+          {!!libraryCandidates.length && !libraryPreview && <div className="mt-[0.625rem] flex flex-col gap-[0.25rem]">{libraryCandidates.map((path) => <button key={path} type="button" className={`${action} truncate text-left`} onClick={() => void preview(path)}>{cleanPath(path)}</button>)}</div>}
+          {libraryError && <p role="alert" className="mt-[0.5rem] text-[0.75rem] text-[var(--wb-danger)]">{libraryError}</p>}
+          {libraryPreview && <div className={`${panel} mt-[0.625rem] text-[0.75rem]`}><p className="break-all">{cleanPath(libraryPreview.sourcePath)}</p><p className="mt-[0.375rem] text-[var(--wb-text-muted)]">{libraryPreview.modsDetected} mods · {libraryPreview.enginesDetected} engines · no files copied</p><p className="mt-[0.25rem] text-[var(--wb-text-muted)]">Mods: {libraryPreview.modsImported} imported · {libraryPreview.modsExisting} existing · {libraryPreview.modsMissing} missing · {libraryPreview.modsUnsupported} unsupported</p><p className="mt-[0.2rem] text-[var(--wb-text-muted)]">Engines: {libraryPreview.enginesImported} imported · {libraryPreview.enginesExisting} existing · {libraryPreview.enginesMissing} missing · {libraryPreview.enginesUnsupported} unsupported</p>{!!libraryPreview.missingFiles.length && <p className="mt-[0.3rem] text-[var(--wb-danger)]">{libraryPreview.missingFiles.length} missing installation path(s)</p>}<button type="button" disabled={libraryBusy} className="mt-[0.625rem] rounded-[0.375rem] bg-[var(--wb-accent)] px-[0.75rem] py-[0.5rem] text-[0.8125rem] text-[var(--wb-bg-app)] disabled:opacity-50" onClick={() => void (async () => { setLibraryBusy(true); try { setLibraryPreview(await importLegacyLibrary(libraryPreview.sourcePath)); setLibraryError(null); setRecoverableRemovals(await getRecoverableRemovals()); setStorageInfo(await getLibraryStorageInfo()); } catch (reason) { setLibraryError(String(reason)); } finally { setLibraryBusy(false); } })()}>{libraryPreview.alreadyImported ? "Import new items" : "Import library"}</button></div>}
+        </>}
+      </section></div>}
+    </section>
+  </div>, document.body);
 }

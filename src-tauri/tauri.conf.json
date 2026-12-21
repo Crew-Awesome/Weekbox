@@ -22,12 +22,22 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+          "scope": ["$APPDATA/engines/icons/**", "$APPDATA/library/artwork/**"]
+      }
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
+    "resources": {
+      "../src/assets/bin/7z.exe": "archive/7z.exe",
+      "../src/assets/bin/7z.dll": "archive/7z.dll",
+      "../src/assets/bin/7za-linux": "archive/7za-linux",
+      "../src/assets/bin/7za-mac": "archive/7za-mac"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
