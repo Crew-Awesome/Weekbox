@@ -8,6 +8,7 @@ import { duplicateEngineInstance, getEngineFamilies, getEngineInstances, getEngi
 import { engineIcon } from "features/library/engines/engineIcons";
 import { engineBanner } from "features/library/engines/engineBanners";
 import { getLibraryMods, listenForLibraryChanges, setLibraryModEngine, type LibraryMod } from "core/native/library/libraryService";
+import { MarkdownText } from "components/atoms/MarkdownText";
 
 type Workflow = "add" | "import" | null;
 
@@ -118,7 +119,18 @@ function AddEngineDialog({ families, onClose, onInstalled }: { families: EngineF
             {!loading && visible.length === 0 && <p className="px-[0.625rem] py-[0.75rem] text-[0.8125rem] text-[var(--wb-text-muted)]">No compatible releases found.</p>}
             {!loading && Object.values(channelMore).some(Boolean) && <button type="button" onClick={() => void loadMore()} disabled={moreLoading} className="w-full rounded-[0.25rem] px-[0.625rem] py-[0.5rem] text-left text-[0.75rem] text-[var(--wb-accent)] disabled:opacity-60">{moreLoading ? "Loading…" : "Load more releases"}</button>}
           </div>
-          {selected && <div className="max-h-[8.5rem] overflow-y-auto rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.75rem] py-[0.625rem]"><p className="text-[0.75rem] text-[var(--wb-text-muted)]">Release notes</p><p className="mt-[0.25rem] whitespace-pre-wrap text-[0.75rem] leading-[1.45] text-[var(--wb-text-primary)]">{selected.notes?.trim() || "No release notes were provided."}</p></div>}
+          {selected && (
+            <div className="max-h-[10rem] overflow-y-auto rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.75rem] py-[0.625rem]">
+              <p className="text-[0.75rem] text-[var(--wb-text-muted)]">Release notes</p>
+              {selected.notes?.trim() ? (
+                <MarkdownText content={selected.notes.trim()} className="mt-[0.375rem]" />
+              ) : (
+                <p className="mt-[0.25rem] text-[0.75rem] leading-[1.45] text-[var(--wb-text-primary)]">
+                  No release notes were provided.
+                </p>
+              )}
+            </div>
+          )}
           {selected && selected.assets.length > 1 && <p className="text-[0.75rem] text-[var(--wb-text-muted)]">Choose an installation file when you install this release.</p>}
           {selected && asset && <p className="truncate rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.625rem] py-[0.375rem] text-[0.75rem] text-[var(--wb-text-muted)]">{asset.name} · {asset.sizeIsEstimate ? "about " : ""}{formatSize(asset.size)}{asset.sizeIsEstimate ? " estimated" : ""}</p>}
           <footer className="mt-auto flex justify-end gap-[0.5rem]"><button type="button" onClick={onClose} className={buttonClass(true)}>Cancel</button><button type="button" disabled={!selected || working} onClick={() => { if (selected && selected.assets.length > 1 && !asset) setAssetPickerOpen(true); else if (asset) void queueInstall(asset); }} className={`${buttonClass()} disabled:cursor-not-allowed disabled:opacity-50`}>{working ? "Adding to Downloads…" : selected && selected.assets.length > 1 && !asset ? "Choose file" : "Install"}</button></footer>
