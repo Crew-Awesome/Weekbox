@@ -9,6 +9,13 @@ interface FilterMenuListProps {
   depth?: number;
 }
 
+function supportsHover(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(hover: hover) and (pointer: fine)").matches
+  );
+}
+
 export function FilterMenuList({
   options,
   selectedId,
@@ -21,10 +28,10 @@ export function FilterMenuList({
   return (
     <div
       role="menu"
-      className={`flex flex-col gap-[0.125rem] min-w-[10.5rem] w-max p-[0.375rem] border-0 bg-[var(--wb-bg-surface)] ${
+      className={`flex flex-col gap-[0.125rem] p-[0.375rem] border-0 ${
         depth === 0
-          ? "absolute top-full right-0 rounded-tl-[0.375rem] rounded-b-[0.375rem] rounded-tr-none z-[100]"
-          : "sm:absolute sm:top-0 sm:right-full rounded-[0.375rem] max-sm:mt-[0.125rem] max-sm:ml-[0.5rem] z-[110]"
+          ? "absolute top-full right-0 z-[100] min-w-[10.5rem] w-max max-sm:min-w-[13.5rem] max-sm:max-w-[calc(100vw-1rem)] max-sm:max-h-[70vh] max-sm:overflow-y-auto rounded-tl-[0.375rem] rounded-b-[0.375rem] rounded-tr-none bg-[var(--wb-bg-surface)] max-sm:shadow-[0_0.5rem_1.5rem_rgba(0,0,0,0.45)]"
+          : "sm:absolute sm:top-0 sm:right-full sm:w-max sm:min-w-[10.5rem] sm:bg-[var(--wb-bg-surface)] sm:rounded-[0.375rem] max-sm:w-full max-sm:mt-[0.125rem] max-sm:pl-[0.5rem] max-sm:pr-[0.125rem] max-sm:py-[0.25rem] max-sm:rounded-[0.25rem] max-sm:bg-[var(--wb-bg-control)] z-[110]"
       }`}
     >
       {options.map((option) => {
@@ -39,10 +46,10 @@ export function FilterMenuList({
             key={option.id}
             className="relative"
             onMouseEnter={() => {
-              if (hasChildren) setOpenId(option.id);
+              if (hasChildren && supportsHover()) setOpenId(option.id);
             }}
             onMouseLeave={() => {
-              if (hasChildren) setOpenId(null);
+              if (hasChildren && supportsHover()) setOpenId(null);
             }}
           >
             <button
@@ -72,11 +79,15 @@ export function FilterMenuList({
                     className="h-[1rem] w-[1rem] flex-none object-contain"
                   />
                 )}
-                <span className="whitespace-nowrap uppercase">{option.label}</span>
+                <span className="whitespace-nowrap uppercase max-sm:whitespace-normal">
+                  {option.label}
+                </span>
               </span>
               {hasChildren && (
                 <svg
-                  className="flex-none w-[0.75rem] h-[0.75rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.8px]"
+                  className={`flex-none w-[0.75rem] h-[0.75rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.8px] transition-transform duration-150 ${
+                    isOpen ? "max-sm:-rotate-90" : ""
+                  }`}
                   viewBox="0 0 12 12"
                   aria-hidden="true"
                 >

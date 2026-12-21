@@ -50,7 +50,11 @@ export function AppRouter() {
     isMobile && route === "BROWSE" ? (
       <BrowseMobileToolbar
         query={browseState.query}
+        selectedFilter={browseState.selectedFilter}
+        sort={browseState.sort}
         onQueryChange={browseState.setQuery}
+        onSelectFilter={browseState.setSelectedFilter}
+        onSortChange={browseState.setSort}
       />
     ) : undefined;
 
@@ -86,8 +90,10 @@ export function AppRouter() {
             <BrowseView
               query={browseState.query}
               selectedFilter={browseState.selectedFilter}
+              sort={browseState.sort}
               onQueryChange={browseState.setQuery}
               onSelectFilter={browseState.setSelectedFilter}
+              onSortChange={browseState.setSort}
               onSelectMod={openModDetails}
             />
           }

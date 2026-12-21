@@ -1,25 +1,39 @@
 interface FilterButtonProps {
   open: boolean;
   label?: string;
+  iconOnly?: boolean;
   onClick: () => void;
 }
 
-export function FilterButton({ open, label = "Filters", onClick }: FilterButtonProps) {
+export function FilterButton({
+  open,
+  label = "Filters",
+  iconOnly = false,
+  onClick,
+}: FilterButtonProps) {
   return (
     <button
       type="button"
+      aria-label={iconOnly ? label : undefined}
+      title={iconOnly ? label : undefined}
       aria-haspopup="menu"
       aria-expanded={open}
       onClick={onClick}
-      className={`inline-flex items-center gap-[0.625rem] h-[2.875rem] px-[1.125rem] border-0 cursor-pointer text-[1rem] leading-none font-normal tracking-[0.04em] whitespace-nowrap transition-colors duration-150 ${
+      className={`inline-flex items-center justify-center border-0 cursor-pointer text-[1rem] leading-none font-normal tracking-[0.04em] whitespace-nowrap transition-colors duration-150 ${
+        iconOnly
+          ? "h-[2.5rem] w-[2.5rem] p-0 shrink-0 rounded-[0.375rem]"
+          : "gap-[0.625rem] h-[2.875rem] px-[1.125rem]"
+      } ${
         open
-          ? "rounded-t-[0.375rem] rounded-b-none bg-[var(--wb-bg-surface)] text-[var(--wb-accent)]"
+          ? `${iconOnly ? "rounded-t-[0.375rem] rounded-b-none" : "rounded-t-[0.375rem] rounded-b-none"} bg-[var(--wb-bg-surface)] text-[var(--wb-accent)]`
           : "rounded-[0.375rem] bg-[var(--wb-bg-surface)] text-[var(--wb-text-topbar)] hover:bg-[var(--wb-bg-surface-hover)]"
       }`}
     >
-      <span className="inline-flex items-center leading-none uppercase translate-y-[0.125rem]">
-        {label}
-      </span>
+      {!iconOnly && (
+        <span className="inline-flex items-center leading-none uppercase translate-y-[0.125rem]">
+          {label}
+        </span>
+      )}
       <svg
         className="block flex-none w-[1.25rem] h-[1.25rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.8px]"
         viewBox="0 0 16 16"

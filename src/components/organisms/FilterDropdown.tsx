@@ -8,6 +8,8 @@ interface FilterDropdownProps {
   selectedId: string | null;
   selectedIds?: string[];
   buttonLabel?: string;
+  iconOnly?: boolean;
+  className?: string;
   onSelect: (option: FilterMenuOption) => void;
 }
 
@@ -16,6 +18,8 @@ export function FilterDropdown({
   selectedId,
   selectedIds,
   buttonLabel,
+  iconOnly = false,
+  className = "ml-auto",
   onSelect,
 }: FilterDropdownProps) {
   const [open, setOpen] = useState(false);
@@ -50,10 +54,11 @@ export function FilterDropdown({
   }, [open]);
 
   return (
-    <div ref={containerRef} className="relative flex-none ml-auto">
+    <div ref={containerRef} className={`relative flex-none ${className}`}>
       <FilterButton
         open={open}
         label={buttonLabel}
+        iconOnly={iconOnly}
         onClick={() => setOpen((prev) => !prev)}
       />
       {open && (

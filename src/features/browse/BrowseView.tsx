@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { GAMEBANANA_BROWSE_CATEGORIES } from "core/constants/gamebananaCategories";
 import type { GameBananaSort } from "core/native/gamebanana/gamebananaService";
+import { buildBrowseFilterOptions } from "features/browse/browseFilters";
 import { useGameBananaMods } from "features/browse/useGameBananaMods";
 import { useIsMobile } from "features/display/useIsMobile";
 import { CustomScrollArea } from "components/atoms/CustomScrollArea";
@@ -11,53 +11,27 @@ import { FilterDropdown } from "components/organisms/FilterDropdown";
 interface BrowseViewProps {
   query: string;
   selectedFilter: string | null;
+  sort: GameBananaSort;
   onQueryChange: (query: string) => void;
   onSelectFilter: (filterId: string) => void;
+  onSortChange: (sort: GameBananaSort) => void;
   onSelectMod: (modId: number) => void;
 }
-
-const SORT_OPTIONS = [
-  { id: "ripe", label: "Ripe" },
-  { id: "new", label: "New" },
-  { id: "updated", label: "Updated" },
-];
 
 export function BrowseView({
   query,
   selectedFilter,
+  sort,
   onQueryChange,
   onSelectFilter,
+  onSortChange,
   onSelectMod,
 }: BrowseViewProps) {
   const isMobile = useIsMobile();
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const [sort, setSort] = useState<GameBananaSort>("ripe");
   const categoryId = selectedFilter ? Number(selectedFilter) : null;
-  const selectedSortLabel =
-    SORT_OPTIONS.find((option) => option.id === sort)?.label ?? "Ripe";
-  const browseFilterOptions = [
-    {
-      id: "browse-category",
-      label: "Category",
-      children: [
-        { id: "all", label: "All categories" },
-        ...GAMEBANANA_BROWSE_CATEGORIES.map(({ id, title, icon }) => ({
-          id: String(id),
-          label: title,
-          icon,
-        })),
-      ],
-    },
-    {
-      id: "browse-sort",
-      label: `Sort: ${selectedSortLabel}`,
-      children: SORT_OPTIONS.map((option) => ({
-        id: `sort:${option.id}`,
-        label: option.label,
-      })),
-    },
-  ];
+  const browseFilterOptions = buildBrowseFilterOptions(sort);
   const {
     items,
     loading,
@@ -92,27 +66,29 @@ export function BrowseView({
     <section className="flex min-h-0 w-full flex-1" aria-label="Browse all mods">
       <CustomScrollArea onViewportReady={setScrollRoot}>
         <div className="mx-auto flex min-h-full w-full max-w-[100rem] flex-col items-center gap-[1.5rem] p-[clamp(1rem,2.5vw,1.75rem)] text-center">
-          <div className="flex w-full flex-wrap items-center justify-between gap-[0.75rem] sm:flex-nowrap">
-            {!isMobile && (
+          {!isMobile && (
+            <div className="flex w-full flex-wrap items-center justify-between gap-[0.75rem] sm:flex-nowrap">
               <SearchBar
                 value={query}
                 placeholder="Search mods, engines, weeks..."
                 onChange={onQueryChange}
               />
-            )}
-            <FilterDropdown
-              options={browseFilterOptions}
-              selectedId={null}
-              selectedIds={[selectedFilter || "all", `sort:${sort}`]}
-              onSelect={(option) => {
-                if (option.id.startsWith("sort:")) {
-                  setSort(option.id.slice("sort:".length) as GameBananaSort);
-                } else {
-                  onSelectFilter(option.id === "all" ? "" : option.id);
-                }
-              }}
-            />
-          </div>
+              <FilterDropdown
+                options={browseFilterOptions}
+                selectedId={null}
+                selectedIds={[selectedFilter || "all", `sort:${sort}`]}
+                onSelect={(option) => {
+                  if (option.id.startsWith("sort:")) {
+                    onSortChange(
+                      option.id.slice("sort:".length) as GameBananaSort,
+                    );
+                  } else {
+                    onSelectFilter(option.id === "all" ? "" : option.id);
+                  }
+                }}
+              />
+            </div>
+          )}
 
           {loading ? (
             <p className="py-[2rem] text-[0.9375rem] text-[var(--wb-text-muted)]">
