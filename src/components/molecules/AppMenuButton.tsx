@@ -62,7 +62,7 @@ export function AppMenuButton({ onOpenSettings, onExit }: AppMenuButtonProps) {
         <div
           role="menu"
           aria-label="Application menu"
-          className="absolute right-0 top-full z-[110] flex w-[12rem] flex-col gap-[0.125rem] rounded-b-[0.375rem] rounded-t-none bg-[var(--wb-bg-titlebar)] p-[0.375rem] shadow-[0_0.5rem_1.5rem_rgba(0,0,0,0.45)]"
+          className="absolute right-0 top-full z-[110] flex w-[12rem] flex-col gap-[0.125rem] rounded-b-[0.375rem] rounded-t-none bg-[var(--wb-bg-titlebar)] p-[0.375rem]"
         >
           <button
             type="button"

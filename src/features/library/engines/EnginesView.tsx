@@ -1213,7 +1213,7 @@ export function EnginesView() {
                 {contextId === instance.id && (
                   <div
                     role="menu"
-                    className="absolute right-[0.5rem] top-[calc(100%-0.125rem)] z-20 flex w-[12rem] flex-col rounded-[0.5rem] bg-[var(--wb-bg-surface-hover)] p-[0.25rem] shadow-lg"
+                    className="absolute right-[0.5rem] top-[calc(100%-0.125rem)] z-20 flex w-[12rem] flex-col rounded-[0.5rem] bg-[var(--wb-bg-surface-hover)] p-[0.25rem]"
                   >
                     {[
                       [action, running ? "Stop" : "Launch"],
