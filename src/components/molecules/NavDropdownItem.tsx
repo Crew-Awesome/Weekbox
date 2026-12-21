@@ -28,7 +28,7 @@ export function NavDropdownItem({
   const dropdownPosition =
     dropdownDirection === "up"
       ? "bottom-full left-1/2 -translate-x-1/2 rounded-t-[0.375rem] rounded-b-none"
-      : "top-full left-[0.5rem] max-[420px]:left-[0.25rem] rounded-b-[0.375rem]";
+      : "top-full left-0 rounded-b-[0.375rem]";
 
   return (
     <div
@@ -52,25 +52,21 @@ export function NavDropdownItem({
         aria-current={isActive ? "page" : undefined}
         aria-haspopup={hasItems ? "menu" : undefined}
         aria-expanded={hasItems ? isOpen : undefined}
-        onClick={() => {
-          if (hasItems) {
-            if (isOpen) {
-              onClose();
-            } else {
-              onOpen(page.id);
-            }
-          } else {
-            onSelectPage(page.id);
-            onClose();
-          }
-        }}
+        onClick={
+          hasItems
+            ? undefined
+            : () => {
+                onSelectPage(page.id);
+                onClose();
+              }
+        }
       >
         {page.label}
       </button>
 
       {hasItems && isOpen && page.items && (
         <div
-          className={`absolute ${dropdownPosition} z-[100] flex flex-col gap-0.5 min-w-[9.375rem] px-1.5 pb-1.5 pt-0.5 bg-[var(--wb-bg-titlebar)] transition-colors duration-500 wb-no-drag`}
+          className={`absolute ${dropdownPosition} z-[100] flex flex-col gap-0.5 min-w-[8.5rem] w-max px-1.5 pb-1.5 pt-1 bg-[var(--wb-bg-titlebar)] transition-colors duration-500 wb-no-drag`}
           role="menu"
           aria-label={page.label}
         >

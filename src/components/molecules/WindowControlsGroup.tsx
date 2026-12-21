@@ -14,7 +14,7 @@ export function WindowControlsGroup({
   onOpenSettings,
 }: WindowControlsGroupProps) {
   return (
-    <div className="hidden [@media(hover:hover)_and_(pointer:fine)]:flex h-full items-center gap-[clamp(0.25rem,0.7vw,0.5rem)] flex-none max-[420px]:gap-[0.1875rem]">
+    <div className="hidden [@media(hover:hover)_and_(pointer:fine)]:flex h-full items-stretch gap-0 flex-none">
       <AppMenuButton
         onOpenSettings={onOpenSettings}
         onExit={() => onTrigger("close")}

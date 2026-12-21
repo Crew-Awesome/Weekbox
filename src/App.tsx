@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { HashRouter } from "react-router-dom";
 import "./root.css";
 import { debugService } from "core/native/debug/debugService";
 import { useDpiScale } from "features/display/useDpiScale";
@@ -16,7 +17,11 @@ export function App() {
     };
   }, []);
 
-  return <AppRouter />;
+  return (
+    <HashRouter>
+      <AppRouter />
+    </HashRouter>
+  );
 }
 
 export default App;

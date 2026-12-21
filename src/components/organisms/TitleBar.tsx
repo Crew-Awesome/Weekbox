@@ -62,7 +62,7 @@ export function TitleBar({
 
   return (
     <header
-      className="relative z-50 flex items-center gap-[0.625rem] shrink-0 select-none h-[calc(clamp(3.5rem,7vh,4rem)+env(safe-area-inset-top,0px))] min-h-[calc(3.5rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] pl-[max(clamp(0.625rem,2.5vw,1.5rem),env(safe-area-inset-left,0px))] pr-[max(clamp(0.5rem,1.4vw,1rem),env(safe-area-inset-right,0px))] bg-[var(--wb-bg-titlebar)] text-[var(--wb-text-topbar)] max-[420px]:pl-[0.625rem] max-[420px]:pr-[0.5rem] transition-colors duration-500"
+      className="relative z-50 flex items-center gap-[0.625rem] shrink-0 select-none h-[calc(clamp(3.5rem,7vh,4rem)+env(safe-area-inset-top,0px))] min-h-[calc(3.5rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] pl-[max(clamp(0.625rem,2.5vw,1.5rem),env(safe-area-inset-left,0px))] pr-[max(clamp(0.5rem,1.4vw,1rem),env(safe-area-inset-right,0px))] [@media(hover:hover)_and_(pointer:fine)]:pr-0 bg-[var(--wb-bg-titlebar)] text-[var(--wb-text-topbar)] max-[420px]:pl-[0.625rem] max-[420px]:pr-[0.5rem] transition-colors duration-500"
       aria-label="WeekBox title bar"
       data-character={character.id}
       style={characterStyle}
@@ -105,7 +105,7 @@ export function TitleBar({
           </button>
 
           <nav
-            className="flex flex-initial items-center h-full min-w-0 gap-[clamp(0.625rem,2.6vw,1.75rem)] max-sm:gap-[clamp(0.375rem,2vw,0.75rem)] max-[420px]:gap-1"
+            className="flex flex-initial items-center h-full min-w-0 gap-[clamp(0.125rem,0.8vw,0.5rem)] max-sm:gap-1 max-[420px]:gap-0.5"
             aria-label="Pages"
           >
             {NAV_PAGES.map((page) => (

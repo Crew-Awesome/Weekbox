@@ -17,7 +17,7 @@ export function FilterButton({ open, label = "Filters", onClick }: FilterButtonP
           : "rounded-[0.375rem] bg-[var(--wb-bg-surface)] text-[var(--wb-text-topbar)] hover:bg-[var(--wb-bg-surface-hover)]"
       }`}
     >
-      <span className="inline-flex items-center leading-none translate-y-[0.125rem]">
+      <span className="inline-flex items-center leading-none uppercase translate-y-[0.125rem]">
         {label}
       </span>
       <svg

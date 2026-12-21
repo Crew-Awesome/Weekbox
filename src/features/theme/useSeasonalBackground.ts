@@ -44,7 +44,7 @@ export function useBrowseSeasonalBackground(): SeasonalBackground | null {
   return dark
     ? {
         image: xmasNightBg,
-        backgroundColor: "#5f3c59",
+        backgroundColor: "#d072b0",
       }
     : {
         image: xmasWhiteBg,

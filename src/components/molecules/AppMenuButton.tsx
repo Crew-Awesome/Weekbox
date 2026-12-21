@@ -37,14 +37,14 @@ export function AppMenuButton({ onOpenSettings, onExit }: AppMenuButtonProps) {
   }, [open]);
 
   return (
-    <div ref={menuRef} className="relative flex-none wb-no-drag">
+    <div ref={menuRef} className="relative h-full flex-none wb-no-drag">
       <button
         type="button"
         aria-label="Open app menu"
         aria-haspopup="menu"
         aria-expanded={open}
         title="More options"
-        className="group grid h-[1.875rem] w-[1.875rem] place-items-center rounded-full border-0 bg-[var(--wb-bg-control)] text-[var(--wb-text-muted)] transition-colors duration-150 hover:bg-[var(--wb-bg-control-hover)] hover:text-[var(--wb-text-topbar)] max-[420px]:h-6 max-[420px]:w-6"
+        className="group grid h-full aspect-square place-items-center rounded-none border-0 bg-transparent text-[var(--wb-text-muted)] transition-colors duration-150 hover:bg-[var(--wb-bg-control-hover)] hover:text-[var(--wb-text-topbar)]"
         onClick={() => setOpen((current) => !current)}
       >
         <svg
@@ -52,9 +52,9 @@ export function AppMenuButton({ onOpenSettings, onExit }: AppMenuButtonProps) {
           className="h-[0.875rem] w-[0.875rem] fill-current opacity-60 transition-opacity group-hover:opacity-100"
           aria-hidden="true"
         >
-          <circle cx="3" cy="8" r="1.25" />
+          <circle cx="8" cy="3" r="1.25" />
           <circle cx="8" cy="8" r="1.25" />
-          <circle cx="13" cy="8" r="1.25" />
+          <circle cx="8" cy="13" r="1.25" />
         </svg>
       </button>
 
@@ -62,7 +62,7 @@ export function AppMenuButton({ onOpenSettings, onExit }: AppMenuButtonProps) {
         <div
           role="menu"
           aria-label="Application menu"
-          className="absolute right-0 top-[calc(100%+0.5rem)] z-[110] flex w-[12rem] flex-col gap-[0.125rem] rounded-[0.5rem] bg-[var(--wb-bg-titlebar)] p-[0.375rem] shadow-[0_0.5rem_1.5rem_rgba(0,0,0,0.45)]"
+          className="absolute right-0 top-full z-[110] flex w-[12rem] flex-col gap-[0.125rem] rounded-b-[0.375rem] rounded-t-none bg-[var(--wb-bg-titlebar)] p-[0.375rem] shadow-[0_0.5rem_1.5rem_rgba(0,0,0,0.45)]"
         >
           <button
             type="button"

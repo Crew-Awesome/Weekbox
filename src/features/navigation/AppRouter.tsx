@@ -1,24 +1,36 @@
+import { Navigate, Route, Routes } from "react-router-dom";
 import { BrowseMobileToolbar } from "features/browse/BrowseMobileToolbar";
-import { BrowseAllView } from "features/browse/BrowseAllView";
 import { BrowseView } from "features/browse/BrowseView";
+import { DiscoveryView } from "features/browse/DiscoveryView";
 import { ModDetailsView } from "features/browse/ModDetailsView";
 import { useBrowseState } from "features/browse/useBrowseState";
 import { EventsView } from "features/community/events/EventsView";
 import { NewsView } from "features/community/news/NewsView";
 import { useIsMobile } from "features/display/useIsMobile";
-import { EnginesView } from "features/library/engines/EnginesView";
 import { DownloadsView } from "features/downloads/DownloadsView";
 import { useDownloadSounds } from "features/downloads/useDownloadSounds";
+import { EnginesView } from "features/library/engines/EnginesView";
 import { ModsView } from "features/library/mods/ModsView";
-import { useAppNavigation } from "features/navigation/useAppNavigation";
+import { ROUTE_PATHS, useAppNavigation } from "features/navigation/useAppNavigation";
 import { AppShell } from "components/templates/AppShell";
+
+function ModDetailsRoute({
+  onSelectMod,
+}: {
+  onSelectMod: (modId: number) => void;
+}) {
+  const { modId } = useAppNavigation();
+  if (!modId) {
+    return <Navigate to={ROUTE_PATHS.BROWSE} replace />;
+  }
+  return <ModDetailsView modId={modId} onSelectMod={onSelectMod} />;
+}
 
 export function AppRouter() {
   useDownloadSounds();
   const isMobile = useIsMobile();
   const {
     route,
-    modId,
     activePage,
     activeSubItem,
     navigate,
@@ -28,6 +40,11 @@ export function AppRouter() {
     goForward,
   } = useAppNavigation();
   const browseState = useBrowseState();
+
+  const openModDetails = (nextModId: number) => {
+    if (!Number.isSafeInteger(nextModId) || nextModId <= 0) return;
+    navigate("MOD_DETAILS", nextModId);
+  };
 
   const mobileToolbar =
     isMobile && route === "BROWSE" ? (
@@ -48,38 +65,53 @@ export function AppRouter() {
       onGoBack={goBack}
       onGoForward={goForward}
     >
-      {route === "BROWSE" ? (
-        <BrowseAllView
-          query={browseState.query}
-          selectedFilter={browseState.selectedFilter}
-          onQueryChange={browseState.setQuery}
-          onSelectFilter={browseState.setSelectedFilter}
-          onSelectMod={(modId) => {
-            if (!Number.isSafeInteger(modId) || modId <= 0) return;
-            navigate("MOD_DETAILS", modId);
-          }}
+      <Routes>
+        <Route
+          path={ROUTE_PATHS.DISCOVERY}
+          element={
+            <DiscoveryView
+              onNavigateBrowse={(categoryId) => {
+                browseState.setSelectedFilter(
+                  categoryId !== undefined ? String(categoryId) : null,
+                );
+                navigate("BROWSE");
+              }}
+              onSelectMod={openModDetails}
+            />
+          }
         />
-      ) : route === "MODS" ? (
-        <ModsView onOpenEngines={() => navigate("ENGINES")} />
-      ) : route === "ENGINES" ? (
-        <EnginesView />
-      ) : route === "DOWNLOADS" ? (
-        <DownloadsView />
-      ) : route === "NEWS" ? (
-        <NewsView />
-      ) : route === "EVENTS" ? (
-        <EventsView onSelectMod={(selectedModId) => navigate("MOD_DETAILS", selectedModId)} />
-      ) : route === "DISCOVERY" ? (
-        <BrowseView
-          onNavigateBrowse={() => navigate("BROWSE")}
-          onSelectMod={(modId) => {
-            if (!Number.isSafeInteger(modId) || modId <= 0) return;
-            navigate("MOD_DETAILS", modId);
-          }}
+        <Route
+          path={ROUTE_PATHS.BROWSE}
+          element={
+            <BrowseView
+              query={browseState.query}
+              selectedFilter={browseState.selectedFilter}
+              onQueryChange={browseState.setQuery}
+              onSelectFilter={browseState.setSelectedFilter}
+              onSelectMod={openModDetails}
+            />
+          }
         />
-      ) : route === "MOD_DETAILS" && modId ? (
-        <ModDetailsView modId={modId} onSelectMod={(nextModId) => navigate("MOD_DETAILS", nextModId)} />
-      ) : null}
+        <Route
+          path={ROUTE_PATHS.MODS}
+          element={<ModsView onOpenEngines={() => navigate("ENGINES")} />}
+        />
+        <Route path={ROUTE_PATHS.ENGINES} element={<EnginesView />} />
+        <Route path={ROUTE_PATHS.DOWNLOADS} element={<DownloadsView />} />
+        <Route path={ROUTE_PATHS.NEWS} element={<NewsView />} />
+        <Route
+          path={ROUTE_PATHS.EVENTS}
+          element={<EventsView onSelectMod={openModDetails} />}
+        />
+        <Route
+          path={ROUTE_PATHS.MOD_DETAILS}
+          element={<ModDetailsRoute onSelectMod={openModDetails} />}
+        />
+        <Route
+          path="*"
+          element={<Navigate to={ROUTE_PATHS.DISCOVERY} replace />}
+        />
+      </Routes>
     </AppShell>
   );
 }
