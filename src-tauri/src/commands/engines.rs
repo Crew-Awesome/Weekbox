@@ -26,6 +26,11 @@ pub fn get_engine_instances(app: AppHandle) -> Result<Vec<EngineInstance>, Strin
 }
 
 #[tauri::command]
+pub fn open_engine_instance_folder(app: AppHandle, id: String) -> Result<(), String> {
+    engine_service::open_instance_folder(&app, &id)
+}
+
+#[tauri::command]
 pub fn rename_engine_instance(app: AppHandle, id: String, name: String) -> Result<(), String> {
     engine_service::rename_instance(&app, &id, &name)
 }

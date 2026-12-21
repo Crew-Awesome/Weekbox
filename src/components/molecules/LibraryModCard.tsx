@@ -63,36 +63,61 @@ export function LibraryModCard({
   return (
     <div
       ref={cardRef}
-      className={`group relative ${menuOpen ? "z-30" : ""}`}
+      className={`group relative w-full ${menuOpen ? "z-30" : ""}`}
     >
-      <MediaCard
-        item={item}
-        layout="grid"
-        onSelect={() => undefined}
-      />
-      <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[0.5rem]">
+      <div className="relative isolate aspect-video w-full overflow-hidden rounded-[0.5rem]">
+        <MediaCard
+          item={item}
+          layout="grid"
+          fill
+          onSelect={() => undefined}
+        />
+        <div
+          className={`pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[0.5rem] bg-black/25 shadow-none drop-shadow-none transition-opacity duration-200 ${item.running ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}
+          aria-hidden="true"
+        />
         <button
           type="button"
-          aria-label={`More options for ${item.title}`}
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          data-open={menuOpen || undefined}
-          className="wb-library-card-more pointer-events-auto absolute right-[0.625rem] bottom-[0.625rem] grid h-[2rem] w-[2rem] place-items-center border-0 bg-transparent text-[var(--wb-text-topbar)] hover:text-[var(--wb-accent)] cursor-pointer"
-          onClick={() => {
-            setMenuOpen((open) => !open);
-            setCollectionsOpen(false);
-          }}
+          aria-label={`${item.running ? "Stop" : "Play"} ${item.title}`}
+          aria-pressed={item.running ?? false}
+          disabled={!item.running && item.missing}
+          onClick={onLaunch}
+          className={`pointer-events-auto absolute left-1/2 top-1/2 z-20 grid h-[3rem] w-[3rem] -translate-x-1/2 -translate-y-1/2 place-items-center border-0 bg-transparent p-0 shadow-none drop-shadow-none outline-none ring-0 transition-opacity duration-200 focus-visible:opacity-100 disabled:cursor-not-allowed disabled:opacity-35 ${item.running ? "text-[var(--wb-accent)] opacity-100" : "text-white opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}
         >
-          <svg
-            viewBox="0 0 24 24"
-            className="h-5 w-5 fill-current"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="5" r="1.8" />
-            <circle cx="12" cy="12" r="1.8" />
-            <circle cx="12" cy="19" r="1.8" />
-          </svg>
+          {item.running ? (
+            <svg viewBox="0 0 24 24" className="h-[1.125rem] w-[1.125rem] fill-current" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="16" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" className="h-[1.5rem] w-[1.5rem] fill-current" aria-hidden="true">
+              <path d="M6 3.8a1 1 0 0 1 1.52-.85l13 8.2a1 1 0 0 1 0 1.7l-13 8.2A1 1 0 0 1 6 20.2z" />
+            </svg>
+          )}
         </button>
+        <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[0.5rem]">
+          <button
+            type="button"
+            aria-label={`More options for ${item.title}`}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            data-open={menuOpen || undefined}
+            className="wb-library-card-more pointer-events-auto absolute right-[0.625rem] bottom-[0.625rem] grid h-[2rem] w-[2rem] place-items-center border-0 bg-transparent text-[var(--wb-text-topbar)] hover:text-[var(--wb-accent)] cursor-pointer"
+            onClick={() => {
+              setMenuOpen((open) => !open);
+              setCollectionsOpen(false);
+            }}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5 fill-current"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="5" r="1.8" />
+              <circle cx="12" cy="12" r="1.8" />
+              <circle cx="12" cy="19" r="1.8" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       {menuOpen && (

@@ -15,7 +15,6 @@
       "allow": [{ "url": "magnet:*" }]
     },
     "opener:allow-default-urls",
-    "opener:allow-open-path",
     "dialog:allow-open"
   ]
 }

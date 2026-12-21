@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { openPath } from "@tauri-apps/plugin-opener";
 import placeholderImg from "assets/img/placeholder.jpg";
 import { playUiSound } from "core/audio/uiSound";
 import type { CarouselCardItem } from "core/types/carousel";
@@ -11,7 +10,7 @@ import { ManageModDialog } from "components/organisms/ManageModDialog";
 import { enqueueDownload } from "core/native/downloads/downloadService";
 import { getGameBananaModProfile } from "core/native/gamebanana/modProfile";
 import { getEngineInstances, type EngineInstance } from "core/native/engines/engineService";
-import { createLibraryCollection, deleteLibraryCollection, getLibraryCollections, getLibraryMods, importLibraryModFolder, launchLibraryMod, listenForLibraryChanges, renameLibraryCollection, renameLibraryMod, repairLibraryMod, setLibraryModEngine, setLibraryCollectionMod, setLibraryModArtwork, setLibraryModEngines, setLibraryModCreator, setLibraryModFavorite, stopLibraryMod, uninstallLibraryMod, type LibraryCollection, type LibraryMod } from "core/native/library/libraryService";
+import { createLibraryCollection, deleteLibraryCollection, getLibraryCollections, getLibraryMods, importLibraryModFolder, launchLibraryMod, listenForLibraryChanges, openLibraryModFolder, renameLibraryCollection, renameLibraryMod, repairLibraryMod, setLibraryModEngine, setLibraryCollectionMod, setLibraryModArtwork, setLibraryModEngines, setLibraryModCreator, setLibraryModFavorite, stopLibraryMod, uninstallLibraryMod, type LibraryCollection, type LibraryMod } from "core/native/library/libraryService";
 
 type LibraryTab = "Mods" | "Favorites" | "Collections";
 
@@ -36,7 +35,6 @@ export function ModsView({ onOpenEngines }: { onOpenEngines?: () => void }) {
   const [importName, setImportName] = useState("");
   const [copyImport, setCopyImport] = useState(true);
   const [removeRequest, setRemoveRequest] = useState<{ id: string; name: string; managed: boolean } | null>(null);
-  const [removeFiles, setRemoveFiles] = useState(false);
   const [collectionDialog, setCollectionDialog] = useState<"new" | "rename" | "delete" | null>(null);
   const [collectionTarget, setCollectionTarget] = useState<LibraryCollection | null>(null);
   const [collectionName, setCollectionName] = useState("");
@@ -277,8 +275,7 @@ export function ModsView({ onOpenEngines }: { onOpenEngines?: () => void }) {
                     const record = libraryMods.find((mod) => mod.id === item.id);
                     if (!record) return;
                     const ownership = record.metadata.ownership;
-                    const managed = ownership === "managed" || ownership === "legacy";
-                    setRemoveFiles(false);
+                    const managed = ownership === "managed";
                     setRemoveRequest({ id: item.id, name: record.name, managed });
                   }}
                   onManage={() => {
@@ -290,7 +287,7 @@ export function ModsView({ onOpenEngines }: { onOpenEngines?: () => void }) {
                     setDetailsItem(item);
                   }}
                   onLaunch={() => launch(item)}
-                  onOpenFolder={() => { const record = libraryMods.find((mod) => mod.id === item.id); if (record) void openPath(record.installPath).catch((reason: unknown) => setError(String(reason))); }}
+                  onOpenFolder={() => { const record = libraryMods.find((mod) => mod.id === item.id); if (record) void openLibraryModFolder(record.id).catch((reason: unknown) => setError(String(reason))); }}
                   onLocate={() => void (async () => { const record = libraryMods.find((mod) => mod.id === item.id); if (!record) return; const path = await open({ directory: true, multiple: false, title: `Locate ${record.name}` }); if (path && typeof path === "string") await perform(() => repairLibraryMod(item.id,path)); })()}
                 />
               ),
@@ -383,7 +380,7 @@ export function ModsView({ onOpenEngines }: { onOpenEngines?: () => void }) {
                 await renameLibraryMod(updatedItem.id, updatedItem.title);
                 if (updatedItem.image !== imageSource(previous.artworkPath)) await setLibraryModArtwork(updatedItem.id, updatedItem.image);
                 const nextEngineIds = updatedItem.engineInstanceIds ?? (updatedItem.engineInstanceId ? [updatedItem.engineInstanceId] : []);
-                if (nextEngineIds.join("\0") !== previous.engineInstanceIds.join("\0")) await setLibraryModEngines(updatedItem.id, nextEngineIds);
+                if (previous.kind !== "standalone") await setLibraryModEngines(updatedItem.id, nextEngineIds);
                 await refresh();
                 playUiSound("close");
                 setManageItem(null);
@@ -406,9 +403,8 @@ export function ModsView({ onOpenEngines }: { onOpenEngines?: () => void }) {
         <div className="fixed inset-0 z-[210] grid place-items-center bg-black/60 p-[1rem]" onClick={() => setRemoveRequest(null)}>
           <section role="dialog" aria-modal="true" aria-labelledby="library-remove-title" className="w-full max-w-[28rem] rounded-[0.75rem] bg-[var(--wb-bg-surface)] p-[1.25rem] text-[var(--wb-text-topbar)] shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <h2 id="library-remove-title" className="text-[1.125rem]">Remove mod?</h2>
-            <p className="mt-[0.5rem] text-[0.875rem] text-[var(--wb-text-muted)]">{removeRequest.name} will be removed from your library.</p>
-            {removeRequest.managed && <label className="mt-[0.875rem] flex items-center gap-[0.5rem] text-[0.875rem]"><input type="checkbox" checked={removeFiles} onChange={(event) => setRemoveFiles(event.target.checked)} />Move its files to recoverable removal</label>}
-            <div className="mt-[1.25rem] flex justify-end gap-[0.5rem]"><button type="button" onClick={() => setRemoveRequest(null)} className="rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.875rem] py-[0.625rem] text-[0.8125rem]">Cancel</button><button type="button" onClick={() => { const request = removeRequest; setRemoveRequest(null); playUiSound("trash"); void perform(() => uninstallLibraryMod(request.id, request.managed && removeFiles)); }} className="rounded-[0.375rem] bg-[var(--wb-danger)] px-[0.875rem] py-[0.625rem] text-[0.8125rem]">Remove</button></div>
+            <p className="mt-[0.5rem] text-[0.875rem] text-[var(--wb-text-muted)]">{removeRequest.managed ? `${removeRequest.name} and its files will be permanently deleted.` : `${removeRequest.name} will be removed from your library. Its files will remain in their current location.`}</p>
+            <div className="mt-[1.25rem] flex justify-end gap-[0.5rem]"><button type="button" onClick={() => setRemoveRequest(null)} className="rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.875rem] py-[0.625rem] text-[0.8125rem]">Cancel</button><button type="button" onClick={() => { const request = removeRequest; setRemoveRequest(null); playUiSound("trash"); void perform(() => uninstallLibraryMod(request.id, request.managed)); }} className="rounded-[0.375rem] bg-[var(--wb-danger)] px-[0.875rem] py-[0.625rem] text-[0.8125rem]">Remove</button></div>
           </section>
         </div>
       )}

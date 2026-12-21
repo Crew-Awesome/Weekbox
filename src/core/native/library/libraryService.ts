@@ -79,26 +79,13 @@ export interface LibraryStorageInfo {
 }
 
 export interface StorageTransferRecovery { id: string; sourceRoot: string; targetRoot: string; state: string }
-export interface RecoverableRemoval { id: string; kind: string; name: string; originalPath: string; recoverablePath: string; removedAt: number }
-
-export function getRecoverableRemovals(): Promise<RecoverableRemoval[]> {
-  return isTauri() ? invoke("get_recoverable_removals") : Promise.resolve([]);
-}
-
-export function restoreRecoverableRemoval(removalId: string): Promise<void> {
-  return invoke("restore_recoverable_removal", { removalId });
-}
-
-export function deleteRecoverableRemoval(removalId: string): Promise<void> {
-  return invoke("delete_recoverable_removal", { removalId });
-}
-
-export function emptyRecoverableRemovals(): Promise<void> {
-  return invoke("empty_recoverable_removals");
-}
 
 export function getLibraryMods(): Promise<LibraryMod[]> {
   return isTauri() ? invoke("get_library_mods") : Promise.resolve([]);
+}
+
+export function openLibraryModFolder(id: string): Promise<void> {
+  return invoke("open_library_mod_folder", { id });
 }
 
 export async function listenForLibraryChanges(onChange: () => void): Promise<() => void> {

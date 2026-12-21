@@ -68,7 +68,7 @@ export function AppRouter() {
       ) : route === "NEWS" ? (
         <NewsView />
       ) : route === "EVENTS" ? (
-        <EventsView />
+        <EventsView onSelectMod={(selectedModId) => navigate("MOD_DETAILS", selectedModId)} />
       ) : route === "DISCOVERY" ? (
         <BrowseView
           onNavigateBrowse={() => navigate("BROWSE")}

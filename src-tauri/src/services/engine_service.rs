@@ -959,23 +959,24 @@ pub fn uninstall_instance(app: &AppHandle, id: &str) -> Result<(), String> {
                 "WeekBox will not remove engine files outside its managed instance folder.".into(),
             );
         }
-        let trash = crate::services::library_service::library_root(app)?.join(".trash");
-        fs::create_dir_all(&trash).map_err(|error| error.to_string())?;
-        if crate::services::library_service::is_reparse_point(&trash) {
-            return Err("WeekBox's recovery folder is not a safe managed directory.".into());
-        }
-        let destination = trash.join(format!(
-            "engine-{id}-{}",
-            now_text().replace([':', '-'], "")
-        ));
-        crate::services::library_service::record_engine_removal(app, &item, &destination)?;
-        fs::rename(&source, &destination)
-            .map_err(|error| format!("Could not stage engine removal: {error}"))?;
-    } else {
-        crate::services::library_service::record_engine_removal(app, &item, Path::new(""))?;
+        fs::remove_dir_all(&canonical_source)
+            .map_err(|error| format!("Could not permanently delete engine files: {error}"))?;
     }
     crate::services::library_service::complete_engine_removal(app, id)?;
     Ok(())
+}
+
+pub fn open_instance_folder(app: &AppHandle, id: &str) -> Result<(), String> {
+    let item = load_instances(app)?
+        .into_iter()
+        .find(|item| item.id == id)
+        .ok_or("Engine instance not found.")?;
+    let path = Path::new(&item.install_path);
+    if !path.is_dir() {
+        return Err("The engine installation folder is missing.".into());
+    }
+    tauri_plugin_opener::open_path(path, None::<&str>)
+        .map_err(|error| format!("Could not open the engine folder: {error}"))
 }
 
 pub fn launch_instance(app: &AppHandle, id: &str) -> Result<(), String> {

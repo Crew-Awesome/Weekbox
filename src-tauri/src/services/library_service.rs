@@ -13,7 +13,7 @@ use crate::models::downloads::{DownloadItem, EnqueueDownloadRequest};
 use crate::models::engines::EngineInstance;
 use crate::models::library::{
     LegacyLibraryPreview, LibraryCollection, LibraryMod, LibraryStorageInfo, ModInstallMetadata,
-    RecoverableRemoval, StorageTransferRecovery,
+    StorageTransferRecovery,
 };
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
@@ -822,25 +822,6 @@ fn update_engine_json_field(
     Ok(())
 }
 
-pub fn record_engine_removal(
-    app: &AppHandle,
-    item: &EngineInstance,
-    recoverable_path: &Path,
-) -> Result<(), String> {
-    let mut conn = connection(app)?;
-    let tx = conn
-        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
-        .map_err(|error| error.to_string())?;
-    let record = serde_json::to_string(item).map_err(|error| error.to_string())?;
-    tx.execute(
-        "INSERT INTO recoverable_removals(id,kind,name,original_path,recoverable_path,record_json,removed_at,state) VALUES (?1,'engine',?2,?3,?4,?5,?6,'removing')",
-        params![format!("engine:{}:{}", item.id, new_id("removal")), item.name, item.install_path, recoverable_path.to_string_lossy().as_ref(), record, now()],
-    )
-    .map_err(|error| error.to_string())?;
-    tx.commit().map_err(|error| error.to_string())?;
-    Ok(())
-}
-
 pub fn complete_engine_removal(app: &AppHandle, engine_id: &str) -> Result<(), String> {
     let mut conn = connection(app)?;
     let tx = conn
@@ -852,11 +833,6 @@ pub fn complete_engine_removal(app: &AppHandle, engine_id: &str) -> Result<(), S
     if removed == 0 {
         return Err("Engine instance not found during removal.".into());
     }
-    tx.execute(
-        "UPDATE recoverable_removals SET state='removed' WHERE kind='engine' AND id LIKE ?1 AND state='removing'",
-        [format!("engine:{engine_id}:%")],
-    )
-    .map_err(|error| error.to_string())?;
     tx.commit().map_err(|error| error.to_string())?;
     notify_library_changed(app);
     Ok(())
@@ -953,28 +929,6 @@ fn recover_removal_operations(app: &AppHandle) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-pub fn list_recoverable_removals(app: &AppHandle) -> Result<Vec<RecoverableRemoval>, String> {
-    let conn = connection(app)?;
-    let mut stmt = conn
-        .prepare("SELECT id,kind,name,original_path,recoverable_path,removed_at FROM recoverable_removals WHERE state IN ('removed','restoring') ORDER BY removed_at DESC")
-        .map_err(|error| error.to_string())?;
-    let items = stmt
-        .query_map([], |row| {
-            Ok(RecoverableRemoval {
-                id: row.get(0)?,
-                kind: row.get(1)?,
-                name: row.get(2)?,
-                original_path: row.get(3)?,
-                recoverable_path: row.get(4)?,
-                removed_at: row.get(5)?,
-            })
-        })
-        .map_err(|error| error.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| error.to_string())?;
-    Ok(items)
 }
 
 pub fn restore_recoverable_removal(app: &AppHandle, removal_id: &str) -> Result<(), String> {
@@ -1188,123 +1142,6 @@ pub fn restore_recoverable_removal(app: &AppHandle, removal_id: &str) -> Result<
     result
 }
 
-pub fn delete_recoverable_removal(app: &AppHandle, removal_id: &str) -> Result<(), String> {
-    let _operation = begin_library_operation()?;
-    let recoverable_path: String = connection(app)?
-        .query_row(
-            "SELECT recoverable_path FROM recoverable_removals WHERE id=?1 AND state='removed'",
-            [removal_id],
-            |row| row.get(0),
-        )
-        .map_err(|error| format!("Recoverable installation not found: {error}"))?;
-    let root = library_root(app)?;
-    validate_trash_entry(&root, &recoverable_path)?;
-    connection(app)?.execute("UPDATE recoverable_removals SET state='permanently_deleting' WHERE id=?1 AND state='removed'", [removal_id]).map_err(|error| error.to_string())?;
-    if let Err(error) = delete_trash_entry(&root, &recoverable_path) {
-        let _ = connection(app)?.execute(
-            "UPDATE recoverable_removals SET state='removed' WHERE id=?1",
-            [removal_id],
-        );
-        return Err(format!(
-            "Could not permanently delete the recoverable files: {error}"
-        ));
-    }
-    connection(app)?
-        .execute(
-            "DELETE FROM recoverable_removals WHERE id=?1 AND state='permanently_deleting'",
-            [removal_id],
-        )
-        .map_err(|error| error.to_string())?;
-    notify_library_changed(app);
-    Ok(())
-}
-
-pub fn empty_recoverable_removals(app: &AppHandle) -> Result<(), String> {
-    let removals = list_recoverable_removals(app)?;
-    let mut errors = Vec::new();
-    for removal in removals {
-        if let Err(error) = delete_recoverable_removal(app, &removal.id) {
-            errors.push(format!("{}: {error}", removal.name));
-        }
-    }
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(errors.join("\n"))
-    }
-}
-
-fn validate_trash_entry(
-    library_root: &Path,
-    recoverable_path: &str,
-) -> Result<Option<PathBuf>, String> {
-    if recoverable_path.is_empty() {
-        return Ok(None);
-    }
-    let trash = library_root.join(".trash");
-    if is_reparse_point(&trash) || !trash.is_dir() {
-        return Err("WeekBox's trash folder is not a safe managed directory.".into());
-    }
-    let candidate = PathBuf::from(recoverable_path);
-    if !path_is_within(&candidate, &trash) || candidate == trash || is_reparse_point(&candidate) {
-        return Err("The recoverable files are outside WeekBox's managed trash folder.".into());
-    }
-    match fs::symlink_metadata(&candidate) {
-        Ok(metadata) => {
-            if !metadata.is_dir() && !metadata.is_file() {
-                return Err("The recoverable path is not a regular file or directory.".into());
-            }
-            let trash_root = trash.canonicalize().map_err(|error| error.to_string())?;
-            let canonical = candidate
-                .canonicalize()
-                .map_err(|error| error.to_string())?;
-            if !canonical.starts_with(&trash_root)
-                || canonical == trash_root
-                || (metadata.is_dir() && !tree_has_no_reparse_points(&candidate)?)
-            {
-                return Err(
-                    "The recoverable folder contains a link or is outside WeekBox's trash folder."
-                        .into(),
-                );
-            }
-            Ok(Some(candidate))
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Some(candidate)),
-        Err(error) => Err(error.to_string()),
-    }
-}
-
-fn delete_trash_entry(library_root: &Path, recoverable_path: &str) -> Result<(), String> {
-    let Some(candidate) = validate_trash_entry(library_root, recoverable_path)? else {
-        return Ok(());
-    };
-    let Ok(metadata) = fs::symlink_metadata(&candidate) else {
-        return Ok(());
-    };
-    if metadata.is_dir() {
-        fs::remove_dir_all(candidate)
-    } else {
-        fs::remove_file(candidate)
-    }
-    .map_err(|error| error.to_string())
-}
-
-fn tree_has_no_reparse_points(root: &Path) -> Result<bool, String> {
-    let mut pending = vec![root.to_path_buf()];
-    while let Some(folder) = pending.pop() {
-        for entry in fs::read_dir(folder).map_err(|error| error.to_string())? {
-            let path = entry.map_err(|error| error.to_string())?.path();
-            if is_reparse_point(&path) {
-                return Ok(false);
-            }
-            if path.is_dir() {
-                pending.push(path);
-            }
-        }
-    }
-    Ok(true)
-}
-
 pub fn set_mod_associations(
     app: &AppHandle,
     mod_id: &str,
@@ -1335,8 +1172,13 @@ pub fn set_mod_associations(
                 .map(|engine| engine.family_id.clone())
         });
     }
-    if !engine_ids.is_empty() && selected_family.is_none() {
-        return Err("This mod's compatible engine family is unknown. Import or identify its engine requirement first.".into());
+    if selected_family.is_none() {
+        selected_family = engine_ids.first().and_then(|selected_id| {
+            engines
+                .iter()
+                .find(|engine| &engine.id == selected_id)
+                .map(|engine| engine.family_id.clone())
+        });
     }
     for engine_id in engine_ids {
         let engine = engines
@@ -1405,8 +1247,8 @@ pub fn set_mod_associations(
             .map_err(|error| format!("Could not assign this engine instance: {error}"))?;
         }
         tx.execute(
-            "UPDATE mods SET engine_instance_id=?1, updated_at=?2 WHERE id=?3",
-            params![engine_ids.first(), now(), mod_id],
+            "UPDATE mods SET engine_instance_id=?1, engine_family_id=COALESCE(engine_family_id,?2), updated_at=?3 WHERE id=?4",
+            params![engine_ids.first(), selected_family, now(), mod_id],
         )
         .map_err(|error| error.to_string())?;
         tx.commit().map_err(|error| error.to_string())
@@ -1417,6 +1259,19 @@ pub fn set_mod_associations(
         }
         return Err(error);
     }
+    for engine_id in engine_ids {
+        let engine = engines
+            .iter()
+            .find(|engine| &engine.id == engine_id)
+            .ok_or("Choose an installed engine instance.")?;
+        inject_mod(app, &item, engine).map_err(|error| {
+            format!(
+                "The engine assignment was saved, but the mod could not be added to {}: {error}",
+                engine.name
+            )
+        })?;
+    }
+    notify_library_changed(app);
     Ok(())
 }
 
@@ -2014,25 +1869,6 @@ pub fn uninstall_mod(app: &AppHandle, id: &str, remove_files: bool) -> Result<()
         .ok_or("Installed mod not found.")?;
     let path = PathBuf::from(stored);
     let engines = list_engine_instances(app)?;
-    let mut collection_stmt = conn
-        .prepare("SELECT collection_id FROM collection_mods WHERE mod_id=?1")
-        .map_err(|error| error.to_string())?;
-    let collection_ids = collection_stmt
-        .query_map([id], |row| row.get::<_, String>(0))
-        .map_err(|error| error.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| error.to_string())?;
-    drop(collection_stmt);
-    let engine_roots: serde_json::Map<String, Value> = engines
-        .iter()
-        .filter(|engine| item.engine_instance_ids.contains(&engine.id))
-        .map(|engine| {
-            (
-                engine.id.clone(),
-                Value::String(engine.install_path.clone()),
-            )
-        })
-        .collect();
     let mut associated_locks = Vec::new();
     for engine_id in &item.engine_instance_ids {
         associated_locks.push(begin_resource_operation("engine", engine_id)?);
@@ -2040,7 +1876,7 @@ pub fn uninstall_mod(app: &AppHandle, id: &str, remove_files: bool) -> Result<()
             return Err("Close the assigned engine before uninstalling this mod.".into());
         }
     }
-    let removal = if remove_files && path.exists() {
+    let installation_to_delete = if remove_files && path.exists() {
         let ownership = item
             .metadata
             .get("ownership")
@@ -2058,80 +1894,34 @@ pub fn uninstall_mod(app: &AppHandle, id: &str, remove_files: bool) -> Result<()
         if !actual.starts_with(&managed_root) || actual == managed_root {
             return Err("WeekBox only removes files inside its managed mod folder.".into());
         }
-        let trash = library.join(".trash");
-        fs::create_dir_all(&trash).map_err(|error| error.to_string())?;
-        if is_reparse_point(&trash) || !path_is_within(&trash, &library) {
-            return Err("WeekBox's recovery folder is not a safe managed directory.".into());
-        }
-        Some((actual, trash.join(format!("mod-{id}-{}", now()))))
+        Some(actual)
     } else {
         None
     };
-    let removal_id = format!("mod:{id}:{}", new_id("removal"));
-    let recoverable_path = removal
-        .as_ref()
-        .map(|(_, recoverable)| recoverable.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let record = json!({
-        "mod": item,
-        "collections": collection_ids,
-        "engineRoots": engine_roots,
-    })
-    .to_string();
-    conn.execute(
-        "INSERT INTO recoverable_removals(id,kind,name,original_path,recoverable_path,record_json,removed_at,state) VALUES (?1,'mod',?2,?3,?4,?5,?6,'removing')",
-        params![removal_id,item.name,item.install_path,recoverable_path,record,now()],
-    ).map_err(|error| format!("Could not journal mod removal: {error}"))?;
-    let operation_result = (|| {
-        for engine in engines
-            .iter()
-            .filter(|engine| item.engine_instance_ids.contains(&engine.id))
-        {
-            remove_mod_link(
-                Path::new(&item.install_path),
-                &injection_destination(&item, engine),
-                id,
-            )?;
-        }
-        if let Some((original, recoverable)) = &removal {
-            fs::rename(original, recoverable).map_err(|error| {
-                format!("Could not move mod files into recoverable removal: {error}")
-            })?;
-        }
-        let tx = conn
-            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
-            .map_err(|error| error.to_string())?;
-        let changed = tx
-            .execute("DELETE FROM mods WHERE id=?1", [id])
-            .map_err(|error| error.to_string())?;
-        if changed == 0 {
-            return Err("Installed mod not found.".into());
-        }
-        tx.execute(
-            "UPDATE recoverable_removals SET state='removed' WHERE id=?1",
-            [&removal_id],
-        )
-        .map_err(|error| error.to_string())?;
-        tx.commit().map_err(|error| error.to_string())
-    })();
-    if let Err(error) = operation_result {
-        if let Some((original, recoverable)) = &removal {
-            if recoverable.exists() && !original.exists() {
-                let _ = fs::rename(recoverable, original);
-            }
-        }
-        let _ = conn.execute(
-            "DELETE FROM recoverable_removals WHERE id=?1 AND state='removing'",
-            [&removal_id],
-        );
-        for engine in engines
-            .iter()
-            .filter(|engine| item.engine_instance_ids.contains(&engine.id))
-        {
-            let _ = inject_mod(app, &item, engine);
-        }
-        return Err(error);
+    for engine in engines
+        .iter()
+        .filter(|engine| item.engine_instance_ids.contains(&engine.id))
+    {
+        remove_mod_link(
+            Path::new(&item.install_path),
+            &injection_destination(&item, engine),
+            id,
+        )?;
     }
+    if let Some(installation) = installation_to_delete {
+        fs::remove_dir_all(&installation)
+            .map_err(|error| format!("Could not permanently delete mod files: {error}"))?;
+    }
+    let tx = conn
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(|error| error.to_string())?;
+    let changed = tx
+        .execute("DELETE FROM mods WHERE id=?1", [id])
+        .map_err(|error| error.to_string())?;
+    if changed == 0 {
+        return Err("Installed mod not found.".into());
+    }
+    tx.commit().map_err(|error| error.to_string())?;
     notify_library_changed(app);
     Ok(())
 }
@@ -2144,6 +1934,19 @@ pub fn set_mod_engine(app: &AppHandle, id: &str, engine_id: Option<&str>) -> Res
             .map(|value| vec![value.to_string()])
             .unwrap_or_default(),
     )
+}
+
+pub fn open_mod_folder(app: &AppHandle, id: &str) -> Result<(), String> {
+    let item = list_mods(app)?
+        .into_iter()
+        .find(|item| item.id == id)
+        .ok_or("Installed mod not found.")?;
+    let path = Path::new(&item.install_path);
+    if !path.is_dir() {
+        return Err("The installed mod folder is missing.".into());
+    }
+    tauri_plugin_opener::open_path(path, None::<&str>)
+        .map_err(|error| format!("Could not open the mod folder: {error}"))
 }
 
 pub fn engine_dependents(app: &AppHandle, engine_id: &str) -> Result<Vec<String>, String> {
@@ -4309,6 +4112,7 @@ fn monitor_mod_process(app: &AppHandle, mod_id: &str) {
             .unwrap_or(false);
         if !active {
             let _ = refresh_runtime(&monitor_app);
+            notify_library_changed(&monitor_app);
             break;
         }
         std::thread::sleep(std::time::Duration::from_secs(1));

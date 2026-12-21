@@ -104,14 +104,3 @@ pub struct StorageTransferRecovery {
     pub target_root: String,
     pub state: String,
 }
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RecoverableRemoval {
-    pub id: String,
-    pub kind: String,
-    pub name: String,
-    pub original_path: String,
-    pub recoverable_path: String,
-    pub removed_at: i64,
-}

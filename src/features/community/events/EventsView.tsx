@@ -25,6 +25,18 @@ function formatEventDate(start: string | null, end: string | null): string {
     : `${startLabel} – ${formatter.format(endDate)}`;
 }
 
+function gameBananaModId(url: string): number | undefined {
+  try {
+    const parsed = new URL(url);
+    if (!/(^|\.)gamebanana\.com$/i.test(parsed.hostname)) return undefined;
+    const match = parsed.pathname.match(/^\/mods\/(\d+)(?:\/|$)/i);
+    const id = match ? Number(match[1]) : NaN;
+    return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function eventCard(event: WeekBoxEvent): CarouselCardItem {
   return {
     id: `weekbox-event:${event.id}`,
@@ -67,7 +79,7 @@ function uniqueById(items: CarouselCardItem[]): CarouselCardItem[] {
   });
 }
 
-export function EventsView() {
+export function EventsView({ onSelectMod }: { onSelectMod?: (modId: number) => void }) {
   const { items: jams, loading: jamsLoading, error: jamsError } = usePopularJams();
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const jamEntriesSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -243,7 +255,16 @@ export function EventsView() {
     return left - right;
   }), [events, now]);
   const eventCards = useMemo(() => uniqueById([...events]
-    .sort((a, b) => (Date.parse(b.startsAt ?? "") || 0) - (Date.parse(a.startsAt ?? "") || 0))
+    .sort((a, b) => {
+      const left = a.startsAt ? Date.parse(a.startsAt) : NaN;
+      const right = b.startsAt ? Date.parse(b.startsAt) : NaN;
+      const leftHasDate = Number.isFinite(left);
+      const rightHasDate = Number.isFinite(right);
+      if (!leftHasDate && rightHasDate) return -1;
+      if (leftHasDate && !rightHasDate) return 1;
+      if (!leftHasDate && !rightHasDate) return 0;
+      return right - left;
+    })
     .map(eventCard)), [events]);
   const jamCards = useMemo(() => uniqueById(jams), [jams]);
   const currentUpcoming = upcomingEvents.length ? upcomingEvents[upcomingIndex % upcomingEvents.length] : null;
@@ -255,6 +276,11 @@ export function EventsView() {
     }
     if (item.url?.includes("gamebanana.com/jams/entries/")) {
       setSelectedJam(item);
+      return;
+    }
+    const modId = item.url ? gameBananaModId(item.url) : undefined;
+    if (modId && onSelectMod) {
+      onSelectMod(modId);
       return;
     }
     if (item.url) window.open(item.url, "_blank", "noopener,noreferrer");

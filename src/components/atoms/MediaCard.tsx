@@ -6,6 +6,7 @@ interface MediaCardProps {
   item: CarouselCardItem;
   widthPx?: number;
   layout?: "row" | "grid";
+  fill?: boolean;
   onSelect?: (item: CarouselCardItem) => void;
 }
 
@@ -13,6 +14,7 @@ export function MediaCard({
   item,
   widthPx,
   layout = "row",
+  fill = false,
   onSelect,
 }: MediaCardProps) {
   const titleViewportRef = useRef<HTMLSpanElement | null>(null);
@@ -74,7 +76,7 @@ export function MediaCard({
       onFocus={() => setTitleHovered(true)}
       onBlur={() => setTitleHovered(false)}
       style={layout === "row" && widthPx ? { width: `${widthPx}px` } : undefined}
-      className={`group relative aspect-video overflow-hidden border-0 p-0 rounded-[0.5rem] bg-[linear-gradient(135deg,var(--wb-bg-surface),var(--wb-bg-surface-hover))] cursor-pointer ${
+      className={`group ${fill ? "absolute inset-0 h-full w-full" : "relative aspect-video"} overflow-hidden border-0 p-0 rounded-[0.5rem] bg-[linear-gradient(135deg,var(--wb-bg-surface),var(--wb-bg-surface-hover))] cursor-pointer ${
         layout === "grid"
           ? "w-full min-w-0"
           : "flex-none w-[clamp(14rem,62vw,20rem)] sm:w-[clamp(15rem,28vw,21rem)]"

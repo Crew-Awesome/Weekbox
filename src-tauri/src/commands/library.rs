@@ -2,13 +2,17 @@ use tauri::AppHandle;
 
 use crate::models::library::{
     ImportModFolderRequest, LegacyLibraryPreview, LibraryMod, LibraryStorageInfo,
-    RecoverableRemoval,
 };
 use crate::services::library_service;
 
 #[tauri::command]
 pub fn get_library_mods(app: AppHandle) -> Result<Vec<LibraryMod>, String> {
     library_service::list_mods(&app)
+}
+
+#[tauri::command]
+pub fn open_library_mod_folder(app: AppHandle, id: String) -> Result<(), String> {
+    library_service::open_mod_folder(&app, &id)
 }
 
 #[tauri::command]
@@ -177,26 +181,6 @@ pub fn get_storage_transfer_recovery(
     app: AppHandle,
 ) -> Result<Option<crate::models::library::StorageTransferRecovery>, String> {
     library_service::storage_transfer_recovery(&app)
-}
-
-#[tauri::command]
-pub fn get_recoverable_removals(app: AppHandle) -> Result<Vec<RecoverableRemoval>, String> {
-    library_service::list_recoverable_removals(&app)
-}
-
-#[tauri::command]
-pub fn restore_recoverable_removal(app: AppHandle, removal_id: String) -> Result<(), String> {
-    library_service::restore_recoverable_removal(&app, &removal_id)
-}
-
-#[tauri::command]
-pub fn delete_recoverable_removal(app: AppHandle, removal_id: String) -> Result<(), String> {
-    library_service::delete_recoverable_removal(&app, &removal_id)
-}
-
-#[tauri::command]
-pub fn empty_recoverable_removals(app: AppHandle) -> Result<(), String> {
-    library_service::empty_recoverable_removals(&app)
 }
 
 #[tauri::command]

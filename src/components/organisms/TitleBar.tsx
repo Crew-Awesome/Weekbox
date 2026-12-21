@@ -7,7 +7,7 @@ import type { AppRouteId, NavPageId, NavSubItemId } from "core/types/navigation"
 import { useIsMobile } from "features/display/useIsMobile";
 import type { Character } from "features/theme/useCharacterTheme";
 import { useChristmasThemeSetting } from "features/theme/useChristmasThemeSetting";
-import { useSoundSetting } from "features/settings/useSoundSetting";
+import { useSoundSetting, useSoundVolumeSetting } from "features/settings/useSoundSetting";
 import { useWindowControls } from "features/window/useWindowControls";
 import { HamburgerButton } from "components/atoms/HamburgerButton";
 import { NavDropdownItem } from "components/molecules/NavDropdownItem";
@@ -56,6 +56,7 @@ export function TitleBar({
   const [christmasThemeEnabled, setChristmasThemeEnabled] =
     useChristmasThemeSetting();
   const [soundsMuted, setSoundsMuted] = useSoundSetting();
+  const [soundVolume, setSoundVolume] = useSoundVolumeSetting();
   const [openDropdown, setOpenDropdown] = useState<NavPageId | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -148,10 +149,12 @@ export function TitleBar({
           character={character}
           keepTheme={keepTheme}
           soundsMuted={soundsMuted}
+          soundVolume={soundVolume}
           christmasThemeEnabled={christmasThemeEnabled}
           onChangeCharacter={onChangeCharacter}
           onToggleKeepTheme={onToggleKeepTheme}
           onToggleSoundsMuted={setSoundsMuted}
+          onChangeSoundVolume={setSoundVolume}
           onToggleChristmasTheme={setChristmasThemeEnabled}
           onClose={() => {
             playUiSound("close");

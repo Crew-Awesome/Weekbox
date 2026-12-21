@@ -11,6 +11,7 @@ export interface ImportEngineRequest { sourcePath: string; familyId: string; fam
 export function getEngineFamilies(): Promise<EngineFamily[]> { return isTauri() ? invoke("get_engine_families") : Promise.resolve([]); }
 export function getEngineReleases(familyId: string, page = 1, filter = "stable"): Promise<EngineReleasePage> { return isTauri() ? invoke("get_engine_releases", { familyId, page, filter }) : Promise.resolve({ items: [], hasMore: false }); }
 export function getEngineInstances(): Promise<EngineInstance[]> { return isTauri() ? invoke("get_engine_instances") : Promise.resolve([]); }
+export function openEngineInstanceFolder(id: string): Promise<void> { return invoke("open_engine_instance_folder", { id }); }
 export function renameEngineInstance(id: string, name: string): Promise<void> { return invoke("rename_engine_instance", { id, name }); }
 export function setEngineInstanceIcon(id: string, icon: string): Promise<string> { return invoke("set_engine_instance_icon", { id, icon }); }
 export function duplicateEngineInstance(id: string): Promise<EngineInstance> { return invoke("duplicate_engine_instance", { id }); }
