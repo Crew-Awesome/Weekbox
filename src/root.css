@@ -8,10 +8,24 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Inconsolata";
+  src: url("./assets/fonts/funkin/Inconsolata ExtraBold.ttf") format("truetype");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+.wb-font-inconsolata {
+  font-family: "Inconsolata", Consolas, "Courier New", monospace;
+  font-weight: 800;
+}
+
 :root {
   --wb-dpi: 1;
   --wb-font-primary: "Funkin Options", Inter, system-ui, -apple-system, sans-serif;
   --wb-font-mono: Consolas, "Courier New", monospace;
+  --wb-font-inconsolata: "Inconsolata", Consolas, "Courier New", monospace;
 
   --wb-bg-app: #0e141b;
   --wb-bg-stage: #ffffff;

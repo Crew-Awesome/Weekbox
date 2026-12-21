@@ -12,7 +12,7 @@ import { useWindowControls } from "features/window/useWindowControls";
 import { HamburgerButton } from "components/atoms/HamburgerButton";
 import { NavDropdownItem } from "components/molecules/NavDropdownItem";
 import { WindowControlsGroup } from "components/molecules/WindowControlsGroup";
-import { SettingsDialog } from "components/organisms/SettingsDialog";
+import { SettingsDialog } from "features/settings/SettingsDialog";
 
 interface TitleBarProps {
   activePage: NavPageId;

@@ -1,0 +1,58 @@
+import { playUiSound } from "core/audio/uiSound";
+import { SETTINGS_PANEL_CLASS } from "features/settings/settingsUtils";
+import { ToggleSwitch } from "components/atoms/ToggleSwitch";
+
+interface SettingsAudioSectionProps {
+  soundsMuted: boolean;
+  soundVolume: number;
+  onToggleSoundsMuted: (muted: boolean) => void;
+  onChangeSoundVolume: (volume: number) => void;
+}
+
+export function SettingsAudioSection({
+  soundsMuted,
+  soundVolume,
+  onToggleSoundsMuted,
+  onChangeSoundVolume,
+}: SettingsAudioSectionProps) {
+  return (
+    <div className="flex flex-col gap-[0.625rem]">
+      <div className={SETTINGS_PANEL_CLASS}>
+        <div className="flex items-center justify-between gap-[1rem]">
+          <span className="text-[0.9375rem]">Mute sound effects</span>
+          <ToggleSwitch
+            label="Mute sound effects"
+            checked={soundsMuted}
+            onChange={(value) => {
+              if (value) playUiSound("toggleOff");
+              onToggleSoundsMuted(value);
+              if (!value) playUiSound("toggleOn");
+            }}
+          />
+        </div>
+      </div>
+
+      <label className={`${SETTINGS_PANEL_CLASS} flex flex-col gap-[0.625rem]`}>
+        <span className="flex items-center justify-between text-[0.9375rem]">
+          <span>Sound effects volume</span>
+          <span className="text-[0.8125rem] text-[var(--wb-text-muted)]">
+            {soundVolume}%
+          </span>
+        </span>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value={soundVolume}
+          aria-label="Sound effects volume"
+          disabled={soundsMuted}
+          onChange={(event) =>
+            onChangeSoundVolume(Number(event.currentTarget.value))
+          }
+          className="h-[0.375rem] w-full cursor-pointer accent-[var(--wb-accent)] disabled:cursor-default disabled:opacity-50"
+        />
+      </label>
+    </div>
+  );
+}

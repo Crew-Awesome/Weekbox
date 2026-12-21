@@ -2,7 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { BrowseMobileToolbar } from "features/browse/BrowseMobileToolbar";
 import { BrowseView } from "features/browse/BrowseView";
 import { DiscoveryView } from "features/browse/DiscoveryView";
-import { ModDetailsView } from "features/browse/ModDetailsView";
+import { ModDetailsView } from "features/browse/mod-details/ModDetailsView";
 import { useBrowseState } from "features/browse/useBrowseState";
 import { EventsView } from "features/community/events/EventsView";
 import { NewsView } from "features/community/news/NewsView";

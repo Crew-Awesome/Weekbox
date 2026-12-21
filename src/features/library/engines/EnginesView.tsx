@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { enqueueDownload } from "core/native/downloads/downloadService";
-import { FilePicker } from "features/browse/ModDetailsView";
+import { FilePicker } from "features/browse/mod-details/FilePicker";
 import type { GameBananaModFile } from "core/native/gamebanana/modProfile";
 import { duplicateEngineInstance, getEngineFamilies, getEngineInstances, getEngineReleases, importEngineFolder, inspectEngineFolder, isEngineRunning, launchEngineInstance, openEngineInstanceFolder, renameEngineInstance, repairEngineInstance, setEngineInstanceIcon, stopEngineInstance, uninstallEngineInstance, type EngineAsset, type EngineFamily, type EngineInstance, type EngineRelease } from "core/native/engines/engineService";
 import { engineIcon } from "features/library/engines/engineIcons";
@@ -54,7 +54,7 @@ function ThemedChoice({ label, value, options, onChange }: { label: string; valu
 }
 
 function AddEngineDialog({ families, onClose, onInstalled }: { families: EngineFamily[]; onClose: () => void; onInstalled: () => void }) {
-  const [family, setFamily] = useState(families[0]);
+  const [family, setFamily] = useState<EngineFamily | undefined>(families[0]);
   const [releases, setReleases] = useState<EngineRelease[]>([]);
   const [pages, setPages] = useState<Record<string, number>>({});
   const [channelMore, setChannelMore] = useState<Record<string, boolean>>({});
@@ -68,6 +68,15 @@ function AddEngineDialog({ families, onClose, onInstalled }: { families: EngineF
   const [working, setWorking] = useState(false);
 
   useEffect(() => {
+    if (!family && families[0]) setFamily(families[0]);
+  }, [families, family]);
+
+  useEffect(() => {
+    if (!family) {
+      setLoading(false);
+      setReleases([]);
+      return;
+    }
     let live = true;
     setLoading(true); setError(null);
     setReleases([]); setPages({}); setChannelMore({}); setSelected(null); setAsset(null);
@@ -82,6 +91,7 @@ function AddEngineDialog({ families, onClose, onInstalled }: { families: EngineF
 
   const visible = useMemo(() => releases.filter((release) => `${release.version} ${release.title}`.toLowerCase().includes(search.toLowerCase())), [releases, search]);
   const loadMore = async () => {
+    if (!family) return;
     setMoreLoading(true); setError(null);
     try {
       const channels = family.channels.filter((channel) => channelMore[channel]);
@@ -94,7 +104,7 @@ function AddEngineDialog({ families, onClose, onInstalled }: { families: EngineF
     finally { setMoreLoading(false); }
   };
   const queueInstall = async (chosen: EngineAsset) => {
-    if (!selected) return;
+    if (!selected || !family) return;
     setWorking(true); setError(null);
     try {
       await enqueueDownload({ kind: "engine", name: `${family.name} ${selected.version}`, url: chosen.url, artwork: engineBanner(family.id), fileName: chosen.name, expectedSize: chosen.size || undefined, expectedSizeIsEstimate: chosen.sizeIsEstimate, engine: { familyId: family.id, familyName: family.name, instanceName: family.name, version: selected.version, icon: family.icon, releaseNotesUrl: selected.notesUrl, itchGameUrl: chosen.itchGameUrl, itchUploadId: chosen.itchUploadId } });
@@ -108,8 +118,14 @@ function AddEngineDialog({ families, onClose, onInstalled }: { families: EngineF
       <header className="flex items-center gap-[1rem] px-[1rem] py-[0.875rem]"><h2 id="add-engine-title" className="font-[var(--wb-font-primary)] text-[1.15rem] uppercase">Add engine</h2></header>
       <div className="grid min-h-0 flex-1 grid-cols-1 sm:grid-cols-[13rem_minmax(0,1fr)]">
         <aside className="wb-mobile-hide-y-scrollbar flex min-h-0 flex-row gap-[0.25rem] overflow-x-auto bg-[var(--wb-bg-surface)] p-[0.5rem] sm:flex-col sm:overflow-y-auto" aria-label="Engine families">
-          {families.map((item) => <button type="button" key={item.id} onClick={() => setFamily(item)} className={`flex min-w-[9rem] items-center gap-[0.625rem] rounded-[0.375rem] px-[0.625rem] py-[0.5rem] text-left text-[0.8125rem] transition-colors sm:min-w-0 ${family.id === item.id ? "bg-[var(--wb-bg-surface-active)] text-[var(--wb-accent)]" : "text-[var(--wb-text-primary)] hover:bg-[var(--wb-bg-surface-hover)]"}`}><Icon src={engineIcon(item.id)} name={item.name} size="h-7 w-7" /><span className="truncate">{item.name}</span></button>)}
+          {families.map((item) => <button type="button" key={item.id} onClick={() => setFamily(item)} className={`flex min-w-[9rem] items-center gap-[0.625rem] rounded-[0.375rem] px-[0.625rem] py-[0.5rem] text-left text-[0.8125rem] transition-colors sm:min-w-0 ${family?.id === item.id ? "bg-[var(--wb-bg-surface-active)] text-[var(--wb-accent)]" : "text-[var(--wb-text-primary)] hover:bg-[var(--wb-bg-surface-hover)]"}`}><Icon src={engineIcon(item.id)} name={item.name} size="h-7 w-7" /><span className="truncate">{item.name}</span></button>)}
         </aside>
+        {!family ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-[0.75rem] p-[1.5rem] text-center">
+            <p className="text-[0.875rem] text-[var(--wb-text-muted)]">No engine families are available in web mode.</p>
+            <button type="button" onClick={onClose} className={buttonClass(true)}>Close</button>
+          </div>
+        ) : (
         <div className="flex min-h-0 flex-col gap-[0.75rem] overflow-hidden p-[clamp(0.75rem,2vw,1.25rem)]">
           <div className="flex items-center gap-[0.75rem]"><Icon src={engineIcon(family.id)} name={family.name} size="h-11 w-11" /><div className="min-w-0"><h3 className="font-[var(--wb-font-primary)] text-[1.125rem] uppercase">{family.name}</h3>{family.id === "vslice" && family.sourceUrl && <button type="button" onClick={() => void openUrl(family.sourceUrl!).catch((reason: unknown) => setError(String(reason)))} className="mt-[0.125rem] text-[0.6875rem] text-[var(--wb-accent)]">Official itch.io downloads</button>}</div></div>
           <label className="flex flex-col gap-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]"><span className="sr-only">Search versions</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search versions" className="min-w-[8rem] rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.625rem] py-[0.5rem] text-[0.8125rem] text-[var(--wb-text-primary)] outline-none focus:ring-1 focus:ring-[var(--wb-accent)]" /></label>
@@ -135,8 +151,9 @@ function AddEngineDialog({ families, onClose, onInstalled }: { families: EngineF
           {selected && asset && <p className="truncate rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.625rem] py-[0.375rem] text-[0.75rem] text-[var(--wb-text-muted)]">{asset.name} · {asset.sizeIsEstimate ? "about " : ""}{formatSize(asset.size)}{asset.sizeIsEstimate ? " estimated" : ""}</p>}
           <footer className="mt-auto flex justify-end gap-[0.5rem]"><button type="button" onClick={onClose} className={buttonClass(true)}>Cancel</button><button type="button" disabled={!selected || working} onClick={() => { if (selected && selected.assets.length > 1 && !asset) setAssetPickerOpen(true); else if (asset) void queueInstall(asset); }} className={`${buttonClass()} disabled:cursor-not-allowed disabled:opacity-50`}>{working ? "Adding to Downloads…" : selected && selected.assets.length > 1 && !asset ? "Choose file" : "Install"}</button></footer>
         </div>
+        )}
       </div>
-      {assetPickerOpen && selected && <FilePicker files={selected.assets.map((item, index): GameBananaModFile => ({ id: index + 1, name: item.name, version: selected.version, size: item.size, downloadUrl: item.url }))} sources={[]} modName={`${family.name} ${selected.version}`} artwork={engineBanner(family.id)} title="Choose an engine file" actionLabel="Install engine" providerIcon={engineIcon(family.icon)} onClose={() => setAssetPickerOpen(false)} onSelectFile={(file) => queueInstall(selected.assets[file.id - 1])} />}
+      {assetPickerOpen && selected && family && <FilePicker files={selected.assets.map((item, index): GameBananaModFile => ({ id: index + 1, name: item.name, version: selected.version, size: item.size, downloadUrl: item.url }))} sources={[]} modName={`${family.name} ${selected.version}`} artwork={engineBanner(family.id)} title="Choose an engine file" actionLabel="Install engine" providerIcon={engineIcon(family.icon)} onClose={() => setAssetPickerOpen(false)} onSelectFile={(file) => queueInstall(selected.assets[file.id - 1])} />}
     </section>
   </div>;
 }

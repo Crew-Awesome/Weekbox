@@ -36,16 +36,20 @@ export function MobileSidebar({
 
   useEffect(() => {
     let frame = 0;
+    let frame2 = 0;
     let timeout = 0;
     if (open) {
       setMounted(true);
-      frame = window.requestAnimationFrame(() => setShown(true));
+      frame = window.requestAnimationFrame(() => {
+        frame2 = window.requestAnimationFrame(() => setShown(true));
+      });
     } else {
       setShown(false);
-      timeout = window.setTimeout(() => setMounted(false), 260);
+      timeout = window.setTimeout(() => setMounted(false), 320);
     }
     return () => {
       window.cancelAnimationFrame(frame);
+      window.cancelAnimationFrame(frame2);
       window.clearTimeout(timeout);
     };
   }, [open]);
