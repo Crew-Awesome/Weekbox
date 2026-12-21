@@ -19,7 +19,7 @@ export function useInfiniteRowScroll(items: CarouselCardItem[]) {
     cardWidth: 0,
     visibleCount: 1,
     gapPx: 14,
-    repeatCount: 5,
+    repeatCount: 3,
   });
 
   const repeatedItems = useMemo(() => {
@@ -51,7 +51,7 @@ export function useInfiniteRowScroll(items: CarouselCardItem[]) {
     );
     const cardWidth =
       (containerWidth - gapPx * (visibleCount - 1)) / visibleCount;
-    const repeatCount = Math.max(5, Math.ceil((visibleCount * 3) / items.length));
+    const repeatCount = Math.max(3, Math.ceil((visibleCount * 2) / items.length));
 
     setLayout({ cardWidth, visibleCount, gapPx, repeatCount });
 

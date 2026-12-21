@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { CarouselCardItem } from "core/types/carousel";
 import { CreatorAvatar } from "components/atoms/CreatorAvatar";
 
@@ -10,7 +10,7 @@ interface MediaCardProps {
   onSelect?: (item: CarouselCardItem) => void;
 }
 
-export function MediaCard({
+export const MediaCard = memo(function MediaCard({
   item,
   widthPx,
   layout = "row",
@@ -19,42 +19,28 @@ export function MediaCard({
 }: MediaCardProps) {
   const titleViewportRef = useRef<HTMLSpanElement | null>(null);
   const titleTextRef = useRef<HTMLSpanElement | null>(null);
-  const [titleOverflow, setTitleOverflow] = useState(0);
   const [titleHovered, setTitleHovered] = useState(false);
 
   useEffect(() => {
     const viewport = titleViewportRef.current;
     const text = titleTextRef.current;
-    if (!viewport || !text) return;
-
-    const measureOverflow = () => {
-      const textWidth = Math.max(text.scrollWidth, text.getBoundingClientRect().width);
-      const overflow = Math.ceil(textWidth - viewport.clientWidth);
-      setTitleOverflow((current) => (current === overflow ? current : overflow));
-    };
-
-    measureOverflow();
-    const observer = new ResizeObserver(measureOverflow);
-    observer.observe(viewport);
-    observer.observe(text);
-    return () => observer.disconnect();
-  }, [item.title]);
-
-  useEffect(() => {
-    const text = titleTextRef.current;
     if (
       !titleHovered ||
-      titleOverflow <= 0 ||
+      !viewport ||
       !text ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       return;
     }
 
+    const textWidth = Math.max(text.scrollWidth, text.getBoundingClientRect().width);
+    const overflow = Math.ceil(textWidth - viewport.clientWidth);
+    if (overflow <= 0) return;
+
     const animation = text.animate(
       [
         { transform: "translateX(0)" },
-        { transform: `translateX(-${titleOverflow}px)` },
+        { transform: `translateX(-${overflow}px)` },
       ],
       {
         duration: 3500,
@@ -65,7 +51,7 @@ export function MediaCard({
     );
 
     return () => animation.cancel();
-  }, [titleHovered, titleOverflow]);
+  }, [titleHovered, item.title]);
 
   return (
     <button
@@ -86,6 +72,8 @@ export function MediaCard({
         <img
           src={item.image}
           alt=""
+          loading="lazy"
+          decoding="async"
           draggable={false}
           aria-hidden="true"
           className="block w-full h-full object-cover pointer-events-none"
@@ -124,4 +112,4 @@ export function MediaCard({
       </div>
     </button>
   );
-}
+});

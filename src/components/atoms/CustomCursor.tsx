@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import cursorCell from "assets/img/cursor/cursor-cell.png";
 import cursorCross from "assets/img/cursor/cursor-cross.png";
 import cursorCrosshair from "assets/img/cursor/cursor-crosshair.png";
@@ -12,7 +13,6 @@ import cursorText from "assets/img/cursor/cursor-text.png";
 import cursorZoomIn from "assets/img/cursor/cursor-zoom-in.png";
 import cursorZoomOut from "assets/img/cursor/cursor-zoom-out.png";
 import type { CursorKind } from "core/types/cursor";
-import { useCustomCursor } from "features/cursor/useCustomCursor";
 
 const CURSOR_IMAGES: Record<CursorKind, string> = {
   default: cursorDefault,
@@ -30,19 +30,120 @@ const CURSOR_IMAGES: Record<CursorKind, string> = {
   eraser: cursorEraser,
 };
 
-export function CustomCursor() {
-  const { x, y, visible, kind } = useCustomCursor();
+const VALID_CURSORS = new Set<CursorKind>([
+  "default",
+  "pointer",
+  "text",
+  "text-vertical",
+  "grabbing",
+  "crosshair",
+  "cell",
+  "zoom-in",
+  "zoom-out",
+  "hourglass",
+  "scroll",
+  "cross",
+  "eraser",
+]);
 
-  if (!visible) return null;
+function resolveCursorKind(target: EventTarget | null): CursorKind {
+  if (!(target instanceof Element)) return "default";
+
+  const explicit = target.closest("[data-cursor]")?.getAttribute("data-cursor");
+  if (explicit && VALID_CURSORS.has(explicit as CursorKind)) {
+    return explicit as CursorKind;
+  }
+
+  if (target.closest(":disabled, [aria-disabled='true']")) {
+    return "cross";
+  }
+
+  if (target.closest("input, textarea, [contenteditable='true']")) {
+    return "text";
+  }
+
+  if (
+    target.closest(
+      "button, a, [role='button'], [role='menuitem'], summary, select, label[for]",
+    )
+  ) {
+    return "pointer";
+  }
+
+  return "default";
+}
+
+export function CustomCursor() {
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const posRef = useRef({ x: 0, y: 0 });
+  const visibleRef = useRef(false);
+  const kindRef = useRef<CursorKind>("default");
+  const frameRef = useRef(0);
+
+  useEffect(() => {
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+    if (!finePointer.matches) return;
+
+    const flush = () => {
+      frameRef.current = 0;
+      const el = imgRef.current;
+      if (!el) return;
+      el.style.transform = `translate3d(${posRef.current.x}px, ${posRef.current.y}px, 0)`;
+      el.style.opacity = visibleRef.current ? "1" : "0";
+      const nextSrc = CURSOR_IMAGES[kindRef.current];
+      if (el.getAttribute("src") !== nextSrc) {
+        el.src = nextSrc;
+      }
+    };
+
+    const scheduleFlush = () => {
+      if (!frameRef.current) {
+        frameRef.current = window.requestAnimationFrame(flush);
+      }
+    };
+
+    const handleMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      posRef.current.x = event.clientX;
+      posRef.current.y = event.clientY;
+      visibleRef.current = true;
+      kindRef.current = resolveCursorKind(event.target);
+      scheduleFlush();
+    };
+
+    const handleLeave = () => {
+      if (!visibleRef.current) return;
+      visibleRef.current = false;
+      scheduleFlush();
+    };
+
+    const handlePointerOver = (event: PointerEvent) => {
+      if (event.target instanceof HTMLIFrameElement) handleLeave();
+    };
+
+    window.addEventListener("pointermove", handleMove, { passive: true });
+    window.addEventListener("pointerover", handlePointerOver, { passive: true });
+    document.addEventListener("mouseleave", handleLeave);
+    window.addEventListener("blur", handleLeave);
+
+    return () => {
+      if (frameRef.current) window.cancelAnimationFrame(frameRef.current);
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerover", handlePointerOver);
+      document.removeEventListener("mouseleave", handleLeave);
+      window.removeEventListener("blur", handleLeave);
+    };
+  }, []);
 
   return (
     <img
-      src={CURSOR_IMAGES[kind]}
+      ref={imgRef}
+      src={CURSOR_IMAGES.default}
       alt=""
       draggable={false}
       aria-hidden="true"
-      className="fixed top-0 left-0 z-[9999] w-6 h-6 object-contain pointer-events-none select-none"
-      style={{ transform: `translate3d(${x}px, ${y}px, 0)` }}
+      className="fixed top-0 left-0 z-[9999] w-6 h-6 object-contain pointer-events-none select-none will-change-transform"
+      style={{ opacity: 0, transform: "translate3d(0, 0, 0)" }}
     />
   );
 }

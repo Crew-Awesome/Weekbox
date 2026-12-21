@@ -1,23 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 
-interface ScrollMetrics {
-  clientHeight: number;
-  scrollHeight: number;
-  scrollTop: number;
-}
-
 interface CustomScrollAreaProps {
   children: ReactNode;
   viewportClassName?: string;
   onViewportReady?: (viewport: HTMLDivElement | null) => void;
 }
-
-const INITIAL_METRICS: ScrollMetrics = {
-  clientHeight: 0,
-  scrollHeight: 0,
-  scrollTop: 0,
-};
 
 export function CustomScrollArea({
   children,
@@ -25,9 +13,19 @@ export function CustomScrollArea({
   onViewportReady,
 }: CustomScrollAreaProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const thumbRef = useRef<HTMLDivElement | null>(null);
   const dragStart = useRef<{ y: number; scrollTop: number } | null>(null);
+  const metricsRef = useRef({
+    clientHeight: 0,
+    scrollHeight: 0,
+    thumbHeight: 0,
+    thumbTravel: 0,
+    scrollTravel: 1,
+  });
+  const frameRef = useRef(0);
   const viewportId = useId();
-  const [metrics, setMetrics] = useState(INITIAL_METRICS);
+  const [hasOverflow, setHasOverflow] = useState(false);
+
   const assignViewportRef = useCallback(
     (viewport: HTMLDivElement | null) => {
       viewportRef.current = viewport;
@@ -36,51 +34,83 @@ export function CustomScrollArea({
     [onViewportReady],
   );
 
+  const syncThumb = useCallback(() => {
+    frameRef.current = 0;
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    const clientHeight = viewport.clientHeight;
+    const scrollHeight = viewport.scrollHeight;
+    const overflow = scrollHeight > clientHeight;
+    const thumbHeight = overflow
+      ? Math.min(
+          clientHeight,
+          Math.max(36, (clientHeight * clientHeight) / scrollHeight),
+        )
+      : clientHeight;
+    const thumbTravel = Math.max(0, clientHeight - thumbHeight);
+    const scrollTravel = Math.max(1, scrollHeight - clientHeight);
+    const thumbTop = (viewport.scrollTop / scrollTravel) * thumbTravel;
+
+    metricsRef.current = {
+      clientHeight,
+      scrollHeight,
+      thumbHeight,
+      thumbTravel,
+      scrollTravel,
+    };
+
+    setHasOverflow((prev) => (prev === overflow ? prev : overflow));
+
+    const thumb = thumbRef.current;
+    if (thumb) {
+      thumb.style.height = `${thumbHeight}px`;
+      thumb.style.transform = `translate3d(-50%, ${thumbTop}px, 0)`;
+      thumb.setAttribute(
+        "aria-valuenow",
+        String(Math.round((viewport.scrollTop / scrollTravel) * 100)),
+      );
+    }
+  }, []);
+
+  const scheduleSync = useCallback(() => {
+    if (!frameRef.current) {
+      frameRef.current = window.requestAnimationFrame(syncThumb);
+    }
+  }, [syncThumb]);
+
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
 
-    const updateMetrics = () => {
-      setMetrics({
-        clientHeight: viewport.clientHeight,
-        scrollHeight: viewport.scrollHeight,
-        scrollTop: viewport.scrollTop,
-      });
-    };
-
-    updateMetrics();
-    viewport.addEventListener("scroll", updateMetrics, { passive: true });
-    const observer = new ResizeObserver(updateMetrics);
+    syncThumb();
+    viewport.addEventListener("scroll", scheduleSync, { passive: true });
+    const observer = new ResizeObserver(scheduleSync);
     observer.observe(viewport);
     if (viewport.firstElementChild) observer.observe(viewport.firstElementChild);
 
     return () => {
-      viewport.removeEventListener("scroll", updateMetrics);
+      if (frameRef.current) window.cancelAnimationFrame(frameRef.current);
+      viewport.removeEventListener("scroll", scheduleSync);
       observer.disconnect();
     };
-  }, []);
+  }, [syncThumb, scheduleSync]);
 
-  const hasOverflow = metrics.scrollHeight > metrics.clientHeight;
-  const trackHeight = metrics.clientHeight;
-  const thumbHeight = hasOverflow
-    ? Math.min(
-        trackHeight,
-        Math.max(36, (trackHeight * trackHeight) / metrics.scrollHeight),
-      )
-    : trackHeight;
-  const thumbTravel = Math.max(0, trackHeight - thumbHeight);
-  const scrollTravel = Math.max(1, metrics.scrollHeight - metrics.clientHeight);
-  const thumbTop = (metrics.scrollTop / scrollTravel) * thumbTravel;
-  const scrollPercent = Math.round((metrics.scrollTop / scrollTravel) * 100);
+  useEffect(() => {
+    if (hasOverflow) syncThumb();
+  }, [hasOverflow, syncThumb]);
 
   const handleThumbPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    dragStart.current = { y: event.clientY, scrollTop: metrics.scrollTop };
+    dragStart.current = { y: event.clientY, scrollTop: viewport.scrollTop };
   };
 
   const handleThumbPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!dragStart.current || !viewportRef.current) return;
+    const { scrollTravel, thumbTravel } = metricsRef.current;
     const delta = event.clientY - dragStart.current.y;
     const ratio = scrollTravel / Math.max(1, thumbTravel);
     viewportRef.current.scrollTop = dragStart.current.scrollTop + delta * ratio;
@@ -88,8 +118,9 @@ export function CustomScrollArea({
 
   const handleTrackPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget || !viewportRef.current) return;
+    const { thumbHeight, thumbTravel, scrollTravel } = metricsRef.current;
     const track = event.currentTarget.getBoundingClientRect();
-    const ratio = (event.clientY - track.top - thumbHeight / 2) / thumbTravel;
+    const ratio = (event.clientY - track.top - thumbHeight / 2) / Math.max(1, thumbTravel);
     viewportRef.current.scrollTop = Math.max(0, Math.min(1, ratio)) * scrollTravel;
   };
 
@@ -124,16 +155,17 @@ export function CustomScrollArea({
           onPointerDown={handleTrackPointerDown}
         >
           <div
+            ref={thumbRef}
             role="scrollbar"
             aria-label="Page scroll"
             aria-controls={viewportId}
             aria-orientation="vertical"
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={scrollPercent}
+            aria-valuenow={0}
             tabIndex={0}
-            className="absolute left-1/2 w-[0.5rem] -translate-x-1/2 rounded-full bg-[var(--wb-bg-control-hover)] transition-colors duration-150 hover:bg-[var(--wb-accent)] focus-visible:bg-[var(--wb-accent)]"
-            style={{ height: `${thumbHeight}px`, top: `${thumbTop}px` }}
+            className="absolute top-0 left-1/2 w-[0.5rem] rounded-full bg-[var(--wb-bg-control-hover)] transition-colors duration-150 hover:bg-[var(--wb-accent)] focus-visible:bg-[var(--wb-accent)] will-change-transform"
+            style={{ transform: "translate3d(-50%, 0, 0)" }}
             onPointerDown={handleThumbPointerDown}
             onPointerMove={handleThumbPointerMove}
             onPointerUp={() => {
