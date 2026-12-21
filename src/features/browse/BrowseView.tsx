@@ -32,18 +32,19 @@ export function BrowseView({
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const categoryId = selectedFilter ? Number(selectedFilter) : null;
   const browseFilterOptions = buildBrowseFilterOptions(sort);
-  const {
-    items,
-    loading,
-    loadingMore,
-    error,
-    hasMore,
-    loadMore,
-  } = useGameBananaMods(sort, categoryId, query);
+  const { items, loading, loadingMore, error, hasMore, loadMore } =
+    useGameBananaMods(sort, categoryId, query);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
-    if (!scrollRoot || !sentinel || !hasMore || loading || loadingMore || error) {
+    if (
+      !scrollRoot ||
+      !sentinel ||
+      !hasMore ||
+      loading ||
+      loadingMore ||
+      error
+    ) {
       return;
     }
 
@@ -63,7 +64,10 @@ export function BrowseView({
   );
 
   return (
-    <section className="flex min-h-0 w-full flex-1" aria-label="Browse all mods">
+    <section
+      className="flex min-h-0 w-full flex-1"
+      aria-label="Browse all mods"
+    >
       <CustomScrollArea onViewportReady={setScrollRoot}>
         <div className="mx-auto flex min-h-full w-full max-w-[100rem] flex-col items-center gap-[1.5rem] p-[clamp(1rem,2.5vw,1.75rem)] text-center">
           {!isMobile && (
@@ -128,10 +132,7 @@ export function BrowseView({
                   </button>
                 </div>
               ) : hasMore ? (
-                <div
-                  ref={sentinelRef}
-                  className="min-h-[1rem] w-full"
-                >
+                <div ref={sentinelRef} className="min-h-[1rem] w-full">
                   <span className="sr-only" role="status" aria-live="polite">
                     {loadingMore ? "Loading more mods..." : ""}
                   </span>

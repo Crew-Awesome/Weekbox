@@ -66,12 +66,7 @@ export function LibraryModCard({
       className={`group relative w-full ${menuOpen ? "z-30" : ""}`}
     >
       <div className="relative isolate aspect-video w-full overflow-hidden rounded-[0.5rem]">
-        <MediaCard
-          item={item}
-          layout="grid"
-          fill
-          onSelect={() => undefined}
-        />
+        <MediaCard item={item} layout="grid" fill onSelect={() => undefined} />
         <div
           className={`pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[0.5rem] bg-black/25 shadow-none drop-shadow-none transition-opacity duration-200 ${item.running ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}
           aria-hidden="true"
@@ -85,11 +80,19 @@ export function LibraryModCard({
           className={`pointer-events-auto absolute left-1/2 top-1/2 z-20 grid h-[3rem] w-[3rem] -translate-x-1/2 -translate-y-1/2 place-items-center border-0 bg-transparent p-0 shadow-none drop-shadow-none outline-none ring-0 transition-opacity duration-200 focus-visible:opacity-100 disabled:cursor-not-allowed disabled:opacity-35 ${item.running ? "text-[var(--wb-accent)] opacity-100" : "text-white opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}
         >
           {item.running ? (
-            <svg viewBox="0 0 24 24" className="h-[1.125rem] w-[1.125rem] fill-current" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              className="h-[1.125rem] w-[1.125rem] fill-current"
+              aria-hidden="true"
+            >
               <rect x="4" y="4" width="16" height="16" />
             </svg>
           ) : (
-            <svg viewBox="0 0 24 24" className="h-[1.5rem] w-[1.5rem] fill-current" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              className="h-[1.5rem] w-[1.5rem] fill-current"
+              aria-hidden="true"
+            >
               <path d="M6 3.8a1 1 0 0 1 1.52-.85l13 8.2a1 1 0 0 1 0 1.7l-13 8.2A1 1 0 0 1 6 20.2z" />
             </svg>
           )}
@@ -148,7 +151,9 @@ export function LibraryModCard({
               aria-haspopup="menu"
               aria-expanded={collectionsOpen}
               className={`${menuItemClass} ${
-                collectionsOpen ? "bg-[var(--wb-bg-surface)] text-[var(--wb-accent)]" : ""
+                collectionsOpen
+                  ? "bg-[var(--wb-bg-surface)] text-[var(--wb-accent)]"
+                  : ""
               }`}
               onClick={() => setCollectionsOpen((open) => !open)}
             >
@@ -215,7 +220,19 @@ export function LibraryModCard({
           >
             Open folder
           </button>
-          {item.missing && <button type="button" role="menuitem" className={menuItemClass} onClick={() => { onLocate?.(); closeMenu(); }}>Locate installation</button>}
+          {item.missing && (
+            <button
+              type="button"
+              role="menuitem"
+              className={menuItemClass}
+              onClick={() => {
+                onLocate?.();
+                closeMenu();
+              }}
+            >
+              Locate installation
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

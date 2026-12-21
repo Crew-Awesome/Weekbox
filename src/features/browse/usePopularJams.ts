@@ -6,13 +6,15 @@ const FALLBACK_JAMS: CarouselCardItem[] = [
   {
     id: "251",
     title: "Funkin' Fanon Mod Jam",
-    image: "https://images.gamebanana.com/img/ss/jams/sgi_sd_image_6b1dc30826557.webp",
+    image:
+      "https://images.gamebanana.com/img/ss/jams/sgi_sd_image_6b1dc30826557.webp",
     url: "https://gamebanana.com/jams/entries/251",
   },
   {
     id: "239",
     title: "Codename Mod Jam: Horror Bait 'n Switch",
-    image: "https://images.gamebanana.com/img/ss/jams/sgi_sd_image_6ab7aa521ca7e.webp",
+    image:
+      "https://images.gamebanana.com/img/ss/jams/sgi_sd_image_6ab7aa521ca7e.webp",
     url: "https://gamebanana.com/jams/entries/239",
   },
 ];

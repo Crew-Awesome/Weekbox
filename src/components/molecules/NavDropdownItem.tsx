@@ -1,4 +1,8 @@
-import type { NavPageId, NavPageSpec, NavSubItemId } from "core/types/navigation";
+import type {
+  NavPageId,
+  NavPageSpec,
+  NavSubItemId,
+} from "core/types/navigation";
 import { NavMenuItem } from "components/atoms/NavMenuItem";
 
 interface NavDropdownItemProps {

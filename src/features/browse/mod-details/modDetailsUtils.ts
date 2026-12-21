@@ -9,7 +9,10 @@ export type GalleryItem =
 export const GALLERY_OFFSETS = [-2, -1, 0, 1, 2] as const;
 export type GalleryOffset = (typeof GALLERY_OFFSETS)[number];
 
-export function galleryOffsetClass(offset: GalleryOffset, isMobile: boolean): string {
+export function galleryOffsetClass(
+  offset: GalleryOffset,
+  isMobile: boolean,
+): string {
   if (isMobile) {
     const mobileClasses: Record<GalleryOffset, string> = {
       [-2]: "left-[-6%] z-0 w-[12%] h-[82%] opacity-0 pointer-events-none",
@@ -125,7 +128,9 @@ export function youtubeVideoId(url: string): string | undefined {
       return parsed.searchParams.get("v") ?? undefined;
     }
     const parts = parsed.pathname.split("/").filter(Boolean);
-    return ["embed", "shorts", "live"].includes(parts[0]) ? parts[1] : undefined;
+    return ["embed", "shorts", "live"].includes(parts[0])
+      ? parts[1]
+      : undefined;
   } catch {
     return undefined;
   }
@@ -156,8 +161,10 @@ export function inferEngineFamilyId(categoryName: string): string | undefined {
   if (category.includes("psych online")) return "psychonline";
   if (category.includes("psych")) return "psych";
   if (category.includes("codename")) return "codename";
-  if (category.includes("p-slice") || category.includes("pslice")) return "pslice";
+  if (category.includes("p-slice") || category.includes("pslice"))
+    return "pslice";
   if (category.includes("fps plus")) return "fpsplus";
-  if (category.includes("base game") || category.includes("vanilla")) return "vslice";
+  if (category.includes("base game") || category.includes("vanilla"))
+    return "vslice";
   return undefined;
 }

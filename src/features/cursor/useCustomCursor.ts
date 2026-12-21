@@ -76,7 +76,9 @@ export function useCustomCursor(): CursorState {
     };
 
     window.addEventListener("pointermove", handleMove, { passive: true });
-    window.addEventListener("pointerover", handlePointerOver, { passive: true });
+    window.addEventListener("pointerover", handlePointerOver, {
+      passive: true,
+    });
     document.addEventListener("mouseleave", handleLeave);
     window.addEventListener("blur", handleLeave);
 

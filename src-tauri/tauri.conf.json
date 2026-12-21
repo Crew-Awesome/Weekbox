@@ -35,6 +35,8 @@
     "resources": {
       "../src/assets/bin/7z.exe": "archive/7z.exe",
       "../src/assets/bin/7z.dll": "archive/7z.dll",
+      "../src/assets/bin/7za.exe": "archive/7za.exe",
+      "../src/assets/bin/7za.dll": "archive/7za.dll",
       "../src/assets/bin/7za-linux": "archive/7za-linux",
       "../src/assets/bin/7za-mac": "archive/7za-mac"
     },

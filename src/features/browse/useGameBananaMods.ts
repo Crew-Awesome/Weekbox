@@ -72,7 +72,8 @@ export function useGameBananaMods(
       loadingMore ||
       loadingMoreRef.current ||
       page * PAGE_SIZE >= totalCount
-    ) return;
+    )
+      return;
     const currentRequest = requestId.current;
     const nextPage = page + 1;
     loadingMoreRef.current = true;
@@ -109,7 +110,15 @@ export function useGameBananaMods(
         setLoadingMore(false);
       }
     }
-  }, [categoryId, debouncedQuery, loading, loadingMore, page, sort, totalCount]);
+  }, [
+    categoryId,
+    debouncedQuery,
+    loading,
+    loadingMore,
+    page,
+    sort,
+    totalCount,
+  ]);
 
   return {
     items,

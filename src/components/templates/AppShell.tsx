@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import type { AppRouteId, NavPageId, NavSubItemId } from "core/types/navigation";
+import type {
+  AppRouteId,
+  NavPageId,
+  NavSubItemId,
+} from "core/types/navigation";
 import { playUiSound } from "core/audio/uiSound";
 import { useIsMobile } from "features/display/useIsMobile";
 import { useCharacterTheme } from "features/theme/useCharacterTheme";

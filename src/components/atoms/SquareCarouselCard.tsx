@@ -9,7 +9,10 @@ interface SquareCarouselCardProps {
   onSelect?: () => void;
 }
 
-function getOffsetClass(offset: -2 | -1 | 0 | 1 | 2, isMobile: boolean): string {
+function getOffsetClass(
+  offset: -2 | -1 | 0 | 1 | 2,
+  isMobile: boolean,
+): string {
   if (isMobile) {
     const mobileClasses: Record<-2 | -1 | 0 | 1 | 2, string> = {
       [-2]: "left-[-6%] z-0 w-[12%] h-[82%] opacity-0 pointer-events-none",
@@ -52,9 +55,14 @@ export function SquareCarouselCard({
     }
 
     const measureOverflow = () => {
-      const textWidth = Math.max(text.scrollWidth, text.getBoundingClientRect().width);
+      const textWidth = Math.max(
+        text.scrollWidth,
+        text.getBoundingClientRect().width,
+      );
       const overflow = Math.ceil(textWidth - viewport.clientWidth);
-      setTitleOverflow((current) => (current === overflow ? current : overflow));
+      setTitleOverflow((current) =>
+        current === overflow ? current : overflow,
+      );
     };
 
     measureOverflow();

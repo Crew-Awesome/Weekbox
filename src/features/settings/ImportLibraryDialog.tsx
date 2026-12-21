@@ -85,7 +85,9 @@ export function ImportLibraryDialog({
         )}
 
         {libraryPreview && (
-          <div className={`${SETTINGS_PANEL_CLASS} mt-[0.625rem] text-[0.75rem]`}>
+          <div
+            className={`${SETTINGS_PANEL_CLASS} mt-[0.625rem] text-[0.75rem]`}
+          >
             <p className="break-all">{cleanPath(libraryPreview.sourcePath)}</p>
             <p className="mt-[0.375rem] text-[var(--wb-text-muted)]">
               {libraryPreview.modsDetected} mods ·{" "}

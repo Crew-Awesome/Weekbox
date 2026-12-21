@@ -17,7 +17,11 @@ export function SquareCarousel({ items, onSelect }: SquareCarouselProps) {
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <CarouselTrack slots={slots} onStepToOffset={stepToOffset} onSelect={onSelect} />
+      <CarouselTrack
+        slots={slots}
+        onStepToOffset={stepToOffset}
+        onSelect={onSelect}
+      />
     </section>
   );
 }

@@ -87,7 +87,8 @@ export function CustomScrollArea({
     viewport.addEventListener("scroll", scheduleSync, { passive: true });
     const observer = new ResizeObserver(scheduleSync);
     observer.observe(viewport);
-    if (viewport.firstElementChild) observer.observe(viewport.firstElementChild);
+    if (viewport.firstElementChild)
+      observer.observe(viewport.firstElementChild);
 
     return () => {
       if (frameRef.current) window.cancelAnimationFrame(frameRef.current);
@@ -120,8 +121,10 @@ export function CustomScrollArea({
     if (event.target !== event.currentTarget || !viewportRef.current) return;
     const { thumbHeight, thumbTravel, scrollTravel } = metricsRef.current;
     const track = event.currentTarget.getBoundingClientRect();
-    const ratio = (event.clientY - track.top - thumbHeight / 2) / Math.max(1, thumbTravel);
-    viewportRef.current.scrollTop = Math.max(0, Math.min(1, ratio)) * scrollTravel;
+    const ratio =
+      (event.clientY - track.top - thumbHeight / 2) / Math.max(1, thumbTravel);
+    viewportRef.current.scrollTop =
+      Math.max(0, Math.min(1, ratio)) * scrollTravel;
   };
 
   const handleThumbKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {

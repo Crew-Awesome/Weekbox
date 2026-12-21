@@ -34,28 +34,39 @@ async function fetchPublicData<T>(path: string): Promise<T> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Events API returned ${response.status}`);
   const payload = (await response.json()) as { data?: T };
-  if (payload.data === undefined) throw new Error("Events API returned an invalid response");
+  if (payload.data === undefined)
+    throw new Error("Events API returned an invalid response");
   return payload.data;
 }
 
 export const eventsService = {
   getEvents(): Promise<WeekBoxEvent[]> {
     if (!isTauriRuntime()) return fetchPublicData<WeekBoxEvent[]>("/events");
-    return invoke<WeekBoxEvent[]>("get_public_events").catch((error: unknown) => {
-      const message = error instanceof Error ? error.message : String(error);
-      if (message.includes("get_public_events") && message.toLowerCase().includes("not found")) {
-        return fetchPublicData<WeekBoxEvent[]>("/events");
-      }
-      throw error;
-    });
+    return invoke<WeekBoxEvent[]>("get_public_events").catch(
+      (error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        if (
+          message.includes("get_public_events") &&
+          message.toLowerCase().includes("not found")
+        ) {
+          return fetchPublicData<WeekBoxEvent[]>("/events");
+        }
+        throw error;
+      },
+    );
   },
 
   getEventMods(eventId: string): Promise<WeekBoxEventMod[]> {
     const path = `/events/${encodeURIComponent(eventId)}/mods?includeHiddenSlots=true`;
     if (!isTauriRuntime()) return fetchPublicData<WeekBoxEventMod[]>(path);
-    return invoke<WeekBoxEventMod[]>("get_public_event_mods", { eventId }).catch((error: unknown) => {
+    return invoke<WeekBoxEventMod[]>("get_public_event_mods", {
+      eventId,
+    }).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
-      if (message.includes("get_public_event_mods") && message.toLowerCase().includes("not found")) {
+      if (
+        message.includes("get_public_event_mods") &&
+        message.toLowerCase().includes("not found")
+      ) {
         return fetchPublicData<WeekBoxEventMod[]>(path);
       }
       throw error;

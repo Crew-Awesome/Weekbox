@@ -11,7 +11,10 @@ import { DownloadsView } from "features/downloads/DownloadsView";
 import { useDownloadSounds } from "features/downloads/useDownloadSounds";
 import { EnginesView } from "features/library/engines/EnginesView";
 import { ModsView } from "features/library/mods/ModsView";
-import { ROUTE_PATHS, useAppNavigation } from "features/navigation/useAppNavigation";
+import {
+  ROUTE_PATHS,
+  useAppNavigation,
+} from "features/navigation/useAppNavigation";
 import { AppShell } from "components/templates/AppShell";
 
 function ModDetailsRoute({

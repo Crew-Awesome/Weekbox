@@ -2286,18 +2286,64 @@ fn archive_extension(request: &EnqueueDownloadRequest) -> &'static str {
 }
 
 fn find_archive_extractor(app: &AppHandle) -> Option<PathBuf> {
-    let file_name = if cfg!(target_os = "windows") {
-        "7z.exe"
+    let candidates: &[&str] = if cfg!(target_os = "windows") {
+        &["7z.exe", "7za.exe"]
     } else if cfg!(target_os = "macos") {
-        "7za-mac"
+        &["7za-mac", "7zz", "7z", "7za"]
     } else {
-        "7za-linux"
+        &["7za-linux", "7zz", "7z", "7za"]
     };
-    app.path()
-        .resource_dir()
-        .ok()
-        .map(|root| root.join("archive").join(file_name))
-        .filter(|path| path.is_file())
+
+    let mut search_roots = Vec::new();
+    if let Ok(resource_dir) = app.path().resource_dir() {
+        search_roots.push(resource_dir.join("archive"));
+        search_roots.push(resource_dir.join("bin"));
+        search_roots.push(resource_dir);
+    }
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(exe_dir) = exe_path.parent() {
+            search_roots.push(exe_dir.join("archive"));
+            search_roots.push(exe_dir.join("resources").join("archive"));
+            search_roots.push(exe_dir.to_path_buf());
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        search_roots.push(cwd.join("src").join("assets").join("bin"));
+        search_roots.push(cwd.join("..").join("src").join("assets").join("bin"));
+    }
+
+    for root in search_roots {
+        for file_name in candidates {
+            let path = root.join(file_name);
+            if path.is_file() {
+                return Some(path);
+            }
+        }
+    }
+
+    if cfg!(target_os = "windows") {
+        for system_path in [
+            r"C:\Program Files\7-Zip\7z.exe",
+            r"C:\Program Files (x86)\7-Zip\7z.exe",
+        ] {
+            let path = PathBuf::from(system_path);
+            if path.is_file() {
+                return Some(path);
+            }
+        }
+    }
+
+    let path_var = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path_var) {
+        for file_name in candidates {
+            let path = dir.join(file_name);
+            if path.is_file() {
+                return Some(path);
+            }
+        }
+    }
+
+    None
 }
 
 pub async fn get_engine_builds(app: &AppHandle) -> Result<Vec<EngineBuild>, String> {

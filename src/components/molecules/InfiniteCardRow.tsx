@@ -11,8 +11,13 @@ interface InfiniteCardRowProps {
 }
 
 export function InfiniteCardRow({ items, onSelect }: InfiniteCardRowProps) {
-  const { trackRef, repeatedItems, cardWidth, handleScroll, scrollByDirection } =
-    useInfiniteRowScroll(items);
+  const {
+    trackRef,
+    repeatedItems,
+    cardWidth,
+    handleScroll,
+    scrollByDirection,
+  } = useInfiniteRowScroll(items);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
 

@@ -14,14 +14,20 @@ const emptySnapshot: DownloadSnapshot = {
 
 export function useDownloads() {
   const [snapshot, setSnapshot] = useState(emptySnapshot);
-  const [networkSamples, setNetworkSamples] = useState<number[]>(() => Array(36).fill(0));
-  const [diskSamples, setDiskSamples] = useState<number[]>(() => Array(36).fill(0));
+  const [networkSamples, setNetworkSamples] = useState<number[]>(() =>
+    Array(36).fill(0),
+  );
+  const [diskSamples, setDiskSamples] = useState<number[]>(() =>
+    Array(36).fill(0),
+  );
   const [error, setError] = useState<string | null>(null);
   const liveRates = useRef({ network: 0, disk: 0 });
 
   useEffect(() => {
     liveRates.current = {
-      network: snapshot.items.find((item) => item.status === "downloading")?.speedBytesPerSecond ?? 0,
+      network:
+        snapshot.items.find((item) => item.status === "downloading")
+          ?.speedBytesPerSecond ?? 0,
       disk: snapshot.diskBytesPerSecond,
     };
   }, [snapshot]);
@@ -31,17 +37,23 @@ export function useDownloads() {
     let unlisten: (() => void) | undefined;
     void listenForDownloadUpdates((next) => {
       if (active) setSnapshot(next);
-    }).then((stop) => {
-      if (active) unlisten = stop;
-      else stop();
-    }).catch((reason: unknown) => {
-      if (active) setError(reason instanceof Error ? reason.message : String(reason));
-    });
-    void getDownloadSnapshot().then((next) => {
-      if (active) setSnapshot(next);
-    }).catch((reason: unknown) => {
-      if (active) setError(reason instanceof Error ? reason.message : String(reason));
-    });
+    })
+      .then((stop) => {
+        if (active) unlisten = stop;
+        else stop();
+      })
+      .catch((reason: unknown) => {
+        if (active)
+          setError(reason instanceof Error ? reason.message : String(reason));
+      });
+    void getDownloadSnapshot()
+      .then((next) => {
+        if (active) setSnapshot(next);
+      })
+      .catch((reason: unknown) => {
+        if (active)
+          setError(reason instanceof Error ? reason.message : String(reason));
+      });
     return () => {
       active = false;
       unlisten?.();
@@ -50,8 +62,14 @@ export function useDownloads() {
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setNetworkSamples((samples) => [...samples.slice(1), liveRates.current.network]);
-      setDiskSamples((samples) => [...samples.slice(1), liveRates.current.disk]);
+      setNetworkSamples((samples) => [
+        ...samples.slice(1),
+        liveRates.current.network,
+      ]);
+      setDiskSamples((samples) => [
+        ...samples.slice(1),
+        liveRates.current.disk,
+      ]);
     }, 500);
     return () => window.clearInterval(timer);
   }, []);

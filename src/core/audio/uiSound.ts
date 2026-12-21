@@ -7,7 +7,17 @@ import refreshSound from "assets/audio/refresh.mp3";
 import downloadFinishSound from "assets/audio/downloadFinish.mp3";
 import downloadStartSound from "assets/audio/downloadStart.mp3";
 
-type UiSound = "open" | "close" | "toggleOn" | "toggleOff" | "error" | "trash" | "notification" | "refresh" | "downloadFinish" | "downloadStart";
+type UiSound =
+  | "open"
+  | "close"
+  | "toggleOn"
+  | "toggleOff"
+  | "error"
+  | "trash"
+  | "notification"
+  | "refresh"
+  | "downloadFinish"
+  | "downloadStart";
 const MUTE_STORAGE_KEY = "weekbox.ui-sounds-muted";
 const VOLUME_STORAGE_KEY = "weekbox.ui-sounds-volume";
 const activeSounds = new Map<string, HTMLAudioElement>();
@@ -24,7 +34,9 @@ const sounds: Record<Exclude<UiSound, "open" | "close">, string> = {
 
 function readVolume(): number {
   try {
-    const storedVolume = Number(window.localStorage.getItem(VOLUME_STORAGE_KEY));
+    const storedVolume = Number(
+      window.localStorage.getItem(VOLUME_STORAGE_KEY),
+    );
     return Number.isFinite(storedVolume)
       ? Math.max(0, Math.min(100, storedVolume)) / 100
       : 0.65;
@@ -35,14 +47,25 @@ function readVolume(): number {
 
 export function playUiSound(sound: UiSound) {
   if (typeof window === "undefined") return;
-  try { if (window.localStorage.getItem(MUTE_STORAGE_KEY) === "true") return; } catch { return; }
-  const key = sound === "open" ? "toggleOn" : sound === "close" ? "toggleOff" : sound;
+  try {
+    if (window.localStorage.getItem(MUTE_STORAGE_KEY) === "true") return;
+  } catch {
+    return;
+  }
+  const key =
+    sound === "open" ? "toggleOn" : sound === "close" ? "toggleOff" : sound;
   if (activeSounds.get(key)?.paused === false) return;
   if (activeSounds.size >= 3) return;
   const audio = new Audio(sounds[key]);
   audio.volume = readVolume();
   activeSounds.set(key, audio);
-  audio.addEventListener("ended", () => activeSounds.delete(key), { once: true });
-  audio.addEventListener("error", () => activeSounds.delete(key), { once: true });
-  void audio.play().catch(() => { if (activeSounds.get(key) === audio) activeSounds.delete(key); });
+  audio.addEventListener("ended", () => activeSounds.delete(key), {
+    once: true,
+  });
+  audio.addEventListener("error", () => activeSounds.delete(key), {
+    once: true,
+  });
+  void audio.play().catch(() => {
+    if (activeSounds.get(key) === audio) activeSounds.delete(key);
+  });
 }

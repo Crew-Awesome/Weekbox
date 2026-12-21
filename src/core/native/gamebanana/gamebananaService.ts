@@ -123,7 +123,9 @@ function mapDtoToCardItem(mod: FeaturedModDto): CarouselCardItem {
 }
 
 async function fetchFeaturedFromWeb(): Promise<CarouselCardItem[]> {
-  const response = await fetch("https://gamebanana.com/apiv11/Game/8694/TopSubs");
+  const response = await fetch(
+    "https://gamebanana.com/apiv11/Game/8694/TopSubs",
+  );
   if (!response.ok) return [];
 
   const records = (await response.json()) as GbTopSubRecord[];
@@ -154,7 +156,9 @@ async function fetchFeaturedFromWeb(): Promise<CarouselCardItem[]> {
   return items;
 }
 
-async function fetchPopularJamsFromWeb(page: number): Promise<GameBananaJamsPage> {
+async function fetchPopularJamsFromWeb(
+  page: number,
+): Promise<GameBananaJamsPage> {
   const params = new URLSearchParams({
     _nPerpage: "50",
     _nPage: String(Math.max(1, page)),
@@ -173,14 +177,16 @@ async function fetchPopularJamsFromWeb(page: number): Promise<GameBananaJamsPage
     const file =
       firstImg?._sFile530 || firstImg?._sFile220 || firstImg?._sFile || "";
     if (!base || !file) return [];
-    return [{
-      id: String(record._idRow),
-      title: record._sName?.trim() || "Untitled",
-      author: record._aSubmitter?._sName?.trim() || "Anonymous",
-      authorAvatar: record._aSubmitter?._sAvatarUrl || undefined,
-      image: `${base}/${file}`,
-      url: `https://gamebanana.com/jams/entries/${record._idRow}`,
-    }];
+    return [
+      {
+        id: String(record._idRow),
+        title: record._sName?.trim() || "Untitled",
+        author: record._aSubmitter?._sName?.trim() || "Anonymous",
+        authorAvatar: record._aSubmitter?._sAvatarUrl || undefined,
+        image: `${base}/${file}`,
+        url: `https://gamebanana.com/jams/entries/${record._idRow}`,
+      },
+    ];
   });
   return {
     jams,
@@ -188,7 +194,9 @@ async function fetchPopularJamsFromWeb(page: number): Promise<GameBananaJamsPage
   };
 }
 
-async function fetchJamDetailsFromWeb(jamId: number): Promise<GameBananaJamDetails> {
+async function fetchJamDetailsFromWeb(
+  jamId: number,
+): Promise<GameBananaJamDetails> {
   const response = await fetch(
     `https://gamebanana.com/apiv11/Jam/${jamId}/ProfilePage`,
   );
@@ -227,7 +235,8 @@ async function fetchJamEntriesFromWeb(
       title: record._sName?.trim() || "Untitled",
       author: record._aSubmitter?._sName?.trim() || "Anonymous",
       authorAvatar: record._aSubmitter?._sAvatarUrl || undefined,
-      image: base && file ? `${base}/${file}` : "/src/assets/img/placeholder.jpg",
+      image:
+        base && file ? `${base}/${file}` : "/src/assets/img/placeholder.jpg",
       url: record._sProfileUrl || "",
     };
   });
@@ -313,9 +322,12 @@ export const gamebananaService = {
     }
     if (isTauriRuntime()) {
       try {
-        return await invoke<GameBananaJamDetails>("get_gamebanana_jam_details", {
-          jamId: numericId,
-        });
+        return await invoke<GameBananaJamDetails>(
+          "get_gamebanana_jam_details",
+          {
+            jamId: numericId,
+          },
+        );
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (
@@ -339,10 +351,13 @@ export const gamebananaService = {
     }
     if (isTauriRuntime()) {
       try {
-        return await invoke<GameBananaJamEntriesPage>("get_gamebanana_jam_entries", {
-          jamId: numericId,
-          page,
-        });
+        return await invoke<GameBananaJamEntriesPage>(
+          "get_gamebanana_jam_entries",
+          {
+            jamId: numericId,
+            page,
+          },
+        );
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (
@@ -358,7 +373,10 @@ export const gamebananaService = {
 
   async getBrowseSections(): Promise<BrowseCategorySection[]> {
     const iconById = new Map(
-      GAMEBANANA_BROWSE_CATEGORIES.map((category) => [category.id, category.icon]),
+      GAMEBANANA_BROWSE_CATEGORIES.map((category) => [
+        category.id,
+        category.icon,
+      ]),
     );
 
     if (!isTauriRuntime()) {
@@ -372,7 +390,9 @@ export const gamebananaService = {
       );
     }
 
-    const sections = await invoke<CategoryModsSectionDto[]>("get_browse_sections");
+    const sections = await invoke<CategoryModsSectionDto[]>(
+      "get_browse_sections",
+    );
     return sections.map((section) => ({
       id: section.id,
       title: section.title,
@@ -399,7 +419,10 @@ export const gamebananaService = {
         };
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        if (!message.includes("get_game_mods") || !message.includes("not found")) {
+        if (
+          !message.includes("get_game_mods") ||
+          !message.includes("not found")
+        ) {
           throw error;
         }
       }
@@ -431,14 +454,16 @@ export const gamebananaService = {
       const file =
         firstImg?._sFile530 || firstImg?._sFile220 || firstImg?._sFile || "";
       if (!base || !file) return [];
-      return [{
-        id: String(record._idRow),
-        title: record._sName?.trim() || "Untitled",
-        author: record._aSubmitter?._sName?.trim() || "Anonymous",
-        authorAvatar: record._aSubmitter?._sAvatarUrl || undefined,
-        image: `${base}/${file}`,
-        url: record._sProfileUrl || "",
-      }];
+      return [
+        {
+          id: String(record._idRow),
+          title: record._sName?.trim() || "Untitled",
+          author: record._aSubmitter?._sName?.trim() || "Anonymous",
+          authorAvatar: record._aSubmitter?._sAvatarUrl || undefined,
+          image: `${base}/${file}`,
+          url: record._sProfileUrl || "",
+        },
+      ];
     });
 
     return {

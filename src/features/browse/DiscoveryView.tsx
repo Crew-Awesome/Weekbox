@@ -21,7 +21,8 @@ export function DiscoveryView({
   const featuredItems = useFeaturedMods();
   const sections = useCategorySections();
 
-  const openModDetails = (item: CarouselCardItem) => onSelectMod(Number(item.id));
+  const openModDetails = (item: CarouselCardItem) =>
+    onSelectMod(Number(item.id));
 
   return (
     <section

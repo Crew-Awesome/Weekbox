@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useMatch, useNavigate } from "react-router-dom";
-import type { AppRouteId, NavPageId, NavSubItemId } from "core/types/navigation";
+import type {
+  AppRouteId,
+  NavPageId,
+  NavSubItemId,
+} from "core/types/navigation";
 
 export const ROUTE_PATHS = {
   DISCOVERY: "/discovery",
@@ -23,15 +27,20 @@ const STATIC_PATH_TO_ROUTE = new Map<string, AppRouteId>([
   [ROUTE_PATHS.EVENTS, "EVENTS"],
 ]);
 
-function resolveRouteFromPath(pathname: string, hasModMatch: boolean): AppRouteId {
+function resolveRouteFromPath(
+  pathname: string,
+  hasModMatch: boolean,
+): AppRouteId {
   if (hasModMatch) return "MOD_DETAILS";
   const normalized = pathname !== "/" ? pathname.replace(/\/+$/, "") : pathname;
   return STATIC_PATH_TO_ROUTE.get(normalized) ?? "DISCOVERY";
 }
 
 function resolveParentPage(route: AppRouteId): NavPageId {
-  if (route === "BROWSE" || route === "DISCOVERY" || route === "MOD_DETAILS") return "DISCOVER";
-  if (route === "MODS" || route === "ENGINES" || route === "DOWNLOADS") return "LIBRARY";
+  if (route === "BROWSE" || route === "DISCOVERY" || route === "MOD_DETAILS")
+    return "DISCOVER";
+  if (route === "MODS" || route === "ENGINES" || route === "DOWNLOADS")
+    return "LIBRARY";
   if (route === "NEWS" || route === "EVENTS") return "COMMUNITY";
   return "DISCOVER";
 }
@@ -49,17 +58,23 @@ export function useAppNavigation() {
 
   const historyIndex = getHistoryIndex();
   useEffect(() => {
-    setMaxHistoryIndex((current) => (historyIndex > current ? historyIndex : current));
+    setMaxHistoryIndex((current) =>
+      historyIndex > current ? historyIndex : current,
+    );
   }, [location.key, historyIndex]);
 
-  const parsedModId = modMatch?.params.modId ? Number(modMatch.params.modId) : undefined;
-  const modId = parsedModId && Number.isSafeInteger(parsedModId) && parsedModId > 0
-    ? parsedModId
+  const parsedModId = modMatch?.params.modId
+    ? Number(modMatch.params.modId)
     : undefined;
+  const modId =
+    parsedModId && Number.isSafeInteger(parsedModId) && parsedModId > 0
+      ? parsedModId
+      : undefined;
 
   const route = resolveRouteFromPath(location.pathname, Boolean(modId));
   const activePage = resolveParentPage(route);
-  const activeSubItem: NavSubItemId | null = route === "MOD_DETAILS" ? "BROWSE" : route;
+  const activeSubItem: NavSubItemId | null =
+    route === "MOD_DETAILS" ? "BROWSE" : route;
 
   const navigate = useCallback(
     (nextRoute: AppRouteId, nextModId?: number) => {

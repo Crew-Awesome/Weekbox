@@ -51,7 +51,10 @@ export function useInfiniteRowScroll(items: CarouselCardItem[]) {
     );
     const cardWidth =
       (containerWidth - gapPx * (visibleCount - 1)) / visibleCount;
-    const repeatCount = Math.max(3, Math.ceil((visibleCount * 2) / items.length));
+    const repeatCount = Math.max(
+      3,
+      Math.ceil((visibleCount * 2) / items.length),
+    );
 
     setLayout({ cardWidth, visibleCount, gapPx, repeatCount });
 

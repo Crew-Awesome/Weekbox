@@ -33,7 +33,10 @@ export const MediaCard = memo(function MediaCard({
       return;
     }
 
-    const textWidth = Math.max(text.scrollWidth, text.getBoundingClientRect().width);
+    const textWidth = Math.max(
+      text.scrollWidth,
+      text.getBoundingClientRect().width,
+    );
     const overflow = Math.ceil(textWidth - viewport.clientWidth);
     if (overflow <= 0) return;
 
@@ -61,7 +64,9 @@ export const MediaCard = memo(function MediaCard({
       onMouseLeave={() => setTitleHovered(false)}
       onFocus={() => setTitleHovered(true)}
       onBlur={() => setTitleHovered(false)}
-      style={layout === "row" && widthPx ? { width: `${widthPx}px` } : undefined}
+      style={
+        layout === "row" && widthPx ? { width: `${widthPx}px` } : undefined
+      }
       className={`group ${fill ? "absolute inset-0 h-full w-full" : "relative aspect-video"} overflow-hidden border-0 p-0 rounded-[0.5rem] bg-[linear-gradient(135deg,var(--wb-bg-surface),var(--wb-bg-surface-hover))] cursor-pointer ${
         layout === "grid"
           ? "w-full min-w-0"
@@ -85,10 +90,7 @@ export const MediaCard = memo(function MediaCard({
       />
       <div className="absolute z-10 bottom-[0.625rem] left-[0.875rem] right-[0.875rem] flex flex-col gap-[0.25rem] text-left pointer-events-none">
         <span className="wb-media-card-title block w-full overflow-hidden uppercase text-[clamp(1rem,1.8vw,1.375rem)] leading-[1.1] font-normal tracking-[0.04em] text-[var(--wb-text-topbar)] [-webkit-text-stroke:0.099rem_#000000] [paint-order:stroke_fill]">
-          <span
-            ref={titleViewportRef}
-            className="block w-full overflow-hidden"
-          >
+          <span ref={titleViewportRef} className="block w-full overflow-hidden">
             <span
               ref={titleTextRef}
               className="wb-media-card-title-text inline-block w-max whitespace-nowrap"
@@ -98,13 +100,17 @@ export const MediaCard = memo(function MediaCard({
           </span>
         </span>
         {item.author && (
-          <div className={`wb-media-card-author flex items-center gap-[0.375rem] ${item.authorSubdued ? "text-[0.6875rem] text-[var(--wb-text-muted)]" : "text-[var(--wb-text-dropdown)]"}`}>
+          <div
+            className={`wb-media-card-author flex items-center gap-[0.375rem] ${item.authorSubdued ? "text-[0.6875rem] text-[var(--wb-text-muted)]" : "text-[var(--wb-text-dropdown)]"}`}
+          >
             <CreatorAvatar
               key={item.authorAvatar ?? "creator-fallback"}
               src={item.authorAvatar}
               className={`block flex-none ${item.authorSubdued ? "h-[0.6875rem] w-[0.6875rem]" : "h-[0.9375rem] w-[0.9375rem]"}`}
             />
-            <span className={`wb-media-card-author-name leading-none font-normal truncate ${item.authorSubdued ? "text-[0.6875rem]" : "text-[0.875rem] translate-y-[0.09375rem] [-webkit-text-stroke:0.035rem_#000] [paint-order:stroke_fill]"}`}>
+            <span
+              className={`wb-media-card-author-name leading-none font-normal truncate ${item.authorSubdued ? "text-[0.6875rem]" : "text-[0.875rem] translate-y-[0.09375rem] [-webkit-text-stroke:0.035rem_#000] [paint-order:stroke_fill]"}`}
+            >
               {item.author}
             </span>
           </div>

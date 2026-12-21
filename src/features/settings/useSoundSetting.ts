@@ -19,8 +19,7 @@ export function useSoundSetting() {
     setMutedState(nextMuted);
     try {
       window.localStorage.setItem(STORAGE_KEY, String(nextMuted));
-    } catch {
-    }
+    } catch {}
   }, []);
 
   return [muted, setMuted] as const;
@@ -44,8 +43,7 @@ export function useSoundVolumeSetting() {
     setVolumeState(value);
     try {
       window.localStorage.setItem(VOLUME_STORAGE_KEY, String(value));
-    } catch {
-    }
+    } catch {}
   }, []);
 
   return [volume, setVolume] as const;

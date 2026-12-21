@@ -116,8 +116,10 @@ export type Character = (typeof CHARACTERS)[number];
 
 function readKeepTheme() {
   try {
-    return typeof window !== "undefined" &&
-      window.localStorage.getItem(KEEP_THEME_KEY) === "true";
+    return (
+      typeof window !== "undefined" &&
+      window.localStorage.getItem(KEEP_THEME_KEY) === "true"
+    );
   } catch {
     return false;
   }
@@ -151,21 +153,22 @@ export function useCharacterTheme() {
         window.localStorage.removeItem(KEEP_THEME_KEY);
         window.localStorage.removeItem(CHARACTER_KEY);
       }
-    } catch {
-    }
+    } catch {}
   }, []);
 
   const changeCharacter = useCallback(() => {
-    const choices = CHARACTERS.filter(({ id }) => id !== currentCharacterId.current);
-    const nextCharacter = choices[Math.floor(Math.random() * choices.length)] ?? CHARACTERS[0];
+    const choices = CHARACTERS.filter(
+      ({ id }) => id !== currentCharacterId.current,
+    );
+    const nextCharacter =
+      choices[Math.floor(Math.random() * choices.length)] ?? CHARACTERS[0];
     currentCharacterId.current = nextCharacter.id;
     setCharacter(nextCharacter);
     setHasCharacterChanged(true);
     if (keepTheme) {
       try {
         window.localStorage.setItem(CHARACTER_KEY, nextCharacter.id);
-      } catch {
-      }
+      } catch {}
     }
   }, [keepTheme]);
 

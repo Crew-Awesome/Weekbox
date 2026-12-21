@@ -5,6 +5,13 @@ import psych from "assets/images/engine-banners/psych.webp";
 import psychonline from "assets/images/engine-banners/psychonline.webp";
 import vslice from "assets/images/engine-banners/vslice.webp";
 
-const engineBanners: Record<string, string> = { vslice, psych, codename, psychonline, pslice, fpsplus };
+const engineBanners: Record<string, string> = {
+  vslice,
+  psych,
+  codename,
+  psychonline,
+  pslice,
+  fpsplus,
+};
 
 export const engineBanner = (familyId: string) => engineBanners[familyId];

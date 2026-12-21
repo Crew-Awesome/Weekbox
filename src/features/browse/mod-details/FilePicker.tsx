@@ -17,8 +17,7 @@ import {
 import { openExternalLink } from "features/browse/mod-details/modDetailsUtils";
 
 type FileSelection =
-  | { type: "file"; id: number }
-  | { type: "source"; url: string };
+  { type: "file"; id: number } | { type: "source"; url: string };
 
 export interface ModDownloadMetadata {
   version?: string;
@@ -110,7 +109,9 @@ function alternateFileSourceIcon(url: string): string {
   return linkIcon;
 }
 
-function alternateFileSourceHost(source: GameBananaAlternateFileSource): string {
+function alternateFileSourceHost(
+  source: GameBananaAlternateFileSource,
+): string {
   try {
     const url = new URL(source.url);
     return url.hostname.replace(/^www\./, "") || "Magnet link";
@@ -165,7 +166,10 @@ function AlternateFileSourceRow({
           : "bg-transparent text-[var(--wb-text-dropdown)] hover:bg-[var(--wb-bg-control)]"
       }`}
     >
-      <ServiceIcon src={alternateFileSourceIcon(source.url)} selected={selected} />
+      <ServiceIcon
+        src={alternateFileSourceIcon(source.url)}
+        selected={selected}
+      />
       <span className="min-w-0 flex-1">
         <span className="block [overflow-wrap:anywhere] text-[0.875rem] leading-[1.35]">
           {source.description || alternateFileSourceHost(source)}
@@ -243,7 +247,10 @@ export function FilePicker({
         className="flex max-h-[min(85vh,40rem)] w-full max-w-[35rem] flex-col overflow-hidden rounded-[0.75rem] bg-[var(--wb-bg-surface)] text-[var(--wb-text-topbar)] shadow-2xl"
       >
         <header className="flex items-center justify-between gap-[1rem] px-[1.25rem] pb-[0.75rem] pt-[1rem]">
-          <h2 id="get-mod-title" className="text-[1.125rem] uppercase tracking-[0.04em]">
+          <h2
+            id="get-mod-title"
+            className="text-[1.125rem] uppercase tracking-[0.04em]"
+          >
             {title}
           </h2>
           <button

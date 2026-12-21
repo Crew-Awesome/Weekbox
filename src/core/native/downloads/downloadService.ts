@@ -2,7 +2,14 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 export type DownloadKind = "mod" | "engine";
-export type DownloadStatus = "queued" | "downloading" | "paused" | "installing" | "completed" | "failed" | "cancelled";
+export type DownloadStatus =
+  | "queued"
+  | "downloading"
+  | "paused"
+  | "installing"
+  | "completed"
+  | "failed"
+  | "cancelled";
 
 export interface DownloadItem {
   id: string;
@@ -36,8 +43,27 @@ export interface EnqueueDownloadRequest {
   expectedSize?: number;
   expectedSizeIsEstimate?: boolean;
   localPath?: string;
-  engine?: { familyId: string; familyName: string; instanceName: string; version: string; icon: string; releaseNotesUrl?: string; itchGameUrl?: string; itchUploadId?: string };
-  mod?: { version?: string; source?: string; gamebananaId?: string; gamebananaType?: string; sourceUrl?: string; engineFamilyId?: string; engineFamilyName?: string; creator?: string; creatorAvatar?: string };
+  engine?: {
+    familyId: string;
+    familyName: string;
+    instanceName: string;
+    version: string;
+    icon: string;
+    releaseNotesUrl?: string;
+    itchGameUrl?: string;
+    itchUploadId?: string;
+  };
+  mod?: {
+    version?: string;
+    source?: string;
+    gamebananaId?: string;
+    gamebananaType?: string;
+    sourceUrl?: string;
+    engineFamilyId?: string;
+    engineFamilyName?: string;
+    creator?: string;
+    creatorAvatar?: string;
+  };
 }
 
 export interface EngineBuild {
@@ -61,13 +87,20 @@ export async function getDownloadSnapshot(): Promise<DownloadSnapshot> {
   return invoke<DownloadSnapshot>("get_download_snapshot");
 }
 
-export async function listenForDownloadUpdates(onUpdate: (snapshot: DownloadSnapshot) => void): Promise<() => void> {
+export async function listenForDownloadUpdates(
+  onUpdate: (snapshot: DownloadSnapshot) => void,
+): Promise<() => void> {
   if (!isTauri()) return () => undefined;
-  return listen<DownloadSnapshot>("downloads-changed", (event) => onUpdate(event.payload));
+  return listen<DownloadSnapshot>("downloads-changed", (event) =>
+    onUpdate(event.payload),
+  );
 }
 
-export async function enqueueDownload(request: EnqueueDownloadRequest): Promise<string> {
-  if (!isTauri()) throw new Error("Downloads are available in the WeekBox desktop app.");
+export async function enqueueDownload(
+  request: EnqueueDownloadRequest,
+): Promise<string> {
+  if (!isTauri())
+    throw new Error("Downloads are available in the WeekBox desktop app.");
   return invoke<string>("enqueue_download", { request });
 }
 
@@ -87,7 +120,10 @@ export async function cancelDownload(id: string): Promise<void> {
   return invoke("cancel_download", { id });
 }
 
-export async function moveDownloadInQueue(id: string, direction: number): Promise<void> {
+export async function moveDownloadInQueue(
+  id: string,
+  direction: number,
+): Promise<void> {
   return invoke("move_download_in_queue", { id, direction });
 }
 
@@ -95,7 +131,9 @@ export async function removeDownload(id: string): Promise<void> {
   return invoke("remove_download", { id });
 }
 
-export async function clearDownloadHistory(section: "completed" | "failed"): Promise<void> {
+export async function clearDownloadHistory(
+  section: "completed" | "failed",
+): Promise<void> {
   return invoke("clear_download_history", { section });
 }
 

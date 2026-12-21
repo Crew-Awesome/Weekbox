@@ -35,7 +35,9 @@ export function FilterMenuList({
       }`}
     >
       {options.map((option) => {
-        const hasChildren = Boolean(option.children && option.children.length > 0);
+        const hasChildren = Boolean(
+          option.children && option.children.length > 0,
+        );
         const isOpen = openId === option.id;
         const isSelected = selectedIds
           ? selectedIds.includes(option.id)

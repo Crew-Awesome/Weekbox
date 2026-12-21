@@ -23,7 +23,8 @@
 
 :root {
   --wb-dpi: 1;
-  --wb-font-primary: "Funkin Options", Inter, system-ui, -apple-system, sans-serif;
+  --wb-font-primary:
+    "Funkin Options", Inter, system-ui, -apple-system, sans-serif;
   --wb-font-mono: Consolas, "Courier New", monospace;
   --wb-font-inconsolata: "Inconsolata", Consolas, "Courier New", monospace;
 
@@ -72,7 +73,9 @@
     font-size: clamp(14px, calc(13.5px + 0.18vw), 18px);
   }
 
-  @media (max-width: 640px), (orientation: portrait), (hover: none) and (pointer: coarse) {
+  @media (max-width: 640px),
+    (orientation: portrait),
+    (hover: none) and (pointer: coarse) {
     html {
       font-size: clamp(17px, calc(16px + 0.45vw), 20px);
     }
@@ -170,11 +173,19 @@
 }
 
 .wb-download-active-surface {
-  background-color: color-mix(in srgb, var(--wb-bg-stage) 94%, var(--wb-text-primary));
+  background-color: color-mix(
+    in srgb,
+    var(--wb-bg-stage) 94%,
+    var(--wb-text-primary)
+  );
 }
 
 .wb-download-queue-surface {
-  background-color: color-mix(in srgb, var(--wb-bg-stage) 89%, var(--wb-text-primary));
+  background-color: color-mix(
+    in srgb,
+    var(--wb-bg-stage) 89%,
+    var(--wb-text-primary)
+  );
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -186,16 +197,22 @@
 }
 
 .wb-titlebar-logo-changing {
-  animation: wb-titlebar-icon-spin 550ms cubic-bezier(0.075, 0.82, 0.165, 1) both;
+  animation: wb-titlebar-icon-spin 550ms cubic-bezier(0.075, 0.82, 0.165, 1)
+    both;
 }
 
 .wb-media-card-title,
 .wb-media-card-author {
-  transition: transform 300ms ease-out, opacity 300ms ease-out;
+  transition:
+    transform 300ms ease-out,
+    opacity 300ms ease-out;
 }
 
 .wb-library-card-more {
-  transition: transform 300ms ease-in-out, opacity 300ms ease-in-out, color 150ms ease;
+  transition:
+    transform 300ms ease-in-out,
+    opacity 300ms ease-in-out,
+    color 150ms ease;
 }
 
 .wb-media-card-author-name {
@@ -215,7 +232,6 @@
     display: none;
     width: 0;
   }
-
 }
 
 @media (hover: hover) and (pointer: fine) {

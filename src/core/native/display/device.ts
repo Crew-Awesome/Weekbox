@@ -9,7 +9,9 @@ export function detectMobile(): boolean {
 
 export const mobile: boolean = detectMobile();
 
-export function subscribeMobile(onChange: (isMobile: boolean) => void): () => void {
+export function subscribeMobile(
+  onChange: (isMobile: boolean) => void,
+): () => void {
   if (typeof window === "undefined") return () => {};
 
   const update = () => onChange(detectMobile());

@@ -72,7 +72,10 @@ export interface GameBananaModProfile {
 }
 
 const modNameRequests = new Map<number, Promise<string>>();
-const publicFileMetadataRequests = new Map<string, Promise<GameBananaPublicFileMetadata | undefined>>();
+const publicFileMetadataRequests = new Map<
+  string,
+  Promise<GameBananaPublicFileMetadata | undefined>
+>();
 
 interface GbProfileImage {
   _sType?: string;
@@ -149,24 +152,32 @@ function getAiUsage(dto: GbModProfileDto): GameBananaAiUsage[] | undefined {
   return Object.entries(usage).flatMap(([areaKey, levelKey]) => {
     const category = areas[areaKey];
     const level = levels[levelKey];
-    return category && (level === "Minor" || level === "Moderate" || level === "Major")
+    return category &&
+      (level === "Minor" || level === "Moderate" || level === "Major")
       ? [{ category, level }]
       : [];
   });
 }
 
-function fileRecords(value: GbProfileFile[] | GbProfileFile | Record<string, GbProfileFile> | undefined): GbProfileFile[] {
+function fileRecords(
+  value:
+    GbProfileFile[] | GbProfileFile | Record<string, GbProfileFile> | undefined,
+): GbProfileFile[] {
   if (!value) return [];
   if (Array.isArray(value)) return value;
   if ("_idRow" in value || "_sFile" in value) return [value as GbProfileFile];
   return Object.values(value);
 }
 
-function imageUrl(image: GbProfileImage, size: "full" | "thumb"): string | undefined {
+function imageUrl(
+  image: GbProfileImage,
+  size: "full" | "thumb",
+): string | undefined {
   const base = image._sBaseUrl?.replace(/\/$/, "");
-  const file = size === "full"
-    ? image._sFile800 || image._sFile530 || image._sFile
-    : image._sFile220 || image._sFile100 || image._sFile530 || image._sFile;
+  const file =
+    size === "full"
+      ? image._sFile800 || image._sFile530 || image._sFile
+      : image._sFile220 || image._sFile100 || image._sFile530 || image._sFile;
   return base && file ? `${base}/${file}` : undefined;
 }
 
@@ -175,7 +186,16 @@ function getVideoUrl(value: string | { _sUrl?: string }): string | undefined {
   if (!url) return undefined;
   try {
     const parsed = new URL(url);
-    const isKnownEmbed = ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "youtube-nocookie.com", "www.youtube-nocookie.com", "vimeo.com", "www.vimeo.com"].includes(parsed.hostname);
+    const isKnownEmbed = [
+      "youtube.com",
+      "www.youtube.com",
+      "m.youtube.com",
+      "youtu.be",
+      "youtube-nocookie.com",
+      "www.youtube-nocookie.com",
+      "vimeo.com",
+      "www.vimeo.com",
+    ].includes(parsed.hostname);
     const isDirectVideo = /\.(mp4|m4v|webm|ogv|ogg)$/i.test(parsed.pathname);
     return parsed.protocol === "https:" && (isKnownEmbed || isDirectVideo)
       ? url
@@ -189,7 +209,9 @@ function safeDownloadUrl(value?: string): string | undefined {
   if (!value) return undefined;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && url.hostname === "gamebanana.com" ? url.toString() : undefined;
+    return url.protocol === "https:" && url.hostname === "gamebanana.com"
+      ? url.toString()
+      : undefined;
   } catch {
     return undefined;
   }
@@ -199,7 +221,9 @@ function safeProfileUrl(value?: string): string | undefined {
   if (!value) return undefined;
   try {
     const url = new URL(value, "https://gamebanana.com");
-    return url.protocol === "https:" && (url.hostname === "gamebanana.com" || url.hostname.endsWith(".gamebanana.com"))
+    return url.protocol === "https:" &&
+      (url.hostname === "gamebanana.com" ||
+        url.hostname.endsWith(".gamebanana.com"))
       ? url.toString()
       : undefined;
   } catch {
@@ -210,24 +234,44 @@ function safeProfileUrl(value?: string): string | undefined {
 function videoThumbnail(url: string): string | undefined {
   try {
     const parsed = new URL(url);
-    const videoId = parsed.hostname === "youtu.be"
-      ? parsed.pathname.slice(1)
-      : parsed.searchParams.get("v") ?? (parsed.pathname.split("/").filter(Boolean)[0] === "embed" ? parsed.pathname.split("/").filter(Boolean)[1] : undefined);
-    return videoId ? `https://img.youtube.com/vi/${videoId}/mqdefault.jpg` : undefined;
+    const videoId =
+      parsed.hostname === "youtu.be"
+        ? parsed.pathname.slice(1)
+        : (parsed.searchParams.get("v") ??
+          (parsed.pathname.split("/").filter(Boolean)[0] === "embed"
+            ? parsed.pathname.split("/").filter(Boolean)[1]
+            : undefined));
+    return videoId
+      ? `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`
+      : undefined;
   } catch {
     return undefined;
   }
 }
 
-function mapProfile(dto: GbModProfileDto, requestedId: number): GameBananaModProfile {
-  const previewImages = dto._aPreviewMedia?._aImages ?? dto._aPreviewContent?.screenshots ?? [];
+function mapProfile(
+  dto: GbModProfileDto,
+  requestedId: number,
+): GameBananaModProfile {
+  const previewImages =
+    dto._aPreviewMedia?._aImages ?? dto._aPreviewContent?.screenshots ?? [];
   const embeddedMedia = Array.isArray(dto._aEmbeddedMedia)
     ? dto._aEmbeddedMedia
-    : dto._aEmbeddedMedia ? [dto._aEmbeddedMedia] : [];
+    : dto._aEmbeddedMedia
+      ? [dto._aEmbeddedMedia]
+      : [];
   const allImages = previewImages.flatMap((image) => {
     const url = imageUrl(image, "full");
     const thumbnailUrl = imageUrl(image, "thumb");
-    return url ? [{ url, thumbnailUrl: thumbnailUrl ?? url, type: image._sType ?? "screenshot" }] : [];
+    return url
+      ? [
+          {
+            url,
+            thumbnailUrl: thumbnailUrl ?? url,
+            type: image._sType ?? "screenshot",
+          },
+        ]
+      : [];
   });
   const embeddedVideos = embeddedMedia.flatMap((entry) => {
     const url = getVideoUrl(entry);
@@ -243,7 +287,9 @@ function mapProfile(dto: GbModProfileDto, requestedId: number): GameBananaModPro
     id: dto._idRow ?? requestedId,
     name: dto._sName?.trim() || "Untitled mod",
     author: dto._aSubmitter?._sName?.trim() || undefined,
-    authorAvatar: safeProfileUrl(dto._aSubmitter?._sAvatarUrl) ?? safeProfileUrl(dto._aSubmitter?._sUpicUrl),
+    authorAvatar:
+      safeProfileUrl(dto._aSubmitter?._sAvatarUrl) ??
+      safeProfileUrl(dto._aSubmitter?._sUpicUrl),
     description: dto._sText || dto._sDescription || "No description provided.",
     version: dto._sVersion?.trim() || undefined,
     category: dto._aCategory?._sName?.trim() || "Uncategorized",
@@ -259,41 +305,64 @@ function mapProfile(dto: GbModProfileDto, requestedId: number): GameBananaModPro
     files: fileRecords(dto._aFiles).flatMap((file) => {
       const downloadUrl = safeDownloadUrl(file._sDownloadUrl);
       if (!file._idRow || !downloadUrl) return [];
-      return [{
-        id: file._idRow,
-        name: file._sFile || `File ${file._idRow}`,
-        size: file._nFilesize ?? 0,
-        version: file._sVersion || undefined,
-        description: file._sDescription || undefined,
-        downloadUrl,
-      }];
+      return [
+        {
+          id: file._idRow,
+          name: file._sFile || `File ${file._idRow}`,
+          size: file._nFilesize ?? 0,
+          version: file._sVersion || undefined,
+          description: file._sDescription || undefined,
+          downloadUrl,
+        },
+      ];
     }),
-    alternateFileSources: (dto._aAlternateFileSources ?? []).flatMap((source) => {
-      if (!source.url) return [];
-      try {
-        const url = new URL(source.url);
-        const host = url.hostname.toLowerCase();
-        const isYouTube = host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be" || host === "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com");
-        const isSupportedProtocol = url.protocol === "https:" || url.protocol === "http:" || url.protocol === "magnet:";
-        if (isYouTube || !isSupportedProtocol) return [];
-        return [{ url: url.toString(), description: source.description?.trim() || undefined }];
-      } catch {
-        return [];
-      }
-    }),
+    alternateFileSources: (dto._aAlternateFileSources ?? []).flatMap(
+      (source) => {
+        if (!source.url) return [];
+        try {
+          const url = new URL(source.url);
+          const host = url.hostname.toLowerCase();
+          const isYouTube =
+            host === "youtube.com" ||
+            host.endsWith(".youtube.com") ||
+            host === "youtu.be" ||
+            host === "youtube-nocookie.com" ||
+            host.endsWith(".youtube-nocookie.com");
+          const isSupportedProtocol =
+            url.protocol === "https:" ||
+            url.protocol === "http:" ||
+            url.protocol === "magnet:";
+          if (isYouTube || !isSupportedProtocol) return [];
+          return [
+            {
+              url: url.toString(),
+              description: source.description?.trim() || undefined,
+            },
+          ];
+        } catch {
+          return [];
+        }
+      },
+    ),
     credits: (dto._aCredits ?? []).flatMap((group) => {
       const members = (group._aAuthors ?? []).flatMap((member) => {
         const name = member._sName?.trim();
         if (!name) return [];
-        const avatarUrl = safeProfileUrl(member._sAvatarUrl) ?? safeProfileUrl(member._sUpicUrl);
-        return [{
-          name,
-          contribution: member._sRole?.trim() || undefined,
-          profileUrl: safeProfileUrl(member._sProfileUrl),
-          avatarUrl,
-        }];
+        const avatarUrl =
+          safeProfileUrl(member._sAvatarUrl) ??
+          safeProfileUrl(member._sUpicUrl);
+        return [
+          {
+            name,
+            contribution: member._sRole?.trim() || undefined,
+            profileUrl: safeProfileUrl(member._sProfileUrl),
+            avatarUrl,
+          },
+        ];
       });
-      return members.length ? [{ group: group._sGroupName?.trim() || "Credits", members }] : [];
+      return members.length
+        ? [{ group: group._sGroupName?.trim() || "Credits", members }]
+        : [];
     }),
   };
 }
@@ -302,12 +371,17 @@ function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-export function getGameBananaPublicFileMetadata(url: string): Promise<GameBananaPublicFileMetadata | undefined> {
+export function getGameBananaPublicFileMetadata(
+  url: string,
+): Promise<GameBananaPublicFileMetadata | undefined> {
   const cached = publicFileMetadataRequests.get(url);
   if (cached) return cached;
   if (!isTauriRuntime()) return Promise.resolve(undefined);
 
-  const request = invoke<GameBananaPublicFileMetadata | null>("get_public_file_metadata", { url })
+  const request = invoke<GameBananaPublicFileMetadata | null>(
+    "get_public_file_metadata",
+    { url },
+  )
     .then((metadata) => metadata ?? undefined)
     .catch(() => {
       publicFileMetadataRequests.delete(url);
@@ -317,14 +391,20 @@ export function getGameBananaPublicFileMetadata(url: string): Promise<GameBanana
   return request;
 }
 
-export async function getGameBananaModProfile(modId: number): Promise<GameBananaModProfile> {
+export async function getGameBananaModProfile(
+  modId: number,
+): Promise<GameBananaModProfile> {
   let response: GbModProfileDto;
   if (isTauriRuntime()) {
-    response = await invoke<GbModProfileDto>("get_gamebanana_mod_profile", { modId });
+    response = await invoke<GbModProfileDto>("get_gamebanana_mod_profile", {
+      modId,
+    });
   } else {
-    const result = await fetch(`https://gamebanana.com/apiv13/Mod/${modId}/ProfilePage`);
+    const result = await fetch(
+      `https://gamebanana.com/apiv13/Mod/${modId}/ProfilePage`,
+    );
     if (!result.ok) throw new Error("Could not load this mod from GameBanana.");
-    response = await result.json() as GbModProfileDto;
+    response = (await result.json()) as GbModProfileDto;
   }
   return mapProfile(response, modId);
 }

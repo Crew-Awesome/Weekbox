@@ -34,8 +34,7 @@ export function useChristmasThemeSetting() {
     setEnabledState(nextEnabled);
     try {
       window.localStorage.setItem(STORAGE_KEY, String(nextEnabled));
-    } catch {
-    }
+    } catch {}
     window.dispatchEvent(new Event(CHANGE_EVENT));
   }, []);
 

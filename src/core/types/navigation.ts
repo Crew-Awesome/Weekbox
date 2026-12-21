@@ -1,13 +1,7 @@
 export type NavPageId = "DISCOVER" | "LIBRARY" | "COMMUNITY";
 
 export type NavSubItemId =
-  | "BROWSE"
-  | "DISCOVERY"
-  | "MODS"
-  | "ENGINES"
-  | "DOWNLOADS"
-  | "NEWS"
-  | "EVENTS";
+  "BROWSE" | "DISCOVERY" | "MODS" | "ENGINES" | "DOWNLOADS" | "NEWS" | "EVENTS";
 
 export type AppRouteId = NavSubItemId | "MOD_DETAILS";
 

@@ -11,7 +11,11 @@ interface CarouselTrackProps {
   onSelect: (item: CarouselCardItem) => void;
 }
 
-export function CarouselTrack({ slots, onStepToOffset, onSelect }: CarouselTrackProps) {
+export function CarouselTrack({
+  slots,
+  onStepToOffset,
+  onSelect,
+}: CarouselTrackProps) {
   const isMobile = useIsMobile();
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
@@ -43,9 +47,7 @@ export function CarouselTrack({ slots, onStepToOffset, onSelect }: CarouselTrack
         swipeStart.current = null;
       }}
       className={`relative w-full overflow-hidden touch-pan-y select-none ${
-        isMobile
-          ? "h-[clamp(12rem,55vw,22rem)]"
-          : "h-[clamp(10rem,36vw,34rem)]"
+        isMobile ? "h-[clamp(12rem,55vw,22rem)]" : "h-[clamp(10rem,36vw,34rem)]"
       }`}
     >
       {slots.map(({ slotKey, offset, item }) => (

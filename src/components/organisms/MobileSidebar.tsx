@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { NAV_PAGES } from "core/constants/navigation";
-import type { AppRouteId, NavPageId, NavSubItemId } from "core/types/navigation";
+import type {
+  AppRouteId,
+  NavPageId,
+  NavSubItemId,
+} from "core/types/navigation";
 import type { Character } from "features/theme/useCharacterTheme";
 import { SidebarNavGroup } from "components/molecules/SidebarNavGroup";
 

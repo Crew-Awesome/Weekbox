@@ -107,9 +107,7 @@ export function SettingsDialog({
       setLibraryError(null);
     } catch (reason) {
       setLibraryError(String(reason));
-      setTransferRecovery(
-        await getStorageTransferRecovery().catch(() => null),
-      );
+      setTransferRecovery(await getStorageTransferRecovery().catch(() => null));
     } finally {
       setLibraryBusy(false);
     }

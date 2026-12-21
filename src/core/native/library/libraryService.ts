@@ -33,20 +33,53 @@ export function getLibraryCollections(): Promise<LibraryCollection[]> {
   return isTauri() ? invoke("get_library_collections") : Promise.resolve([]);
 }
 
-export function createLibraryCollection(name: string): Promise<LibraryCollection> {
+export function createLibraryCollection(
+  name: string,
+): Promise<LibraryCollection> {
+  if (!isTauri()) {
+    return Promise.reject(
+      new Error("Collections require the WeekBox desktop app."),
+    );
+  }
   return invoke("create_library_collection", { name });
 }
 
-export function renameLibraryCollection(id: string, name: string): Promise<void> {
+export function renameLibraryCollection(
+  id: string,
+  name: string,
+): Promise<void> {
+  if (!isTauri()) {
+    return Promise.reject(
+      new Error("Collections require the WeekBox desktop app."),
+    );
+  }
   return invoke("rename_library_collection", { id, name });
 }
 
 export function deleteLibraryCollection(id: string): Promise<void> {
+  if (!isTauri()) {
+    return Promise.reject(
+      new Error("Collections require the WeekBox desktop app."),
+    );
+  }
   return invoke("delete_library_collection", { id });
 }
 
-export function setLibraryCollectionMod(collectionId: string, modId: string, included: boolean): Promise<void> {
-  return invoke("set_library_collection_mod", { collectionId, modId, included });
+export function setLibraryCollectionMod(
+  collectionId: string,
+  modId: string,
+  included: boolean,
+): Promise<void> {
+  if (!isTauri()) {
+    return Promise.reject(
+      new Error("Collections require the WeekBox desktop app."),
+    );
+  }
+  return invoke("set_library_collection_mod", {
+    collectionId,
+    modId,
+    included,
+  });
 }
 
 export interface LegacyLibraryPreview {
@@ -78,7 +111,12 @@ export interface LibraryStorageInfo {
   temporaryItemsRemoved: number;
 }
 
-export interface StorageTransferRecovery { id: string; sourceRoot: string; targetRoot: string; state: string }
+export interface StorageTransferRecovery {
+  id: string;
+  sourceRoot: string;
+  targetRoot: string;
+  state: string;
+}
 
 export function getLibraryMods(): Promise<LibraryMod[]> {
   return isTauri() ? invoke("get_library_mods") : Promise.resolve([]);
@@ -88,12 +126,17 @@ export function openLibraryModFolder(id: string): Promise<void> {
   return invoke("open_library_mod_folder", { id });
 }
 
-export async function listenForLibraryChanges(onChange: () => void): Promise<() => void> {
+export async function listenForLibraryChanges(
+  onChange: () => void,
+): Promise<() => void> {
   if (!isTauri()) return () => undefined;
   return listen("library-changed", onChange);
 }
 
-export function setLibraryModFavorite(id: string, favorite: boolean): Promise<void> {
+export function setLibraryModFavorite(
+  id: string,
+  favorite: boolean,
+): Promise<void> {
   return invoke("set_library_mod_favorite", { id, favorite });
 }
 
@@ -105,15 +148,29 @@ export function setLibraryModArtwork(id: string, path?: string): Promise<void> {
   return invoke("set_library_mod_artwork", { id, path: path ?? null });
 }
 
-export function setLibraryModCreator(id: string, creator: string, avatarUrl?: string): Promise<void> {
-  return invoke("set_library_mod_creator", { id, creator, avatarUrl: avatarUrl ?? null });
+export function setLibraryModCreator(
+  id: string,
+  creator: string,
+  avatarUrl?: string,
+): Promise<void> {
+  return invoke("set_library_mod_creator", {
+    id,
+    creator,
+    avatarUrl: avatarUrl ?? null,
+  });
 }
 
-export function setLibraryModEngine(id: string, engineId?: string): Promise<void> {
+export function setLibraryModEngine(
+  id: string,
+  engineId?: string,
+): Promise<void> {
   return invoke("set_library_mod_engine", { id, engineId: engineId ?? null });
 }
 
-export function setLibraryModEngines(id: string, engineIds: string[]): Promise<void> {
+export function setLibraryModEngines(
+  id: string,
+  engineIds: string[],
+): Promise<void> {
   return invoke("set_library_mod_engines", { id, engineIds });
 }
 
@@ -125,11 +182,21 @@ export function stopLibraryMod(id: string): Promise<void> {
   return invoke("stop_library_mod", { id });
 }
 
-export function uninstallLibraryMod(id: string, removeFiles: boolean): Promise<void> {
+export function uninstallLibraryMod(
+  id: string,
+  removeFiles: boolean,
+): Promise<void> {
   return invoke("uninstall_library_mod", { id, removeFiles });
 }
 
-export function importLibraryModFolder(request: { sourcePath: string; name: string; version?: string; artworkPath?: string; engineFamilyId?: string; copyIntoLibrary: boolean }): Promise<LibraryMod> {
+export function importLibraryModFolder(request: {
+  sourcePath: string;
+  name: string;
+  version?: string;
+  artworkPath?: string;
+  engineFamilyId?: string;
+  copyIntoLibrary: boolean;
+}): Promise<LibraryMod> {
   return invoke("import_library_mod_folder", { request });
 }
 
@@ -137,11 +204,15 @@ export function getLegacyLibraryCandidates(): Promise<string[]> {
   return invoke("get_legacy_library_candidates");
 }
 
-export function previewLegacyLibrary(sourcePath: string): Promise<LegacyLibraryPreview> {
+export function previewLegacyLibrary(
+  sourcePath: string,
+): Promise<LegacyLibraryPreview> {
   return invoke("preview_legacy_library", { sourcePath });
 }
 
-export function importLegacyLibrary(sourcePath: string): Promise<LegacyLibraryPreview> {
+export function importLegacyLibrary(
+  sourcePath: string,
+): Promise<LegacyLibraryPreview> {
   return invoke("import_legacy_library", { sourcePath });
 }
 
@@ -153,7 +224,9 @@ export function getStorageTransferRecovery(): Promise<StorageTransferRecovery | 
   return invoke("get_storage_transfer_recovery");
 }
 
-export function recoverStorageTransfer(action: "resume" | "rollback" | "cancel"): Promise<void> {
+export function recoverStorageTransfer(
+  action: "resume" | "rollback" | "cancel",
+): Promise<void> {
   return invoke("recover_storage_transfer", { action });
 }
 
