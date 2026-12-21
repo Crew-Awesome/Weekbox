@@ -86,6 +86,46 @@ export function ModDetailsSidebar({
         ))}
       </dl>
 
+      {!!profile.aiUsage?.length && (
+        <section
+          aria-label="AI usage disclosure"
+          className="mt-[0.75rem] rounded-[0.375rem] bg-amber-400/[0.08] p-[0.625rem]"
+        >
+          <h2 className="flex items-center gap-[0.375rem] text-[0.6875rem] uppercase tracking-[0.05em] text-[var(--wb-text-topbar)]">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              className="h-[0.875rem] w-[0.875rem] flex-none fill-none stroke-amber-300/75 [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.5px]"
+            >
+              <path d="M10 2.75 18 17H2L10 2.75Z" />
+              <path d="M10 7v4.25M10 14.25v.1" />
+            </svg>
+            AI-assisted content
+          </h2>
+          <div className="mt-[0.375rem] grid grid-cols-1 gap-y-[0.25rem]">
+            {profile.aiUsage.map(({ category, level }) => {
+              const severityColor =
+                level === "Minor"
+                  ? "text-[var(--wb-text-muted)]"
+                  : level === "Moderate"
+                    ? "text-amber-200/75"
+                    : "text-orange-200/75";
+              return (
+                <div
+                  key={category}
+                  className="flex min-w-0 items-center justify-between gap-[0.75rem] text-[0.75rem]"
+                >
+                  <span className="min-w-0 truncate text-[var(--wb-text-dropdown)]">
+                    {category}
+                  </span>
+                  <span className={`flex-none ${severityColor}`}>{level}</span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {profile.credits.length > 0 && (
         <section
           aria-label="Credits"
@@ -150,46 +190,6 @@ export function ModDetailsSidebar({
                 </div>
               </div>
             ))}
-          </div>
-        </section>
-      )}
-
-      {!!profile.aiUsage?.length && (
-        <section
-          aria-label="AI usage disclosure"
-          className="mt-[0.75rem] rounded-[0.375rem] bg-amber-400/[0.08] p-[0.625rem]"
-        >
-          <h2 className="flex items-center gap-[0.375rem] text-[0.6875rem] uppercase tracking-[0.05em] text-[var(--wb-text-topbar)]">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              className="h-[0.875rem] w-[0.875rem] flex-none fill-none stroke-amber-300/75 [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.5px]"
-            >
-              <path d="M10 2.75 18 17H2L10 2.75Z" />
-              <path d="M10 7v4.25M10 14.25v.1" />
-            </svg>
-            AI-assisted content
-          </h2>
-          <div className="mt-[0.375rem] grid grid-cols-1 gap-y-[0.25rem]">
-            {profile.aiUsage.map(({ category, level }) => {
-              const severityColor =
-                level === "Minor"
-                  ? "text-[var(--wb-text-muted)]"
-                  : level === "Moderate"
-                    ? "text-amber-200/75"
-                    : "text-orange-200/75";
-              return (
-                <div
-                  key={category}
-                  className="flex min-w-0 items-center justify-between gap-[0.75rem] text-[0.75rem]"
-                >
-                  <span className="min-w-0 truncate text-[var(--wb-text-dropdown)]">
-                    {category}
-                  </span>
-                  <span className={`flex-none ${severityColor}`}>{level}</span>
-                </div>
-              );
-            })}
           </div>
         </section>
       )}

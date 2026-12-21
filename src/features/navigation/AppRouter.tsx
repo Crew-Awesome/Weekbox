@@ -100,7 +100,12 @@ export function AppRouter() {
         />
         <Route
           path={ROUTE_PATHS.MODS}
-          element={<ModsView onOpenEngines={() => navigate("ENGINES")} />}
+          element={
+            <ModsView
+              onOpenEngines={() => navigate("ENGINES")}
+              onOpenDiscover={() => navigate("DISCOVERY")}
+            />
+          }
         />
         <Route path={ROUTE_PATHS.ENGINES} element={<EnginesView />} />
         <Route path={ROUTE_PATHS.DOWNLOADS} element={<DownloadsView />} />

@@ -128,27 +128,66 @@ function AddEngineDialog({ families, onClose, onInstalled }: { families: EngineF
         ) : (
         <div className="flex min-h-0 flex-col gap-[0.75rem] overflow-hidden p-[clamp(0.75rem,2vw,1.25rem)]">
           <div className="flex items-center gap-[0.75rem]"><Icon src={engineIcon(family.id)} name={family.name} size="h-11 w-11" /><div className="min-w-0"><h3 className="font-[var(--wb-font-primary)] text-[1.125rem] uppercase">{family.name}</h3>{family.id === "vslice" && family.sourceUrl && <button type="button" onClick={() => void openUrl(family.sourceUrl!).catch((reason: unknown) => setError(String(reason)))} className="mt-[0.125rem] text-[0.6875rem] text-[var(--wb-accent)]">Official itch.io downloads</button>}</div></div>
-          <label className="flex flex-col gap-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]"><span className="sr-only">Search versions</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search versions" className="min-w-[8rem] rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.625rem] py-[0.5rem] text-[0.8125rem] text-[var(--wb-text-primary)] outline-none focus:ring-1 focus:ring-[var(--wb-accent)]" /></label>
-          {error && <p role="alert" className="text-[0.75rem] text-[var(--wb-danger)]">{error}</p>}
-          <div className="wb-mobile-hide-y-scrollbar min-h-0 flex-1 overflow-y-auto rounded-[0.375rem] bg-[var(--wb-bg-surface)] p-[0.25rem]">
-            {loading ? <p className="px-[0.625rem] py-[0.75rem] text-[0.8125rem] text-[var(--wb-text-muted)]">Loading releases…</p> : visible.map((release) => <button key={release.id} type="button" onClick={() => { setSelected(release); setAsset(release.assets.length === 1 ? release.assets[0] : null); }} className={`flex w-full items-center gap-[0.625rem] rounded-[0.25rem] px-[0.625rem] py-[0.5rem] text-left transition-colors ${selected?.id === release.id ? "bg-[var(--wb-bg-surface-active)]" : "hover:bg-[var(--wb-bg-surface-hover)]"}`}><span className="min-w-0 flex-1"><span className="block truncate text-[0.8125rem] text-[var(--wb-text-primary)]">{release.version}</span><span className="block truncate text-[0.6875rem] text-[var(--wb-text-muted)]">{dateLabel(release.releasedAt)} · {release.releaseType}</span></span>{release.installed && <span className="text-[0.6875rem] text-[var(--wb-accent)]">Installed</span>}</button>)}
-            {!loading && visible.length === 0 && <p className="px-[0.625rem] py-[0.75rem] text-[0.8125rem] text-[var(--wb-text-muted)]">No compatible releases found.</p>}
-            {!loading && Object.values(channelMore).some(Boolean) && <button type="button" onClick={() => void loadMore()} disabled={moreLoading} className="w-full rounded-[0.25rem] px-[0.625rem] py-[0.5rem] text-left text-[0.75rem] text-[var(--wb-accent)] disabled:opacity-60">{moreLoading ? "Loading…" : "Load more releases"}</button>}
-          </div>
-          {selected && (
-            <div className="max-h-[10rem] overflow-y-auto rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.75rem] py-[0.625rem]">
-              <p className="text-[0.75rem] text-[var(--wb-text-muted)]">Release notes</p>
-              {selected.notes?.trim() ? (
-                <MarkdownText content={selected.notes.trim()} className="mt-[0.375rem]" />
-              ) : (
-                <p className="mt-[0.25rem] text-[0.75rem] leading-[1.45] text-[var(--wb-text-primary)]">
-                  No release notes were provided.
-                </p>
-              )}
+          {selected ? (
+            <div className="flex min-h-0 flex-1 flex-col gap-[0.75rem]">
+              <div className="flex items-center gap-[0.625rem]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelected(null);
+                    setAsset(null);
+                  }}
+                  className="inline-flex h-[2.25rem] flex-none items-center gap-[0.375rem] rounded-[0.375rem] border-0 bg-[var(--wb-bg-surface)] px-[0.75rem] text-[0.8125rem] text-[var(--wb-text-primary)] transition-colors hover:bg-[var(--wb-bg-surface-hover)] hover:text-[var(--wb-accent)]"
+                >
+                  <svg viewBox="0 0 14 14" className="h-[0.75rem] w-[0.75rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]" aria-hidden="true">
+                    <path d="M9 2.5 4.5 7 9 11.5" />
+                  </svg>
+                  Back
+                </button>
+                <div className="flex h-[2.25rem] min-w-0 flex-1 items-center rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.75rem]">
+                  <p className="truncate text-[0.75rem] text-[var(--wb-text-muted)]">
+                    {asset
+                      ? `${asset.name} · ${asset.sizeIsEstimate ? "about " : ""}${formatSize(asset.size)}${asset.sizeIsEstimate ? " estimated" : ""}`
+                      : selected.assets.length > 1
+                        ? "Choose an installation file when you install this release."
+                        : "No installation file available."}
+                  </p>
+                </div>
+                {selected.installed && (
+                  <span className="flex-none text-[0.75rem] text-[var(--wb-accent)]">Installed</span>
+                )}
+              </div>
+              {error && <p role="alert" className="text-[0.75rem] text-[var(--wb-danger)]">{error}</p>}
+              <div className="wb-mobile-hide-y-scrollbar flex min-h-0 flex-1 flex-col gap-[0.625rem] overflow-y-auto rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.875rem] py-[0.75rem]">
+                <div>
+                  <h4 className="text-[1rem] text-[var(--wb-text-primary)]">{selected.version}</h4>
+                  <p className="mt-[0.125rem] text-[0.75rem] text-[var(--wb-text-muted)]">
+                    {dateLabel(selected.releasedAt)} · {selected.releaseType}
+                  </p>
+                </div>
+                <div className="border-t border-[var(--wb-border-subtle)] pt-[0.625rem]">
+                  <p className="text-[0.7rem] uppercase tracking-[0.05em] text-[var(--wb-text-muted)]">Release notes</p>
+                  {selected.notes?.trim() ? (
+                    <MarkdownText content={selected.notes.trim()} className="wb-font-inconsolata mt-[0.5rem]" />
+                  ) : (
+                    <p className="wb-font-inconsolata mt-[0.375rem] text-[0.75rem] leading-[1.45] text-[var(--wb-text-primary)]">
+                      No release notes were provided.
+                    </p>
+                  )}
+                </div>
+              </div>
             </div>
+          ) : (
+            <>
+              <label className="flex flex-col gap-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]"><span className="sr-only">Search versions</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search versions" className="min-w-[8rem] rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.625rem] py-[0.5rem] text-[0.8125rem] text-[var(--wb-text-primary)] outline-none focus:ring-1 focus:ring-[var(--wb-accent)]" /></label>
+              {error && <p role="alert" className="text-[0.75rem] text-[var(--wb-danger)]">{error}</p>}
+              <div className="wb-mobile-hide-y-scrollbar min-h-0 flex-1 overflow-y-auto rounded-[0.375rem] bg-[var(--wb-bg-surface)] p-[0.25rem]">
+                {loading ? <p className="px-[0.625rem] py-[0.75rem] text-[0.8125rem] text-[var(--wb-text-muted)]">Loading releases…</p> : visible.map((release) => <button key={release.id} type="button" onClick={() => { setSelected(release); setAsset(release.assets.length === 1 ? release.assets[0] : null); }} className="flex w-full items-center gap-[0.625rem] rounded-[0.25rem] px-[0.625rem] py-[0.5rem] text-left transition-colors hover:bg-[var(--wb-bg-surface-hover)]"><span className="min-w-0 flex-1"><span className="block truncate text-[0.8125rem] text-[var(--wb-text-primary)]">{release.version}</span><span className="block truncate text-[0.6875rem] text-[var(--wb-text-muted)]">{dateLabel(release.releasedAt)} · {release.releaseType}</span></span>{release.installed && <span className="text-[0.6875rem] text-[var(--wb-accent)]">Installed</span>}</button>)}
+                {!loading && visible.length === 0 && <p className="px-[0.625rem] py-[0.75rem] text-[0.8125rem] text-[var(--wb-text-muted)]">No compatible releases found.</p>}
+                {!loading && Object.values(channelMore).some(Boolean) && <button type="button" onClick={() => void loadMore()} disabled={moreLoading} className="w-full rounded-[0.25rem] px-[0.625rem] py-[0.5rem] text-left text-[0.75rem] text-[var(--wb-accent)] disabled:opacity-60">{moreLoading ? "Loading…" : "Load more releases"}</button>}
+              </div>
+            </>
           )}
-          {selected && selected.assets.length > 1 && <p className="text-[0.75rem] text-[var(--wb-text-muted)]">Choose an installation file when you install this release.</p>}
-          {selected && asset && <p className="truncate rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.625rem] py-[0.375rem] text-[0.75rem] text-[var(--wb-text-muted)]">{asset.name} · {asset.sizeIsEstimate ? "about " : ""}{formatSize(asset.size)}{asset.sizeIsEstimate ? " estimated" : ""}</p>}
           <footer className="mt-auto flex justify-end gap-[0.5rem]"><button type="button" onClick={onClose} className={buttonClass(true)}>Cancel</button><button type="button" disabled={!selected || working} onClick={() => { if (selected && selected.assets.length > 1 && !asset) setAssetPickerOpen(true); else if (asset) void queueInstall(asset); }} className={`${buttonClass()} disabled:cursor-not-allowed disabled:opacity-50`}>{working ? "Adding to Downloads…" : selected && selected.assets.length > 1 && !asset ? "Choose file" : "Install"}</button></footer>
         </div>
         )}

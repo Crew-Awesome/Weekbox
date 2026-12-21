@@ -21,7 +21,13 @@ function imageSource(path?: string) {
   try { return convertFileSrc(path); } catch { return path; }
 }
 
-export function ModsView({ onOpenEngines }: { onOpenEngines?: () => void }) {
+export function ModsView({
+  onOpenEngines,
+  onOpenDiscover,
+}: {
+  onOpenEngines?: () => void;
+  onOpenDiscover?: () => void;
+}) {
   const [activeTab, setActiveTab] = useState<LibraryTab>("Mods");
   const [openCollection, setOpenCollection] = useState<string | null>(null);
   const [libraryMods, setLibraryMods] = useState<LibraryMod[]>([]);
@@ -294,13 +300,28 @@ export function ModsView({ onOpenEngines }: { onOpenEngines?: () => void }) {
             )}
           </div>
         ) : (
-          <p className="py-[2rem] text-center text-[0.9375rem] text-[var(--wb-text-muted)]">
-            {openCollection
-              ? "This collection is empty."
-              : activeTab === "Favorites"
-                ? "No favorites yet."
-                : "No mods installed."}
-          </p>
+          <div className="flex flex-col items-center gap-[0.625rem] py-[2rem] text-center">
+            <p className="text-[0.9375rem] text-[var(--wb-text-muted)]">
+              {openCollection
+                ? "This collection is empty."
+                : activeTab === "Favorites"
+                  ? "No favorites yet."
+                  : "No mods installed."}
+            </p>
+            {!openCollection && activeTab === "Mods" && onOpenDiscover && (
+              <p className="text-[0.875rem] text-[var(--wb-text-muted)]">
+                Go to{" "}
+                <button
+                  type="button"
+                  onClick={onOpenDiscover}
+                  className="cursor-pointer border-0 bg-transparent p-0 text-[var(--wb-accent)] underline underline-offset-2 transition-opacity hover:opacity-85"
+                >
+                  Discover
+                </button>{" "}
+                more mods
+              </p>
+            )}
+          </div>
         )}
       </div>
       {notice && (
