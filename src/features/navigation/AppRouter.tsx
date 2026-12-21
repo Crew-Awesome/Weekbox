@@ -107,6 +107,7 @@ export function AppRouter() {
             <ModsView
               onOpenEngines={() => navigate("ENGINES")}
               onOpenDiscover={() => navigate("DISCOVERY")}
+              onSelectMod={openModDetails}
             />
           }
         />

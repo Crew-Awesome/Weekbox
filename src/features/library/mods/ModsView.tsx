@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { open } from "@tauri-apps/plugin-dialog";
 import placeholderImg from "assets/img/placeholder.jpg";
 import { playUiSound } from "core/audio/uiSound";
@@ -20,6 +21,7 @@ import {
 } from "features/library/mods/ModsDialogs";
 import { enqueueDownload } from "core/native/downloads/downloadService";
 import { getGameBananaModProfile } from "core/native/gamebanana/modProfile";
+import { safeExternalUrl } from "features/browse/mod-details/modDetailsUtils";
 import {
   getEngineInstances,
   type EngineInstance,
@@ -64,9 +66,11 @@ function imageSource(path?: string) {
 export function ModsView({
   onOpenEngines,
   onOpenDiscover,
+  onSelectMod,
 }: {
   onOpenEngines?: () => void;
   onOpenDiscover?: () => void;
+  onSelectMod?: (modId: number) => void;
 }) {
   const [activeTab, setActiveTab] = useState<LibraryTab>("Mods");
   const [openCollection, setOpenCollection] = useState<string | null>(null);
@@ -297,6 +301,28 @@ export function ModsView({
     setManageItem(item);
   };
 
+  const openPageDetails = (item: CarouselCardItem) => {
+    const record = libraryMods.find((mod) => mod.id === item.id);
+    const gameBananaId = Number(record?.gamebananaId);
+    if (
+      onSelectMod &&
+      /^\d+$/.test(record?.gamebananaId ?? "") &&
+      Number.isSafeInteger(gameBananaId) &&
+      gameBananaId > 0
+    ) {
+      onSelectMod(gameBananaId);
+      return;
+    }
+    const sourceUrl = safeExternalUrl(record?.sourceUrl ?? "");
+    if (sourceUrl) {
+      void openUrl(sourceUrl).catch((reason: unknown) =>
+        setError(String(reason)),
+      );
+      return;
+    }
+    setDetailsItem(item);
+  };
+
   const importFolder = async () => {
     const selected = await open({
       directory: true,
@@ -509,7 +535,7 @@ export function ModsView({
                   }}
                   onSeeDetails={() => {
                     playUiSound("open");
-                    setDetailsItem(item);
+                    openPageDetails(item);
                   }}
                   onLaunch={() => launch(item)}
                   onOpenFolder={() => {
@@ -709,7 +735,7 @@ export function ModsView({
                 }}
                 onSeeDetails={() => {
                   playUiSound("open");
-                  setDetailsItem(item);
+                  openPageDetails(item);
                 }}
                 onLaunch={() => launch(item)}
                 onOpenFolder={() => {
