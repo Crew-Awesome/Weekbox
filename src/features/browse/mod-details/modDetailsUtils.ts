@@ -6,34 +6,6 @@ export type GalleryItem =
   | { kind: "video"; url: string; thumbnailUrl?: string }
   | { kind: "image"; url: string; thumbnailUrl: string };
 
-export const GALLERY_OFFSETS = [-2, -1, 0, 1, 2] as const;
-export type GalleryOffset = (typeof GALLERY_OFFSETS)[number];
-
-export function galleryOffsetClass(
-  offset: GalleryOffset,
-  isMobile: boolean,
-): string {
-  if (isMobile) {
-    const mobileClasses: Record<GalleryOffset, string> = {
-      [-2]: "left-[-6%] z-0 w-[12%] h-[82%] opacity-0 pointer-events-none",
-      [-1]: "left-[6%] z-10 w-[12%] h-[82%] opacity-75 hover:opacity-100",
-      [0]: "left-1/2 z-20 w-[86%] aspect-video opacity-100",
-      [1]: "left-[94%] z-10 w-[12%] h-[82%] opacity-75 hover:opacity-100",
-      [2]: "left-[106%] z-0 w-[12%] h-[82%] opacity-0 pointer-events-none",
-    };
-    return mobileClasses[offset];
-  }
-
-  const desktopClasses: Record<GalleryOffset, string> = {
-    [-2]: "left-[-9%] z-0 w-[16%] h-[82%] opacity-0 pointer-events-none",
-    [-1]: "left-[6.5%] z-10 w-[13%] h-[82%] opacity-75 hover:opacity-100",
-    [0]: "left-1/2 z-20 w-[72%] aspect-video opacity-100",
-    [1]: "left-[93.5%] z-10 w-[13%] h-[82%] opacity-75 hover:opacity-100",
-    [2]: "left-[109%] z-0 w-[16%] h-[82%] opacity-0 pointer-events-none",
-  };
-  return desktopClasses[offset];
-}
-
 export function safeExternalUrl(url: string): string | undefined {
   try {
     const parsed = new URL(url);

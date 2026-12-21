@@ -100,21 +100,101 @@ fn new_id() -> String {
     )
 }
 
-pub fn managed_instance_destination(
+fn reserve_managed_instance_destination(
     library_root: &Path,
     family_id: &str,
     version: &str,
-) -> PathBuf {
-    let family = family_segment(family_id);
-    let version = safe_segment(version, "unknown-version");
-    let family_root = library_root.join("engines").join(family);
-    let mut destination = family_root.join(&version);
-    let mut index = 2u32;
-    while destination.exists() {
-        destination = family_root.join(format!("{version}-{index}"));
-        index += 1;
+) -> Result<PathBuf, String> {
+    let canonical_library = library_root
+        .canonicalize()
+        .map_err(|error| error.to_string())?;
+    let engines_root = canonical_library.join("engines");
+    if crate::services::library_service::is_reparse_point(&engines_root) {
+        return Err("The managed engine folder cannot be a junction or symbolic link.".into());
     }
-    destination
+    fs::create_dir_all(&engines_root).map_err(|error| error.to_string())?;
+    if engines_root
+        .canonicalize()
+        .map_err(|error| error.to_string())?
+        .parent()
+        != Some(canonical_library.as_path())
+    {
+        return Err("The managed engine folder is outside the selected library.".into());
+    }
+    let family_root = engines_root.join(family_segment(family_id));
+    if crate::services::library_service::is_reparse_point(&family_root) {
+        return Err("The engine family folder cannot be a junction or symbolic link.".into());
+    }
+    fs::create_dir_all(&family_root).map_err(|error| error.to_string())?;
+    if family_root
+        .canonicalize()
+        .map_err(|error| error.to_string())?
+        .parent()
+        != Some(engines_root.as_path())
+    {
+        return Err("The engine family folder is outside the selected library.".into());
+    }
+    let version = safe_segment(version, "unknown-version");
+    let mut suffix = 1u32;
+    loop {
+        let name = if suffix == 1 {
+            version.clone()
+        } else {
+            format!("{version}-{suffix}")
+        };
+        let destination = family_root.join(name);
+        match fs::create_dir(&destination) {
+            Ok(()) => return Ok(destination),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => suffix += 1,
+            Err(error) => {
+                return Err(format!(
+                    "Could not reserve the engine installation folder: {error}"
+                ))
+            }
+        }
+    }
+}
+
+fn copy_tree_into_reserved(
+    source: &Path,
+    destination: &Path,
+    relative: &Path,
+    excluded: &[String],
+) -> Result<(), String> {
+    for entry in fs::read_dir(source).map_err(|error| error.to_string())? {
+        let entry = entry.map_err(|error| error.to_string())?;
+        let from = entry.path();
+        let to = destination.join(entry.file_name());
+        let child_relative = relative.join(entry.file_name());
+        let child_key = child_relative.to_string_lossy().replace('\\', "/");
+        if excluded
+            .iter()
+            .any(|item| child_key == *item || child_key.starts_with(&format!("{item}/")))
+        {
+            continue;
+        }
+        if crate::services::library_service::is_reparse_point(&from) {
+            return Err(
+                "Engine folders containing unregistered symbolic links cannot be copied.".into(),
+            );
+        }
+        if entry
+            .file_type()
+            .map_err(|error| error.to_string())?
+            .is_dir()
+        {
+            fs::create_dir(&to).map_err(|error| error.to_string())?;
+            copy_tree_into_reserved(&from, &to, &child_relative, excluded)?;
+        } else if entry
+            .file_type()
+            .map_err(|error| error.to_string())?
+            .is_file()
+        {
+            fs::copy(from, to)
+                .map_err(|error| format!("Could not copy imported engine: {error}"))?;
+        }
+    }
+    Ok(())
 }
 
 pub fn family_segment(family_id: &str) -> String {
@@ -865,24 +945,23 @@ pub fn duplicate_instance(app: &AppHandle, id: &str) -> Result<EngineInstance, S
         .find(|item| item.id == id)
         .cloned()
         .ok_or("Engine instance not found.")?;
-    let new_id = new_id();
-    let dest = managed_instance_destination(
-        &crate::services::library_service::library_root(app)?,
-        &source.family_id,
-        &source.version,
-    );
-    if let Some(parent) = dest.parent() {
-        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-    }
     let source_path = PathBuf::from(&source.install_path);
     let canonical_source = source_path
         .canonicalize()
         .map_err(|error| format!("Could not inspect engine installation: {error}"))?;
-    if dest.starts_with(&canonical_source) || dest.exists() {
+    let new_id = new_id();
+    let dest = reserve_managed_instance_destination(
+        &crate::services::library_service::library_root(app)?,
+        &source.family_id,
+        &source.version,
+    )?;
+    if crate::services::library_service::path_is_within(&dest, &canonical_source) {
+        let _ = fs::remove_dir(&dest);
         return Err("The duplicate engine destination is not safe to use.".into());
     }
     let excluded = crate::services::library_service::owned_engine_injection_paths(app, id)?;
-    if let Err(error) = copy_tree_filtered(&canonical_source, &dest, &excluded) {
+    if let Err(error) = copy_tree_into_reserved(&canonical_source, &dest, Path::new(""), &excluded)
+    {
         let _ = fs::remove_dir_all(&dest);
         return Err(error);
     }
@@ -891,7 +970,13 @@ pub fn duplicate_instance(app: &AppHandle, id: &str) -> Result<EngineInstance, S
         let _ = fs::remove_dir_all(&dest);
         return Err(error);
     }
-    let mod_directories = inspect_folder(&dest.to_string_lossy())?.mod_directories;
+    let mod_directories = match inspect_folder(&dest.to_string_lossy()) {
+        Ok(inspected) => inspected.mod_directories,
+        Err(error) => {
+            let _ = fs::remove_dir_all(&dest);
+            return Err(error);
+        }
+    };
     let ownership = "managed";
     let mut cloned = source;
     cloned.id = new_id;
@@ -951,13 +1036,38 @@ pub fn uninstall_instance(app: &AppHandle, id: &str) -> Result<(), String> {
         let managed_root = managed_root
             .canonicalize()
             .map_err(|_| "The managed engine folder is unavailable.")?;
+        let metadata = fs::symlink_metadata(&source)
+            .map_err(|error| format!("Could not verify the engine folder: {error}"))?;
         let canonical_source = source
             .canonicalize()
             .map_err(|error| format!("Could not verify the engine folder: {error}"))?;
-        if !canonical_source.starts_with(&managed_root) || canonical_source == managed_root {
+        let family_folder = canonical_source
+            .parent()
+            .ok_or("Could not verify the engine family folder.")?;
+        let relative_install =
+            crate::services::library_service::relative_path(&canonical_source, &managed_root);
+        let relative_family =
+            crate::services::library_service::relative_path(family_folder, &managed_root);
+        if !metadata.is_dir()
+            || crate::services::library_service::is_reparse_point(&source)
+            || crate::services::library_service::has_reparse_ancestor(&source, &managed_root)
+            || relative_install.is_none_or(|path| path.components().count() != 2)
+            || relative_family.is_none_or(|path| path.components().count() != 1)
+        {
             return Err(
                 "WeekBox will not remove engine files outside its managed instance folder.".into(),
             );
+        }
+        for other in load_instances(app)?
+            .into_iter()
+            .filter(|other| other.id != id)
+        {
+            let other_path = Path::new(&other.install_path);
+            if crate::services::library_service::path_is_within(other_path, &source)
+                || crate::services::library_service::path_is_within(&source, other_path)
+            {
+                return Err("The engine installation overlaps another registered instance.".into());
+            }
         }
         fs::remove_dir_all(&canonical_source)
             .map_err(|error| format!("Could not permanently delete engine files: {error}"))?;
@@ -980,10 +1090,10 @@ pub fn open_instance_folder(app: &AppHandle, id: &str) -> Result<(), String> {
 }
 
 pub fn launch_instance(app: &AppHandle, id: &str) -> Result<(), String> {
-    launch_instance_args(app, id, &[], None)
+    launch_instance_args(app, id, &[], None, false)
 }
 
-pub fn launch_instance_with_mod(
+pub fn launch_instance_with_mod_locked(
     app: &AppHandle,
     id: &str,
     mod_folder: &str,
@@ -995,9 +1105,15 @@ pub fn launch_instance_with_mod(
         .find(|item| item.id == id)
         .ok_or("Engine instance not found.")?;
     if item.family_id == "codename" {
-        launch_instance_args(app, id, &["-mod".into(), mod_folder.into()], Some(mod_id))
+        launch_instance_args(
+            app,
+            id,
+            &["-mod".into(), mod_folder.into()],
+            Some(mod_id),
+            true,
+        )
     } else {
-        launch_instance_args(app, id, &[], Some(mod_id))
+        launch_instance_args(app, id, &[], Some(mod_id), true)
     }
 }
 
@@ -1006,8 +1122,15 @@ fn launch_instance_args(
     id: &str,
     args: &[String],
     launched_mod: Option<&str>,
+    operation_locked: bool,
 ) -> Result<(), String> {
-    let _operation = crate::services::library_service::begin_resource_operation("engine", id)?;
+    let _operation = if operation_locked {
+        None
+    } else {
+        Some(crate::services::library_service::begin_resource_operation(
+            "engine", id,
+        )?)
+    };
     crate::services::library_service::ensure_library_available(app)?;
     ensure_not_running(id)?;
     let items = load_instances(app)?;
@@ -1060,11 +1183,36 @@ pub fn stop_instance(id: &str) -> Result<(), String> {
     let mut running = process_map()
         .lock()
         .map_err(|_| "Engine process state is unavailable.")?;
-    if let Some(mut child) = running.remove(id) {
+    if let Some(child) = running.get_mut(id) {
+        if child
+            .try_wait()
+            .map_err(|error| format!("Could not inspect the engine process: {error}"))?
+            .is_some()
+        {
+            running.remove(id);
+            return Ok(());
+        }
         child
             .kill()
             .map_err(|error| format!("Could not stop the engine: {error}"))?;
-        let _ = child.wait();
+        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        loop {
+            match child.try_wait() {
+                Ok(Some(_)) => {
+                    running.remove(id);
+                    break;
+                }
+                Ok(None) if std::time::Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(25))
+                }
+                Ok(None) => {
+                    return Err(
+                        "The engine process did not exit after termination was requested.".into(),
+                    )
+                }
+                Err(error) => return Err(format!("Could not verify engine termination: {error}")),
+            }
+        }
     }
     Ok(())
 }
@@ -1103,26 +1251,17 @@ pub fn import_folder(
     }
     let id = new_id();
     let library_root = crate::services::library_service::library_root(app)?;
+    let canonical_library_root = library_root
+        .canonicalize()
+        .map_err(|error| error.to_string())?;
+    if source.starts_with(&canonical_library_root) || canonical_library_root.starts_with(&source) {
+        return Err("Choose an engine folder outside the WeekBox library when copying it.".into());
+    }
     let destination =
-        managed_instance_destination(&library_root, &request.family_id, &request.version);
-    let instances_root = destination.parent().ok_or("Invalid engine destination.")?;
-    if request.copy_into_library {
-        let library_root = crate::services::library_service::library_root(app)?
-            .canonicalize()
-            .map_err(|error| error.to_string())?;
-        if source.starts_with(&library_root) || library_root.starts_with(&source) {
-            return Err(
-                "Choose an engine folder outside the WeekBox library when copying it.".into(),
-            );
-        }
-        if destination.exists() {
-            return Err("The generated engine installation path already exists.".into());
-        }
-        fs::create_dir_all(&instances_root).map_err(|error| error.to_string())?;
-        if let Err(error) = copy_tree(&source, &destination) {
-            let _ = fs::remove_dir_all(&destination);
-            return Err(error);
-        }
+        reserve_managed_instance_destination(&library_root, &request.family_id, &request.version)?;
+    if let Err(error) = copy_tree_into_reserved(&source, &destination, Path::new(""), &[]) {
+        let _ = fs::remove_dir_all(&destination);
+        return Err(error);
     }
     let install_path = if request.copy_into_library {
         destination.to_string_lossy().into_owned()
@@ -1136,7 +1275,13 @@ pub fn import_folder(
         }
         return Err(error);
     }
-    let mod_directories = inspect_folder(&destination.to_string_lossy())?.mod_directories;
+    let mod_directories = match inspect_folder(&destination.to_string_lossy()) {
+        Ok(inspected) => inspected.mod_directories,
+        Err(error) => {
+            let _ = fs::remove_dir_all(&destination);
+            return Err(error);
+        }
+    };
     let item = EngineInstance {
         id,
         family_id: request.family_id,
@@ -1216,11 +1361,14 @@ fn normalize_copied_engine_root(root: &Path, executable: &mut String) -> Result<
             .map_err(|error| error.to_string())?
             .collect::<Result<Vec<_>, _>>()
             .map_err(|error| error.to_string())?;
+        if children
+            .iter()
+            .any(|child| fs::symlink_metadata(root.join(child.file_name())).is_ok())
+        {
+            return Err("Copied engine wrapper contains conflicting paths.".into());
+        }
         for child in children {
             let target = root.join(child.file_name());
-            if target.exists() {
-                return Err("Copied engine wrapper contains conflicting paths.".into());
-            }
             fs::rename(child.path(), target)
                 .map_err(|error| format!("Could not normalize copied engine folder: {error}"))?;
         }
@@ -1315,6 +1463,13 @@ fn inspect_entries(
                         directories.push(relative);
                     }
                 }
+                continue;
+            }
+            if ["assets", "examples", "tools"]
+                .iter()
+                .any(|skip| skip.eq_ignore_ascii_case(name))
+            {
+                continue;
             }
             inspect_entries(root, &path, depth + 1, executables, directories)?;
         } else if path.is_file()
@@ -1330,57 +1485,6 @@ fn inspect_entries(
             if let Ok(relative) = path.strip_prefix(root) {
                 executables.push(relative.to_string_lossy().replace('\\', "/"));
             }
-        }
-    }
-    Ok(())
-}
-
-fn copy_tree(source: &Path, target: &Path) -> Result<(), String> {
-    copy_tree_filtered(source, target, &[])
-}
-
-fn copy_tree_filtered(source: &Path, target: &Path, excluded: &[String]) -> Result<(), String> {
-    copy_tree_filtered_at(source, target, Path::new(""), excluded)
-}
-
-fn copy_tree_filtered_at(
-    source: &Path,
-    target: &Path,
-    relative: &Path,
-    excluded: &[String],
-) -> Result<(), String> {
-    let key = relative.to_string_lossy().replace('\\', "/");
-    if excluded
-        .iter()
-        .any(|item| key == *item || key.starts_with(&format!("{item}/")))
-    {
-        return Ok(());
-    }
-    fs::create_dir(target).map_err(|error| error.to_string())?;
-    for entry in fs::read_dir(source).map_err(|error| error.to_string())? {
-        let entry = entry.map_err(|error| error.to_string())?;
-        let kind = entry.file_type().map_err(|error| error.to_string())?;
-        let from = entry.path();
-        let to = target.join(entry.file_name());
-        let child_relative = relative.join(entry.file_name());
-        let child_key = child_relative.to_string_lossy().replace('\\', "/");
-        if excluded
-            .iter()
-            .any(|item| child_key == *item || child_key.starts_with(&format!("{item}/")))
-        {
-            continue;
-        }
-        if crate::services::library_service::is_reparse_point(&from) {
-            return Err(format!(
-                "Engine folders containing unregistered symbolic links cannot be copied: {}",
-                from.display()
-            ));
-        }
-        if kind.is_dir() {
-            copy_tree_filtered_at(&from, &to, &child_relative, excluded)?;
-        } else if kind.is_file() {
-            fs::copy(from, to)
-                .map_err(|error| format!("Could not copy imported engine: {error}"))?;
         }
     }
     Ok(())
@@ -1402,13 +1506,7 @@ pub fn register_downloaded_instance(
         return Err("This download ID is already registered to a different engine folder.".into());
     }
     let inspected = inspect_folder(&install_path.to_string_lossy())?;
-    let executable = inspected
-        .executables
-        .iter()
-        .filter(|path| !is_auxiliary_executable(path))
-        .min_by_key(|path| executable_score(path, &metadata.family_id))
-        .cloned()
-        .ok_or("No runnable engine executable was found after extraction.")?;
+    let executable = select_engine_executable(&inspected.executables, &metadata.family_name)?;
     let item = EngineInstance {
         id: id.into(),
         family_id: metadata.family_id.clone(),
@@ -1435,46 +1533,41 @@ pub fn register_downloaded_instance(
 }
 
 fn is_auxiliary_executable(path: &str) -> bool {
-    let name = Path::new(path)
-        .file_stem()
+    Path::new(path)
+        .file_name()
         .and_then(|value| value.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    [
-        "unins",
-        "uninstall",
-        "crash",
-        "updater",
-        "update",
-        "helper",
-        "installer",
-        "setup",
-        "redist",
-        "dxdiag",
-    ]
-    .iter()
-    .any(|excluded| name.contains(excluded))
+        .is_some_and(|name| name.to_ascii_lowercase().starts_with("fe-crashdialog"))
 }
 
-fn executable_score(path: &str, family_id: &str) -> (usize, u8, String) {
-    let components = Path::new(path).components().count();
-    let stem = Path::new(path)
-        .file_stem()
-        .and_then(|value| value.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    let expected = match family_id {
-        "fpsplus" => ["fpsplus", "fps plus"],
-        "psych" | "psychonline" => ["psychengine", "psych engine"],
-        "codename" => ["codename", "funkin"],
-        "pslice" => ["pslice", "p-slice"],
-        "vslice" => ["funkin", "fridaynightfunkin"],
-        _ => ["game", "engine"],
+fn select_engine_executable(paths: &[String], family_name: &str) -> Result<String, String> {
+    let candidates = paths
+        .iter()
+        .filter(|path| !is_auxiliary_executable(path))
+        .collect::<Vec<_>>();
+    let family_words = family_name
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .filter(|word| word.len() > 1)
+        .map(str::to_ascii_lowercase)
+        .collect::<Vec<_>>();
+    let matching = candidates
+        .iter()
+        .filter(|path| {
+            let stem = Path::new(path)
+                .file_stem()
+                .and_then(|value| value.to_str())
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            !family_words.is_empty() && family_words.iter().all(|word| stem.contains(word))
+        })
+        .collect::<Vec<_>>();
+    let selected = match matching.as_slice() {
+        [path] => *path,
+        [] if candidates.len() == 1 => candidates[0],
+        [] => return Err(
+            "The engine archive contains multiple executables and none matches its family name."
+                .into(),
+        ),
+        _ => return Err("The engine archive contains multiple matching executables.".into()),
     };
-    let mismatch = if expected.iter().any(|name| stem.contains(name)) {
-        0
-    } else {
-        1
-    };
-    (components, mismatch, stem)
+    Ok(selected.clone())
 }

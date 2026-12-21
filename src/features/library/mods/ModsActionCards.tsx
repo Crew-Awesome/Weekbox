@@ -8,7 +8,7 @@ export function ImportModCard({ onClick }: { onClick: () => void }) {
         playUiSound("open");
         onClick();
       }}
-      className="group relative flex aspect-video w-full min-w-0 flex-col items-center justify-center gap-[0.5rem] overflow-hidden rounded-[0.5rem] border border-dashed border-[var(--wb-border-subtle)] bg-[var(--wb-bg-surface)] p-[1rem] text-[var(--wb-text-muted)] transition-colors hover:border-[var(--wb-accent)] hover:bg-[var(--wb-bg-surface-hover)] hover:text-[var(--wb-accent)] cursor-pointer"
+      className="group relative flex aspect-video w-full min-w-0 flex-col items-center justify-center gap-[0.5rem] overflow-hidden rounded-[0.5rem] bg-[var(--wb-bg-surface)] p-[1rem] text-[var(--wb-text-muted)] transition-colors hover:bg-[var(--wb-bg-surface-hover)] hover:text-[var(--wb-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wb-accent)] cursor-pointer"
     >
       <svg
         viewBox="0 0 24 24"
@@ -34,7 +34,7 @@ export function NewCollectionCard({ onClick }: { onClick: () => void }) {
       <button
         type="button"
         onClick={onClick}
-        className="relative z-10 flex aspect-video w-full flex-col items-center justify-center gap-[0.5rem] overflow-hidden rounded-[0.5rem] border border-dashed border-[var(--wb-border-subtle)] bg-[var(--wb-bg-surface)] p-[1rem] text-[var(--wb-text-muted)] transition-colors hover:border-[var(--wb-accent)] hover:bg-[var(--wb-bg-surface-hover)] hover:text-[var(--wb-accent)] cursor-pointer"
+        className="relative z-10 flex aspect-video w-full flex-col items-center justify-center gap-[0.5rem] overflow-hidden rounded-[0.5rem] bg-[var(--wb-bg-surface)] p-[1rem] text-[var(--wb-text-muted)] transition-colors hover:bg-[var(--wb-bg-surface-hover)] hover:text-[var(--wb-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wb-accent)] cursor-pointer"
       >
         <svg
           viewBox="0 0 24 24"

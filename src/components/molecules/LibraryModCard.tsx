@@ -35,6 +35,7 @@ export function LibraryModCard({
 }: LibraryModCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const [keyboardFocused, setKeyboardFocused] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -45,8 +46,18 @@ export function LibraryModCard({
         setCollectionsOpen(false);
       }
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        setCollectionsOpen(false);
+      }
+    };
     document.addEventListener("pointerdown", handlePointerDown);
-    return () => document.removeEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [menuOpen]);
 
   const closeMenu = () => {
@@ -64,20 +75,38 @@ export function LibraryModCard({
     <div
       ref={cardRef}
       className={`group relative w-full ${menuOpen ? "z-30" : ""}`}
+      onFocusCapture={(event) => {
+        setKeyboardFocused(
+          (event.target as HTMLElement).matches(":focus-visible"),
+        );
+      }}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setKeyboardFocused(false);
+        }
+      }}
+      onMouseLeave={() => {
+        setMenuOpen(false);
+        setCollectionsOpen(false);
+      }}
     >
       <div className="relative isolate aspect-video w-full overflow-hidden rounded-[0.5rem]">
-        <MediaCard item={item} layout="grid" fill onSelect={() => undefined} />
+        <MediaCard
+          item={item}
+          layout="grid"
+          fill
+          ariaLabel={`${item.running ? "Stop" : "Play"} ${item.title}`}
+          ariaPressed={item.running ?? false}
+          disabled={!item.running && item.missing}
+          onSelect={() => onLaunch?.()}
+        />
         <div
-          className={`pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[0.5rem] bg-black/25 shadow-none drop-shadow-none transition-opacity duration-200 ${item.running ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}
+          className={`pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[0.5rem] bg-black/25 shadow-none drop-shadow-none transition-opacity duration-200 ${item.running || keyboardFocused ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
           aria-hidden="true"
         />
-        <button
-          type="button"
-          aria-label={`${item.running ? "Stop" : "Play"} ${item.title}`}
-          aria-pressed={item.running ?? false}
-          disabled={!item.running && item.missing}
-          onClick={onLaunch}
-          className={`pointer-events-auto absolute left-1/2 top-1/2 z-20 grid h-[3rem] w-[3rem] -translate-x-1/2 -translate-y-1/2 place-items-center border-0 bg-transparent p-0 shadow-none drop-shadow-none outline-none ring-0 transition-opacity duration-200 focus-visible:opacity-100 disabled:cursor-not-allowed disabled:opacity-35 ${item.running ? "text-[var(--wb-accent)] opacity-100" : "text-white opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}
+        <div
+          className={`pointer-events-none absolute left-1/2 top-1/2 z-20 grid h-[3rem] w-[3rem] -translate-x-1/2 -translate-y-1/2 place-items-center transition-opacity duration-200 ${item.running ? "text-[var(--wb-accent)] opacity-100" : keyboardFocused ? "text-white opacity-100" : "text-white opacity-0 group-hover:opacity-100"}`}
+          aria-hidden="true"
         >
           {item.running ? (
             <svg
@@ -96,7 +125,7 @@ export function LibraryModCard({
               <path d="M6 3.8a1 1 0 0 1 1.52-.85l13 8.2a1 1 0 0 1 0 1.7l-13 8.2A1 1 0 0 1 6 20.2z" />
             </svg>
           )}
-        </button>
+        </div>
         <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[0.5rem]">
           <button
             type="button"

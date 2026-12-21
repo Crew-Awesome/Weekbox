@@ -106,7 +106,6 @@ export interface LibraryStorageInfo {
   mods: number;
   engines: number;
   registeredBytes: number;
-  trashBytes: number;
   missingInstallations: number;
   temporaryItemsRemoved: number;
 }

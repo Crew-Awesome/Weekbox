@@ -17,7 +17,7 @@ use crate::models::library::{
 };
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
-const DB_VERSION: i32 = 6;
+const DB_VERSION: i32 = 7;
 const LIBRARY_CHANGED_EVENT: &str = "library-changed";
 
 #[derive(Default)]
@@ -308,6 +308,17 @@ fn migrate(conn: &mut Connection) -> Result<(), String> {
             PRAGMA user_version = 6;",
         )
         .map_err(|error| format!("Could not migrate removal recovery state: {error}"))?;
+        version = 6;
+    }
+    if version == 6 {
+        tx.execute_batch(
+            "CREATE TABLE download_history_tombstones (
+                id TEXT PRIMARY KEY NOT NULL,
+                removed_at INTEGER NOT NULL
+            );
+            PRAGMA user_version = 7;",
+        )
+        .map_err(|error| format!("Could not migrate download history removals: {error}"))?;
     }
     tx.commit()
         .map_err(|error| format!("Could not finalize library database migration: {error}"))?;
@@ -369,6 +380,26 @@ pub(crate) fn is_reparse_point(path: &Path) -> bool {
     }
 }
 
+pub(crate) fn has_reparse_ancestor(path: &Path, root: &Path) -> bool {
+    let Some(relative) = relative_path(path, root) else {
+        return true;
+    };
+    let mut current = root.to_path_buf();
+    if is_reparse_point(&current) {
+        return true;
+    }
+    for component in relative.components() {
+        if !matches!(component, std::path::Component::Normal(_)) {
+            return true;
+        }
+        current.push(component.as_os_str());
+        if is_reparse_point(&current) {
+            return true;
+        }
+    }
+    false
+}
+
 fn normalized_path(path: &Path) -> PathBuf {
     let absolute = if path.is_absolute() {
         path.to_path_buf()
@@ -399,13 +430,13 @@ fn normalized_path(path: &Path) -> PathBuf {
     result
 }
 
-fn path_is_within(path: &Path, root: &Path) -> bool {
+pub(crate) fn path_is_within(path: &Path, root: &Path) -> bool {
     let path = path_key(path);
     let root = path_key(root);
     path == root || path.starts_with(&format!("{}/", root.trim_end_matches('/')))
 }
 
-fn relative_path(path: &Path, root: &Path) -> Option<PathBuf> {
+pub(crate) fn relative_path(path: &Path, root: &Path) -> Option<PathBuf> {
     let path = lexical_path(path).to_string_lossy().replace('\\', "/");
     let root = lexical_path(root).to_string_lossy().replace('\\', "/");
     let prefix = root.trim_end_matches('/');
@@ -417,6 +448,9 @@ fn relative_path(path: &Path, root: &Path) -> Option<PathBuf> {
     };
     if !equal {
         return None;
+    }
+    if path.len() == prefix.len() {
+        return Some(PathBuf::new());
     }
     let tail = path.get(prefix.len()..)?.strip_prefix('/')?;
     Some(PathBuf::from(
@@ -493,6 +527,18 @@ pub fn download_installation_is_registered(
     Ok(stored_path.is_some_and(|stored| path_key(Path::new(&stored)) == path_key(path)))
 }
 
+pub fn installation_path_is_registered(app: &AppHandle, path: &Path) -> Result<bool, String> {
+    let mods = list_mods(app)?;
+    let engines = list_engine_instances(app)?;
+    Ok(mods.iter().any(|item| {
+        path_is_within(Path::new(&item.install_path), path)
+            || path_is_within(path, Path::new(&item.install_path))
+    }) || engines.iter().any(|item| {
+        path_is_within(Path::new(&item.install_path), path)
+            || path_is_within(path, Path::new(&item.install_path))
+    }))
+}
+
 pub fn save_download_state(
     app: &AppHandle,
     items: &[DownloadItem],
@@ -526,6 +572,34 @@ pub fn save_download_state(
     tx.execute("INSERT INTO download_stats(key,value) VALUES ('downloaded_bytes',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [downloaded_bytes.to_string()]).map_err(|error| error.to_string())?;
     tx.execute("INSERT INTO download_stats(key,value) VALUES ('peak_speed',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [peak_speed.to_string()]).map_err(|error| error.to_string())?;
     tx.commit().map_err(|error| error.to_string())
+}
+
+pub fn mark_download_history_removed(app: &AppHandle, ids: &[String]) -> Result<(), String> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let mut conn = connection(app)?;
+    let tx = conn
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(|error| error.to_string())?;
+    for id in ids {
+        tx.execute(
+            "INSERT OR IGNORE INTO download_history_tombstones(id,removed_at) VALUES (?1,?2)",
+            params![id, now()],
+        )
+        .map_err(|error| error.to_string())?;
+    }
+    tx.commit().map_err(|error| error.to_string())
+}
+
+pub fn download_history_was_removed(app: &AppHandle, id: &str) -> Result<bool, String> {
+    connection(app)?
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM download_history_tombstones WHERE id=?1)",
+            [id],
+            |row| row.get(0),
+        )
+        .map_err(|error| error.to_string())
 }
 
 pub fn load_download_state(
@@ -602,7 +676,6 @@ pub fn initialize(app: &AppHandle) -> Result<(), String> {
     if let Err(error) = resume_storage_transfer(app) {
         eprintln!("WeekBox preserved an incomplete library transfer: {error}");
     }
-    recover_removal_operations(app)?;
     migrate_previous_v3_engine_registry(app)?;
     Ok(())
 }
@@ -706,35 +779,37 @@ fn load_mod_injection_paths(
 }
 
 fn injection_destination(item: &LibraryMod, engine: &EngineInstance) -> PathBuf {
-    let expected = engine_mod_directory(engine, item).join(mod_folder_name(item, engine));
+    engine_mod_directory(engine, item).join(mod_folder_name(item, engine))
+}
+
+fn recorded_injection_destination(item: &LibraryMod, engine: &EngineInstance) -> Option<PathBuf> {
     item.injection_paths
         .get(&engine.id)
         .map(PathBuf::from)
         .filter(|stored| {
-            same_lexical_path(stored, &expected)
-                && is_owned_injection(Path::new(&item.install_path), stored, &item.id)
+            relative_path(stored, Path::new(&engine.install_path)).is_some_and(|relative| {
+                !relative.as_os_str().is_empty()
+                    && relative
+                        .components()
+                        .all(|component| matches!(component, std::path::Component::Normal(_)))
+            })
         })
-        .unwrap_or(expected)
+}
+
+fn validate_recorded_injection(item: &LibraryMod, engine: &EngineInstance) -> Result<(), String> {
+    if item.injection_paths.contains_key(&engine.id)
+        && recorded_injection_destination(item, engine).is_none()
+    {
+        return Err(format!(
+            "The saved injection path for {} is outside its engine folder.",
+            item.name
+        ));
+    }
+    Ok(())
 }
 
 fn same_lexical_path(left: &Path, right: &Path) -> bool {
-    let normalize = |path: &Path| {
-        path.components()
-            .map(|component| {
-                let value = component.as_os_str().to_string_lossy().to_string();
-                #[cfg(windows)]
-                {
-                    value.to_ascii_lowercase()
-                }
-                #[cfg(not(windows))]
-                {
-                    value
-                }
-            })
-            .collect::<Vec<_>>()
-            .join("/")
-    };
-    normalize(left) == normalize(right)
+    path_key(left) == path_key(right)
 }
 
 pub fn list_engine_instances(app: &AppHandle) -> Result<Vec<EngineInstance>, String> {
@@ -838,315 +913,14 @@ pub fn complete_engine_removal(app: &AppHandle, engine_id: &str) -> Result<(), S
     Ok(())
 }
 
-fn recover_removal_operations(app: &AppHandle) -> Result<(), String> {
-    let pending = {
-        let conn = connection(app)?;
-        let mut stmt = conn
-            .prepare("SELECT id,kind,original_path,recoverable_path,record_json,state FROM recoverable_removals WHERE state!='removed'")
-            .map_err(|error| error.to_string())?;
-        let rows = stmt
-            .query_map([], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                    row.get::<_, String>(3)?,
-                    row.get::<_, String>(4)?,
-                    row.get::<_, String>(5)?,
-                ))
-            })
-            .map_err(|error| error.to_string())?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| error.to_string())?;
-        rows
-    };
-    for (id, kind, original, recoverable, record, state) in pending {
-        if state == "permanently_deleting" {
-            if !recoverable.is_empty() && Path::new(&recoverable).exists() {
-                connection(app)?
-                    .execute(
-                        "UPDATE recoverable_removals SET state='removed' WHERE id=?1",
-                        [&id],
-                    )
-                    .map_err(|error| error.to_string())?;
-            } else {
-                connection(app)?
-                    .execute("DELETE FROM recoverable_removals WHERE id=?1", [&id])
-                    .map_err(|error| error.to_string())?;
-            }
-            continue;
-        }
-        if state == "restoring" {
-            restore_recoverable_removal(app, &id)?;
-            continue;
-        }
-        let recoverable_exists = !recoverable.is_empty() && Path::new(&recoverable).exists();
-        if recoverable_exists {
-            let mut conn = connection(app)?;
-            let tx = conn
-                .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
-                .map_err(|error| error.to_string())?;
-            match kind.as_str() {
-                "mod" => {
-                    let mod_id = id.split(':').nth(1).unwrap_or_default();
-                    tx.execute("DELETE FROM mods WHERE id=?1", [mod_id])
-                        .map_err(|error| error.to_string())?;
-                }
-                "engine" => {
-                    let engine_id = id.split(':').nth(1).unwrap_or_default();
-                    tx.execute("DELETE FROM engine_instances WHERE id=?1", [engine_id])
-                        .map_err(|error| error.to_string())?;
-                }
-                _ => return Err(format!("Removal journal {id} has an unsupported type.")),
-            }
-            tx.execute(
-                "UPDATE recoverable_removals SET state='removed' WHERE id=?1",
-                [&id],
-            )
-            .map_err(|error| error.to_string())?;
-            tx.commit().map_err(|error| error.to_string())?;
-        } else if Path::new(&original).exists() {
-            if kind == "mod" {
-                if let Ok(value) = serde_json::from_str::<Value>(&record) {
-                    let data = value.get("mod").cloned().unwrap_or(value);
-                    if let Ok(item) = serde_json::from_value::<LibraryMod>(data) {
-                        for engine in list_engine_instances(app)?
-                            .into_iter()
-                            .filter(|engine| item.engine_instance_ids.contains(&engine.id))
-                        {
-                            inject_mod(app, &item, &engine)?;
-                        }
-                    }
-                }
-            }
-            connection(app)?
-                .execute("DELETE FROM recoverable_removals WHERE id=?1", [&id])
-                .map_err(|error| error.to_string())?;
-        } else {
-            return Err(format!(
-                "Removal journal {id} has neither its original nor recoverable files."
-            ));
-        }
-    }
-    Ok(())
-}
-
-pub fn restore_recoverable_removal(app: &AppHandle, removal_id: &str) -> Result<(), String> {
-    let conn = connection(app)?;
-    let (kind, original_path, recoverable_path, record_json): (String, String, String, String) =
-        conn.query_row(
-            "SELECT kind,original_path,recoverable_path,record_json FROM recoverable_removals WHERE id=?1",
-            [removal_id],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-        )
-        .optional()
-        .map_err(|error| error.to_string())?
-        .ok_or("Recoverable installation not found.")?;
-    let resource_id = removal_id.split(':').nth(1).unwrap_or(removal_id);
-    let _operation = begin_resource_operation(&kind, resource_id)?;
-    let original = PathBuf::from(&original_path);
-    let recoverable = PathBuf::from(&recoverable_path);
-    let already_restored =
-        !recoverable_path.is_empty() && !Path::new(&recoverable_path).exists() && original.is_dir();
-    let moving_files = !recoverable_path.is_empty() && !already_restored;
-    if !moving_files && !already_restored && !recoverable_path.is_empty() {
-        return Err("The saved installation files are missing.".into());
-    }
-    if moving_files {
-        let trash = library_root(app)?.join(".trash");
-        let relative = relative_path(&recoverable, &trash);
-        if is_reparse_point(&trash)
-            || !relative.is_some_and(|path| {
-                matches!(
-                    path.components().collect::<Vec<_>>().as_slice(),
-                    [std::path::Component::Normal(_)]
-                )
-            })
-            || !recoverable.is_dir()
-            || is_reparse_point(&recoverable)
-        {
-            return Err(
-                "The saved installation files are missing or outside WeekBox's recovery folder."
-                    .into(),
-            );
-        }
-        if fs::symlink_metadata(&original).is_ok() {
-            return Err("The original installation path is occupied. Choose another location before restoring.".into());
-        }
-        let parent = original
-            .parent()
-            .ok_or("The original installation path is invalid.")?;
-        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-        connection(app)?
-            .execute(
-                "UPDATE recoverable_removals SET state='restoring' WHERE id=?1",
-                [removal_id],
-            )
-            .map_err(|error| format!("Could not journal restoration: {error}"))?;
-        fs::rename(&recoverable, &original)
-            .map_err(|error| format!("Could not restore the saved installation files: {error}"))?;
-    }
-    let result = (|| {
-        let mut conn = connection(app)?;
-        let tx = conn
-            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
-            .map_err(|error| error.to_string())?;
-        match kind.as_str() {
-            "mod" => {
-                let record: Value = serde_json::from_str(&record_json)
-                    .map_err(|error| format!("Saved mod metadata is invalid: {error}"))?;
-                let (mut item, collection_ids, engine_roots) = if let Some(saved_mod) =
-                    record.get("mod")
-                {
-                    (
-                        serde_json::from_value::<LibraryMod>(saved_mod.clone())
-                            .map_err(|error| format!("Saved mod metadata is invalid: {error}"))?,
-                        record
-                            .get("collections")
-                            .and_then(Value::as_array)
-                            .into_iter()
-                            .flatten()
-                            .filter_map(Value::as_str)
-                            .map(str::to_string)
-                            .collect::<Vec<_>>(),
-                        record.get("engineRoots").cloned().unwrap_or(Value::Null),
-                    )
-                } else {
-                    (
-                        serde_json::from_value::<LibraryMod>(record)
-                            .map_err(|error| format!("Saved mod metadata is invalid: {error}"))?,
-                        Vec::new(),
-                        Value::Null,
-                    )
-                };
-                if !item.missing && !original.is_dir() {
-                    return Err("The mod files could not be restored.".into());
-                }
-                let mut valid_engine_ids = Vec::new();
-                let mut missing_engine_ids = Vec::new();
-                for engine_id in &item.engine_instance_ids {
-                    let engine: Option<String> = tx
-                        .query_row(
-                            "SELECT install_path FROM engine_instances WHERE id=?1",
-                            [engine_id],
-                            |row| row.get(0),
-                        )
-                        .optional()
-                        .map_err(|error| error.to_string())?;
-                    let Some(engine_path) = engine else {
-                        missing_engine_ids.push(engine_id.clone());
-                        continue;
-                    };
-                    if let Some(stored_path) = item.injection_paths.get(engine_id).cloned() {
-                        if let Some(old_root) = engine_roots.get(engine_id).and_then(Value::as_str)
-                        {
-                            let relative = relative_path(
-                                Path::new(&stored_path),
-                                Path::new(old_root),
-                            )
-                            .ok_or(
-                                "A saved mod injection path escapes its previous engine folder.",
-                            )?;
-                            item.injection_paths.insert(
-                                engine_id.clone(),
-                                Path::new(&engine_path)
-                                    .join(relative)
-                                    .to_string_lossy()
-                                    .into_owned(),
-                            );
-                        }
-                    }
-                    if item.injection_paths.get(engine_id).is_some_and(|path| {
-                        relative_path(Path::new(path), Path::new(&engine_path)).is_none()
-                    }) {
-                        item.injection_paths.remove(engine_id);
-                        if let Some(metadata) = item.metadata.as_object_mut() {
-                            metadata.insert("injectionPathNeedsRepair".into(), Value::Bool(true));
-                        }
-                    }
-                    valid_engine_ids.push(engine_id.clone());
-                }
-                item.engine_instance_ids = valid_engine_ids;
-                item.engine_instance_id = item.engine_instance_ids.first().cloned();
-                if let Some(metadata) = item.metadata.as_object_mut() {
-                    if !missing_engine_ids.is_empty() {
-                        metadata.insert(
-                            "unresolvedEngineInstanceIds".into(),
-                            serde_json::to_value(missing_engine_ids).unwrap_or(Value::Null),
-                        );
-                    }
-                }
-                let metadata = item.metadata.to_string();
-                insert_mod(&tx, &item, &metadata)?;
-                for engine_id in &item.engine_instance_ids {
-                    let folder = item.injection_paths.get(engine_id);
-                    tx.execute(
-                        "INSERT INTO mod_engine_associations(mod_id,engine_instance_id,mod_folder) VALUES (?1,?2,?3)",
-                        params![item.id, engine_id, folder],
-                    )
-                    .map_err(|error| format!("Could not restore the mod's engine association: {error}"))?;
-                }
-                for collection_id in collection_ids {
-                    let exists: bool = tx
-                        .query_row(
-                            "SELECT EXISTS(SELECT 1 FROM collections WHERE id=?1)",
-                            [&collection_id],
-                            |row| row.get(0),
-                        )
-                        .map_err(|error| error.to_string())?;
-                    if exists {
-                        tx.execute(
-                            "INSERT OR IGNORE INTO collection_mods(collection_id,mod_id) VALUES (?1,?2)",
-                            params![collection_id, item.id],
-                        )
-                        .map_err(|error| format!("Could not restore collection membership: {error}"))?;
-                    }
-                }
-            }
-            "engine" => {
-                let mut item: EngineInstance = serde_json::from_str(&record_json)
-                    .map_err(|error| format!("Saved engine metadata is invalid: {error}"))?;
-                if moving_files && !original.is_dir() {
-                    return Err("The engine files could not be restored.".into());
-                }
-                item.missing = !original.is_dir();
-                let data = serde_json::to_string(&item).map_err(|error| error.to_string())?;
-                tx.execute(
-                    "INSERT INTO engine_instances(id,family_id,family_name,version,install_path,path_key,data_json) VALUES (?1,?2,?3,?4,?5,?6,?7)",
-                    params![item.id,item.family_id,item.family_name,item.version,item.install_path,path_key(&original),data],
-                )
-                .map_err(|error| format!("Could not restore the engine record: {error}"))?;
-            }
-            _ => return Err("This saved removal type is not supported.".into()),
-        }
-        tx.execute("DELETE FROM recoverable_removals WHERE id=?1", [removal_id])
-            .map_err(|error| error.to_string())?;
-        tx.commit().map_err(|error| error.to_string())?;
-        notify_library_changed(app);
-        Ok(())
-    })();
-    if result.is_err() && moving_files {
-        match fs::rename(&original, &recoverable) {
-            Ok(()) => {
-                let _ = connection(app).and_then(|conn| {
-                    conn.execute(
-                        "UPDATE recoverable_removals SET state='removed' WHERE id=?1",
-                        [removal_id],
-                    )
-                    .map_err(|error| error.to_string())
-                });
-            }
-            Err(error) => eprintln!("Could not roll back interrupted removal restoration: {error}"),
-        }
-    }
-    result
-}
-
 pub fn set_mod_associations(
     app: &AppHandle,
     mod_id: &str,
     engine_ids: &[String],
 ) -> Result<(), String> {
+    let mut selected_ids = engine_ids.to_vec();
+    let mut seen_ids = std::collections::HashSet::new();
+    selected_ids.retain(|engine_id| seen_ids.insert(engine_id.clone()));
     let _operation = begin_resource_operation("mod", mod_id)?;
     ensure_library_available(app)?;
     ensure_mod_stopped(mod_id)?;
@@ -1155,14 +929,26 @@ pub fn set_mod_associations(
         .find(|item| item.id == mod_id)
         .ok_or("Installed mod not found.")?;
     let engines = list_engine_instances(app)?;
+    for engine_id in &item.engine_instance_ids {
+        if let Some(engine) = engines.iter().find(|engine| &engine.id == engine_id) {
+            validate_recorded_injection(&item, engine)?;
+        }
+    }
     let mut affected_ids = item.engine_instance_ids.clone();
-    affected_ids.extend(engine_ids.iter().cloned());
+    affected_ids.extend(selected_ids.iter().cloned());
     affected_ids.sort();
     affected_ids.dedup();
     let _engine_operations = affected_ids
         .iter()
         .map(|engine_id| begin_resource_operation("engine", engine_id))
         .collect::<Result<Vec<_>, _>>()?;
+    for engine_id in &affected_ids {
+        if crate::services::engine_service::is_running(engine_id) {
+            return Err(
+                "Close every assigned engine before changing this mod's assignments.".into(),
+            );
+        }
+    }
     let mut selected_family: Option<String> = item.engine_family_id.clone();
     if selected_family.is_none() {
         selected_family = item.engine_instance_ids.iter().find_map(|old_id| {
@@ -1173,17 +959,17 @@ pub fn set_mod_associations(
         });
     }
     if selected_family.is_none() {
-        selected_family = engine_ids.first().and_then(|selected_id| {
+        selected_family = selected_ids.first().and_then(|selected_id| {
             engines
                 .iter()
                 .find(|engine| &engine.id == selected_id)
                 .map(|engine| engine.family_id.clone())
         });
     }
-    for engine_id in engine_ids {
+    for engine_id in &selected_ids {
         let engine = engines
             .iter()
-            .find(|engine| &engine.id == engine_id)
+            .find(|engine| engine.id == *engine_id)
             .ok_or("Choose an installed engine instance.")?;
         if engine.missing {
             return Err("A missing engine installation cannot be assigned to a mod.".into());
@@ -1201,12 +987,77 @@ pub fn set_mod_associations(
     let removed: Vec<&EngineInstance> = item
         .engine_instance_ids
         .iter()
-        .filter(|old_id| !engine_ids.contains(old_id))
+        .filter(|old_id| !selected_ids.contains(old_id))
         .filter_map(|old_id| engines.iter().find(|engine| &engine.id == old_id))
         .collect();
-    for engine in &removed {
+
+    let mut new_links: Vec<PathBuf> = Vec::new();
+    let mut desired_links: Vec<(&str, PathBuf)> = Vec::new();
+    for engine_id in &selected_ids {
+        let engine = engines
+            .iter()
+            .find(|engine| engine.id == *engine_id)
+            .ok_or("Choose an installed engine instance.")?;
         let destination = injection_destination(&item, engine);
-        remove_mod_link(Path::new(&item.install_path), &destination, mod_id)?;
+        let existed = fs::symlink_metadata(&destination).is_ok();
+        if let Err(error) = create_mod_link(Path::new(&item.install_path), &destination, mod_id) {
+            for path in new_links {
+                let _ = remove_mod_link(Path::new(&item.install_path), &path, mod_id);
+            }
+            return Err(error);
+        }
+        if !existed {
+            new_links.push(destination.clone());
+        }
+        desired_links.push((engine.id.as_str(), destination));
+    }
+
+    let mut removed_links: Vec<PathBuf> = removed
+        .iter()
+        .map(|engine| {
+            recorded_injection_destination(&item, engine)
+                .unwrap_or_else(|| injection_destination(&item, engine))
+        })
+        .collect();
+    for engine_id in &selected_ids {
+        let Some(engine) = engines.iter().find(|engine| engine.id == *engine_id) else {
+            continue;
+        };
+        if let Some(recorded) = recorded_injection_destination(&item, engine) {
+            let destination = injection_destination(&item, engine);
+            if !same_lexical_path(&recorded, &destination) {
+                removed_links.push(recorded);
+            }
+        }
+    }
+    removed_links.sort();
+    removed_links.dedup();
+    let mut removed_verified_links: Vec<PathBuf> = Vec::new();
+    for path in &removed_links {
+        let verified = match mod_link_targets(Path::new(&item.install_path), path, mod_id) {
+            Ok(verified) => verified,
+            Err(error) => {
+                for restore in &removed_verified_links {
+                    let _ = create_mod_link(Path::new(&item.install_path), restore, mod_id);
+                }
+                for new_link in &new_links {
+                    let _ = remove_mod_link(Path::new(&item.install_path), new_link, mod_id);
+                }
+                return Err(error);
+            }
+        };
+        if verified {
+            if let Err(error) = remove_mod_link(Path::new(&item.install_path), path, mod_id) {
+                for restore in &removed_verified_links {
+                    let _ = create_mod_link(Path::new(&item.install_path), restore, mod_id);
+                }
+                for new_link in &new_links {
+                    let _ = remove_mod_link(Path::new(&item.install_path), new_link, mod_id);
+                }
+                return Err(error);
+            }
+            removed_verified_links.push(path.clone());
+        }
     }
     let db_result = (|| -> Result<(), String> {
         let mut conn = connection(app)?;
@@ -1228,18 +1079,7 @@ pub fn set_mod_associations(
             [mod_id],
         )
         .map_err(|error| error.to_string())?;
-        for engine_id in engine_ids {
-            let engine = engines
-                .iter()
-                .find(|engine| &engine.id == engine_id)
-                .ok_or("Choose an installed engine instance.")?;
-            let destination = item
-                .injection_paths
-                .get(engine_id)
-                .map(PathBuf::from)
-                .unwrap_or_else(|| {
-                    engine_mod_directory(engine, &item).join(mod_folder_name(&item, engine))
-                });
+        for (engine_id, destination) in &desired_links {
             tx.execute(
                 "INSERT INTO mod_engine_associations(mod_id,engine_instance_id,mod_folder) VALUES (?1,?2,?3)",
                 params![mod_id, engine_id, destination.to_string_lossy().as_ref()],
@@ -1248,28 +1088,32 @@ pub fn set_mod_associations(
         }
         tx.execute(
             "UPDATE mods SET engine_instance_id=?1, engine_family_id=COALESCE(engine_family_id,?2), updated_at=?3 WHERE id=?4",
-            params![engine_ids.first(), selected_family, now(), mod_id],
+            params![selected_ids.first(), selected_family, now(), mod_id],
         )
         .map_err(|error| error.to_string())?;
         tx.commit().map_err(|error| error.to_string())
     })();
     if let Err(error) = db_result {
-        for engine in removed {
-            let _ = inject_mod(app, &item, engine);
+        let mut rollback_errors = Vec::new();
+        for path in &removed_verified_links {
+            if let Err(restore_error) = create_mod_link(Path::new(&item.install_path), path, mod_id)
+            {
+                rollback_errors.push(restore_error);
+            }
+        }
+        for path in &new_links {
+            if let Err(cleanup_error) = remove_mod_link(Path::new(&item.install_path), path, mod_id)
+            {
+                rollback_errors.push(cleanup_error);
+            }
+        }
+        if !rollback_errors.is_empty() {
+            return Err(format!(
+                "Could not save the mod assignments: {error}. Filesystem rollback also failed: {}",
+                rollback_errors.join("; ")
+            ));
         }
         return Err(error);
-    }
-    for engine_id in engine_ids {
-        let engine = engines
-            .iter()
-            .find(|engine| &engine.id == engine_id)
-            .ok_or("Choose an installed engine instance.")?;
-        inject_mod(app, &item, engine).map_err(|error| {
-            format!(
-                "The engine assignment was saved, but the mod could not be added to {}: {error}",
-                engine.name
-            )
-        })?;
     }
     notify_library_changed(app);
     Ok(())
@@ -1534,8 +1378,30 @@ pub fn register_downloaded_mod(
         .map(|_| notify_library_changed(app))
 }
 
-fn copy_tree(source: &Path, destination: &Path) -> Result<(), String> {
-    copy_tree_filtered_at(source, destination, Path::new(""), &[])
+fn copy_tree_into_reserved(source: &Path, destination: &Path) -> Result<(), String> {
+    for entry in fs::read_dir(source).map_err(|error| error.to_string())? {
+        let entry = entry.map_err(|error| error.to_string())?;
+        let from = entry.path();
+        let to = destination.join(entry.file_name());
+        if is_reparse_point(&from) {
+            return Err("Imported mod folders cannot contain symbolic links or junctions.".into());
+        }
+        if entry
+            .file_type()
+            .map_err(|error| error.to_string())?
+            .is_dir()
+        {
+            fs::create_dir(&to).map_err(|error| error.to_string())?;
+            copy_tree_into_reserved(&from, &to)?;
+        } else if entry
+            .file_type()
+            .map_err(|error| error.to_string())?
+            .is_file()
+        {
+            fs::copy(from, to).map_err(|error| format!("Could not copy mod files: {error}"))?;
+        }
+    }
+    Ok(())
 }
 
 fn copy_tree_filtered(
@@ -1608,20 +1474,31 @@ pub fn import_mod_folder(
     let id = new_id("mod");
     let mut copied = false;
     let destination = if request.copy_into_library {
-        let root = library_root(app)?.join("mods");
-        let canonical_root = root
-            .parent()
-            .ok_or("The library mod folder is invalid.")?
+        let library = library_root(app)?
             .canonicalize()
             .map_err(|error| error.to_string())?;
-        if source.starts_with(&canonical_root) || canonical_root.starts_with(&source) {
-            return Err("Choose a mod folder outside the WeekBox library when copying it.".into());
+        let root = library.join("mods");
+        if is_reparse_point(&root) {
+            return Err("The managed mod folder cannot be a junction or symbolic link.".into());
         }
         fs::create_dir_all(&root).map_err(|error| error.to_string())?;
+        if root
+            .canonicalize()
+            .map_err(|error| error.to_string())?
+            .parent()
+            != Some(library.as_path())
+        {
+            return Err("The managed mod folder is outside the selected library.".into());
+        }
+        if source.starts_with(&library) || library.starts_with(&source) {
+            return Err("Choose a mod folder outside the WeekBox library when copying it.".into());
+        }
         let final_path = root.join(&id);
         let staging = root.join(format!(".import-{id}"));
-        if let Err(error) =
-            copy_tree(&source, &staging).and_then(|_| verify_tree_copy(&source, &staging))
+        fs::create_dir(&staging)
+            .map_err(|error| format!("Could not reserve a mod import staging folder: {error}"))?;
+        if let Err(error) = copy_tree_into_reserved(&source, &staging)
+            .and_then(|_| verify_tree_copy(&source, &staging))
         {
             let _ = fs::remove_dir_all(&staging);
             return Err(error);
@@ -1889,10 +1766,33 @@ pub fn uninstall_mod(app: &AppHandle, id: &str, remove_files: bool) -> Result<()
         let managed_root = library
             .join("mods")
             .canonicalize()
-            .unwrap_or_else(|_| library.join("mods"));
+            .map_err(|error| format!("Could not verify the managed mod folder: {error}"))?;
+        let metadata = fs::symlink_metadata(&path)
+            .map_err(|error| format!("Could not verify the mod installation: {error}"))?;
         let actual = path.canonicalize().map_err(|error| error.to_string())?;
-        if !actual.starts_with(&managed_root) || actual == managed_root {
+        if !metadata.is_dir()
+            || is_reparse_point(&path)
+            || has_reparse_ancestor(&path, &library)
+            || actual.parent() != Some(managed_root.as_path())
+        {
             return Err("WeekBox only removes files inside its managed mod folder.".into());
+        }
+        for other in list_mods(app)?.into_iter().filter(|other| other.id != id) {
+            let other_path = Path::new(&other.install_path);
+            if other_path == path
+                || path_is_within(other_path, &path)
+                || path_is_within(&path, other_path)
+            {
+                return Err(
+                    "The mod installation overlaps another registered library item.".into(),
+                );
+            }
+        }
+        for engine in list_engine_instances(app)? {
+            let engine_path = Path::new(&engine.install_path);
+            if path_is_within(engine_path, &path) || path_is_within(&path, engine_path) {
+                return Err("The mod installation overlaps a registered engine instance.".into());
+            }
         }
         Some(actual)
     } else {
@@ -1902,11 +1802,9 @@ pub fn uninstall_mod(app: &AppHandle, id: &str, remove_files: bool) -> Result<()
         .iter()
         .filter(|engine| item.engine_instance_ids.contains(&engine.id))
     {
-        remove_mod_link(
-            Path::new(&item.install_path),
-            &injection_destination(&item, engine),
-            id,
-        )?;
+        let destination = recorded_injection_destination(&item, engine)
+            .unwrap_or_else(|| injection_destination(&item, engine));
+        remove_mod_link(Path::new(&item.install_path), &destination, id)?;
     }
     if let Some(installation) = installation_to_delete {
         fs::remove_dir_all(&installation)
@@ -1995,11 +1893,6 @@ pub fn storage_info(app: &AppHandle) -> Result<LibraryStorageInfo, String> {
         mods: mods.len(),
         engines: engines.len(),
         registered_bytes,
-        trash_bytes: if root.join(".trash").is_dir() && !is_reparse_point(&root.join(".trash")) {
-            directory_size(&root.join(".trash"))?
-        } else {
-            0
-        },
         missing_installations,
         temporary_items_removed: 0,
     })
@@ -2151,9 +2044,15 @@ fn is_owned_injection(source: &Path, destination: &Path, mod_id: &str) -> bool {
         return false;
     }
     let linked_directory = is_reparse_point(destination)
-        && destination.canonicalize().ok().as_deref() == Some(source_path.as_path());
+        && destination
+            .canonicalize()
+            .ok()
+            .is_some_and(|path| path_key(&path) == path_key(&source_path));
     if linked_directory {
-        return destination.canonicalize().ok().as_deref() == Some(source_path.as_path());
+        return destination
+            .canonicalize()
+            .ok()
+            .is_some_and(|path| path_key(&path) == path_key(&source_path));
     }
     let marker = destination.join(".weekbox-copy-link");
     let marker_value = fs::read_to_string(marker)
@@ -2177,7 +2076,9 @@ pub fn owned_engine_injection_paths(
         if !item.engine_instance_ids.contains(&engine.id) {
             continue;
         }
-        let destination = injection_destination(&item, &engine);
+        validate_recorded_injection(&item, &engine)?;
+        let destination = recorded_injection_destination(&item, &engine)
+            .unwrap_or_else(|| injection_destination(&item, &engine));
         if is_owned_injection(Path::new(&item.install_path), &destination, &item.id) {
             if let Some(relative) = relative_path(&destination, engine_root) {
                 paths.push(relative.to_string_lossy().replace('\\', "/"));
@@ -3979,11 +3880,9 @@ pub fn relocate_mod(app: &AppHandle, id: &str, new_path: &str) -> Result<(), Str
         if crate::services::engine_service::is_running(&engine.id) {
             return Err("Close the assigned engine before relocating this mod.".into());
         }
-        remove_mod_link(
-            Path::new(&previous.install_path),
-            &injection_destination(&previous, engine),
-            id,
-        )?;
+        let destination = recorded_injection_destination(&previous, engine)
+            .unwrap_or_else(|| injection_destination(&previous, engine));
+        remove_mod_link(Path::new(&previous.install_path), &destination, id)?;
     }
     let mut conn = connection(app)?;
     let tx = conn.transaction().map_err(|error| error.to_string())?;
@@ -4037,11 +3936,7 @@ fn refresh_runtime(app: &AppHandle) -> Result<std::collections::HashSet<String>,
         let mut sessions = running_mods()
             .lock()
             .map_err(|_| "Mod process state is unavailable.")?;
-        let ids: Vec<String> = sessions.keys().cloned().collect();
-        for id in ids {
-            let Some(session) = sessions.get_mut(&id) else {
-                continue;
-            };
+        for (id, session) in sessions.iter_mut() {
             let running = if let Some(engine_id) = session.engine_instance_id.as_deref() {
                 crate::services::engine_service::is_running(engine_id)
             } else if let Some(process) = session.process.as_mut() {
@@ -4053,19 +3948,26 @@ fn refresh_runtime(app: &AppHandle) -> Result<std::collections::HashSet<String>,
                 false
             };
             let elapsed = session.last_tick.elapsed().as_secs();
-            if elapsed > 0 {
-                earned.push((id.clone(), elapsed));
-                session.last_tick = Instant::now();
-            }
+            earned.push((id.clone(), elapsed, Instant::now(), running));
             if running {
-                active.insert(id);
-            } else {
-                sessions.remove(&id);
+                active.insert(id.clone());
             }
         }
     }
-    for (id, seconds) in earned {
-        let _ = add_playtime(app, &id, seconds);
+    for (id, seconds, tick, running) in earned {
+        if seconds > 0 {
+            add_playtime(app, &id, seconds)?;
+        }
+        let mut sessions = running_mods()
+            .lock()
+            .map_err(|_| "Mod process state is unavailable.")?;
+        if running {
+            if let Some(session) = sessions.get_mut(&id) {
+                session.last_tick = tick;
+            }
+        } else {
+            sessions.remove(&id);
+        }
     }
     Ok(active)
 }
@@ -4130,11 +4032,12 @@ fn ensure_mod_stopped(id: &str) -> Result<(), String> {
 }
 
 fn mod_folder_name(item: &LibraryMod, engine: &EngineInstance) -> String {
-    let stored = item
+    let engine_folder_name = item
         .metadata
         .get("engineFolderName")
-        .and_then(Value::as_str)
-        .or_else(|| item.metadata.get("folderName").and_then(Value::as_str));
+        .and_then(Value::as_str);
+    let stored =
+        engine_folder_name.or_else(|| item.metadata.get("folderName").and_then(Value::as_str));
     let candidate = stored
         .filter(|value| !value.trim().is_empty())
         .unwrap_or(&item.name)
@@ -4148,7 +4051,7 @@ fn mod_folder_name(item: &LibraryMod, engine: &EngineInstance) -> String {
     {
         return format!("mod-{}", item.id);
     }
-    if engine.family_id == "psychonline" && stored.is_none() {
+    if engine.family_id == "psychonline" && engine_folder_name.is_none() {
         return format!(
             "{}--{}",
             candidate,
@@ -4179,22 +4082,55 @@ fn engine_mod_directory(engine: &EngineInstance, item: &LibraryMod) -> PathBuf {
         (family, "dependency") if family.starts_with("custom-") => "dependencies",
         _ => "mods",
     };
+    let executable_parent = Path::new(&engine.executable)
+        .parent()
+        .unwrap_or_else(|| Path::new(""));
     let relative = engine
         .mod_directories
         .iter()
-        .find(|value| {
+        .filter(|value| {
             let candidate = Path::new(value);
             !candidate.is_absolute()
                 && candidate
                     .components()
                     .all(|part| matches!(part, std::path::Component::Normal(_)))
+                && !candidate
+                    .components()
+                    .take(candidate.components().count().saturating_sub(1))
+                    .any(|part| {
+                        part.as_os_str()
+                            .to_str()
+                            .is_some_and(is_unrelated_engine_component)
+                    })
                 && candidate
                     .file_name()
                     .and_then(|name| name.to_str())
                     .is_some_and(|name| name.eq_ignore_ascii_case(directory_name))
         })
+        .max_by_key(|value| {
+            let candidate = Path::new(value);
+            let shared = candidate
+                .components()
+                .zip(executable_parent.components())
+                .take_while(|(left, right)| left == right)
+                .count();
+            (shared, std::cmp::Reverse(candidate.components().count()))
+        })
         .cloned()
-        .unwrap_or_else(|| directory_name.into());
+        .unwrap_or_else(|| {
+            let is_app_bundle = Path::new(&engine.install_path)
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("app"))
+                || engine
+                    .executable
+                    .replace('\\', "/")
+                    .contains("Contents/MacOS/");
+            if is_app_bundle {
+                format!("Contents/Resources/{directory_name}")
+            } else {
+                directory_name.into()
+            }
+        });
     let candidate = Path::new(&relative);
     if candidate.is_absolute()
         || candidate
@@ -4204,6 +4140,19 @@ fn engine_mod_directory(engine: &EngineInstance, item: &LibraryMod) -> PathBuf {
         return Path::new(&engine.install_path).join(directory_name);
     }
     Path::new(&engine.install_path).join(candidate)
+}
+
+fn is_unrelated_engine_component(value: &str) -> bool {
+    [
+        "assets",
+        "examples",
+        "tools",
+        "mods",
+        "addons",
+        "dependencies",
+    ]
+    .iter()
+    .any(|name| name.eq_ignore_ascii_case(value))
 }
 
 fn files_equal(left: &Path, right: &Path) -> bool {
@@ -4300,82 +4249,266 @@ fn files_equal_filtered_at(
         })
 }
 
+#[cfg(windows)]
+fn create_windows_junction(source: &Path, destination: &Path) -> Result<(), String> {
+    use std::ffi::c_void;
+    use std::os::windows::ffi::OsStrExt;
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn CreateFileW(
+            name: *const u16,
+            access: u32,
+            share: u32,
+            security: *mut c_void,
+            creation: u32,
+            flags: u32,
+            template: isize,
+        ) -> isize;
+        fn DeviceIoControl(
+            handle: isize,
+            control: u32,
+            input: *const c_void,
+            input_size: u32,
+            output: *mut c_void,
+            output_size: u32,
+            returned: *mut u32,
+            overlapped: *mut c_void,
+        ) -> i32;
+        fn CloseHandle(handle: isize) -> i32;
+    }
+
+    let canonical = source
+        .canonicalize()
+        .map_err(|error| format!("Could not verify the original mod folder: {error}"))?;
+    let target = canonical.to_string_lossy();
+    let substitute = if let Some(unc) = target.strip_prefix(r"\\?\UNC\") {
+        format!(r"\??\UNC\{unc}")
+    } else if let Some(path) = target.strip_prefix(r"\\?\") {
+        format!(r"\??\{path}")
+    } else {
+        format!(r"\??\{target}")
+    };
+    let print = if let Some(unc) = target.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{unc}")
+    } else {
+        target.strip_prefix(r"\\?\").unwrap_or(&target).to_string()
+    };
+    let substitute: Vec<u16> = substitute.encode_utf16().collect();
+    let print: Vec<u16> = print.encode_utf16().collect();
+    let print_offset = (substitute.len() + 1) * 2;
+    let path_bytes = (substitute.len() + print.len() + 2) * 2;
+    let data_length = 8 + path_bytes;
+    if data_length > u16::MAX as usize {
+        return Err("The mod junction target path is too long.".into());
+    }
+    let mut buffer = vec![0u8; 8 + data_length];
+    let write_u16 = |buffer: &mut [u8], offset: usize, value: u16| {
+        buffer[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
+    };
+    let write_u32 = |buffer: &mut [u8], offset: usize, value: u32| {
+        buffer[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+    };
+    write_u32(&mut buffer, 0, 0xA0000003);
+    write_u16(&mut buffer, 4, data_length as u16);
+    write_u16(&mut buffer, 8, 0);
+    write_u16(&mut buffer, 10, (substitute.len() * 2) as u16);
+    write_u16(&mut buffer, 12, print_offset as u16);
+    write_u16(&mut buffer, 14, (print.len() * 2) as u16);
+    let path_buffer = 16;
+    for (index, value) in substitute.iter().enumerate() {
+        write_u16(&mut buffer, path_buffer + index * 2, *value);
+    }
+    for (index, value) in print.iter().enumerate() {
+        write_u16(&mut buffer, path_buffer + print_offset + index * 2, *value);
+    }
+
+    let mut directory_path: Vec<u16> = destination.as_os_str().encode_wide().collect();
+    directory_path.push(0);
+    fs::create_dir(destination)
+        .map_err(|error| format!("Could not create the mod junction folder: {error}"))?;
+    let handle = unsafe {
+        CreateFileW(
+            directory_path.as_ptr(),
+            0x40000000,
+            0x00000001 | 0x00000002 | 0x00000004,
+            std::ptr::null_mut(),
+            3,
+            0x02000000 | 0x00200000,
+            0,
+        )
+    };
+    if handle == -1 {
+        let _ = fs::remove_dir(destination);
+        return Err(format!(
+            "Could not open the mod junction path: {}",
+            std::io::Error::last_os_error()
+        ));
+    }
+    let mut returned = 0u32;
+    let success = unsafe {
+        DeviceIoControl(
+            handle,
+            0x000900A4,
+            buffer.as_ptr().cast(),
+            buffer.len() as u32,
+            std::ptr::null_mut(),
+            0,
+            &mut returned,
+            std::ptr::null_mut(),
+        ) != 0
+    };
+    let error = (!success).then(std::io::Error::last_os_error);
+    unsafe {
+        CloseHandle(handle);
+    }
+    if let Some(error) = error {
+        let _ = fs::remove_dir(destination);
+        return Err(format!("Could not create the mod junction: {error}"));
+    }
+    Ok(())
+}
+
 fn create_mod_link(source: &Path, destination: &Path, mod_id: &str) -> Result<(), String> {
+    let source = source
+        .canonicalize()
+        .map_err(|error| format!("Could not verify the original mod folder: {error}"))?;
+    let parent = destination
+        .parent()
+        .ok_or("Engine mod folder is invalid.")?;
+    validate_engine_destination(destination)?;
+    fs::create_dir_all(parent)
+        .map_err(|error| format!("Could not create the engine mod folder: {error}"))?;
+    validate_engine_destination(destination)?;
     if destination.exists() {
         let is_link = is_reparse_point(destination);
-        if is_link && source.canonicalize().ok() == destination.canonicalize().ok() {
-            return Ok(());
+        if is_link {
+            if let Ok(destination_path) = destination.canonicalize() {
+                if path_key(&source) == path_key(&destination_path) {
+                    return Ok(());
+                }
+            }
+            return Err("The engine already has an item at the mod injection path.".into());
         }
         let marker = destination.join(".weekbox-copy-link");
         let marker_value = fs::read_to_string(&marker)
             .unwrap_or_default()
             .trim()
             .to_string();
-        if (marker_value == mod_id || marker_value == "1") && files_equal(source, destination) {
+        if (marker_value == mod_id || marker_value == "1") && files_equal(&source, destination) {
+            let staging = parent.join(format!(".weekbox-link-{}-{}", mod_id, new_id("link")));
+            create_directory_link(&source, &staging, mod_id)?;
+            let backup = parent.join(format!(".weekbox-copy-{}-{}", mod_id, new_id("old")));
+            if let Err(error) = fs::rename(destination, &backup) {
+                let _ = remove_mod_link(&source, &staging, mod_id);
+                return Err(format!("Could not stage the verified legacy copy: {error}"));
+            }
+            if let Err(error) = fs::rename(&staging, destination) {
+                let restore = fs::rename(&backup, destination);
+                let _ = remove_mod_link(&source, &staging, mod_id);
+                return Err(format!("Could not install the mod link: {error}; restoring the previous copy: {restore:?}"));
+            }
+            if let Err(error) = fs::remove_dir_all(&backup) {
+                eprintln!(
+                    "Could not remove verified legacy mod copy {}: {error}",
+                    backup.display()
+                );
+            }
             return Ok(());
+        } else {
+            return Err(format!(
+                "The engine already has a different item named {}.",
+                destination
+                    .file_name()
+                    .and_then(|value| value.to_str())
+                    .unwrap_or("mod")
+            ));
         }
-        return Err(format!(
-            "The engine already has a different item named {}.",
-            destination
-                .file_name()
-                .and_then(|value| value.to_str())
-                .unwrap_or("mod")
-        ));
     }
-    let parent = destination
-        .parent()
-        .ok_or("Engine mod folder is invalid.")?;
-    fs::create_dir_all(parent)
-        .map_err(|error| format!("Could not create the engine mod folder: {error}"))?;
+    create_directory_link(&source, destination, mod_id)
+}
+
+fn create_directory_link(source: &Path, destination: &Path, mod_id: &str) -> Result<(), String> {
     #[cfg(windows)]
-    let link_result = {
-        use std::os::windows::process::CommandExt;
-        let command = format!(
-            "/D /C mklink /J \"{}\" \"{}\"",
-            destination.display(),
-            source.display()
-        );
-        let status = std::process::Command::new("cmd.exe")
-            .raw_arg(command)
-            .status();
-        match status {
-            Ok(status) if status.success() => Ok(()),
-            Ok(status) => Err(std::io::Error::other(format!(
-                "mklink /J exited with {status}"
-            ))),
-            Err(error) => Err(error),
-        }
-    };
+    let link_result = create_windows_junction(source, destination).map_err(std::io::Error::other);
     #[cfg(unix)]
     let link_result = std::os::unix::fs::symlink(source, destination);
     #[cfg(not(any(windows, unix)))]
     let link_result: Result<(), std::io::Error> =
         Err(std::io::Error::other("Directory links are unavailable"));
-    if link_result.is_ok() {
-        return Ok(());
+    link_result.map_err(|error| {
+        format!(
+            "Could not create the mod junction for {mod_id}: {error}. The original mod files were left untouched."
+        )
+    })
+}
+
+fn validate_engine_destination(destination: &Path) -> Result<(), String> {
+    let engine_root = destination
+        .ancestors()
+        .find(|ancestor| {
+            ancestor.file_name().is_some_and(|name| {
+                name.to_string_lossy().eq_ignore_ascii_case("mods")
+                    || name.to_string_lossy().eq_ignore_ascii_case("addons")
+                    || name.to_string_lossy().eq_ignore_ascii_case("dependencies")
+            })
+        })
+        .and_then(Path::parent)
+        .ok_or("Engine mod folder is invalid.")?;
+    let canonical_root = engine_root
+        .canonicalize()
+        .map_err(|error| format!("Could not verify the engine folder: {error}"))?;
+    let relative = destination
+        .strip_prefix(engine_root)
+        .map_err(|_| "Engine mod folder is invalid.")?;
+    let mut current = engine_root.to_path_buf();
+    let components = relative.components().collect::<Vec<_>>();
+    for component in components.iter().take(components.len().saturating_sub(1)) {
+        let std::path::Component::Normal(name) = component else {
+            return Err("Engine mod folder is invalid.".into());
+        };
+        current.push(name);
+        if let Ok(metadata) = fs::symlink_metadata(&current) {
+            if is_reparse_point(&current) {
+                return Err("Engine mod folder contains a junction or symbolic link.".into());
+            }
+            let canonical = current.canonicalize().map_err(|error| error.to_string())?;
+            if !canonical.starts_with(&canonical_root) {
+                return Err("Engine mod folder escapes the engine installation.".into());
+            }
+            if current != destination && !metadata.is_dir() {
+                return Err("Engine mod folder contains a non-directory path component.".into());
+            }
+        }
     }
-    let staging = destination.with_file_name(format!(".weekbox-link-{}", new_id("tmp")));
-    copy_tree(source, &staging)?;
-    fs::write(staging.join(".weekbox-copy-link"), mod_id).map_err(|error| error.to_string())?;
-    if !files_equal(source, &staging) {
-        let _ = fs::remove_dir_all(&staging);
-        return Err("The copied mod link did not pass verification.".into());
-    }
-    fs::rename(staging, destination)
-        .map_err(|error| format!("Could not finish linking the mod: {error}"))
+    Ok(())
 }
 
 fn remove_mod_link(source: &Path, destination: &Path, mod_id: &str) -> Result<(), String> {
-    if fs::symlink_metadata(destination).is_err() {
-        return Ok(());
+    validate_engine_destination(destination)?;
+    match fs::symlink_metadata(destination) {
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(format!("Could not inspect the existing mod link: {error}")),
     }
     let is_link = is_reparse_point(destination);
     if is_link {
-        if source.canonicalize().ok() != destination.canonicalize().ok() {
-            return Ok(());
+        let source_path = source
+            .canonicalize()
+            .map_err(|error| format!("Could not verify the original mod folder: {error}"))?;
+        let destination_path = destination
+            .canonicalize()
+            .map_err(|error| format!("Could not verify the existing mod link: {error}"))?;
+        if path_key(&source_path) != path_key(&destination_path) {
+            return Err("The stored injection path no longer targets this mod.".into());
         }
-        return fs::remove_dir(destination)
-            .map_err(|error| format!("Could not remove the mod link: {error}"));
+        #[cfg(windows)]
+        let result = fs::remove_dir(destination);
+        #[cfg(unix)]
+        let result = fs::remove_file(destination);
+        #[cfg(not(any(windows, unix)))]
+        let result = fs::remove_dir(destination);
+        return result.map_err(|error| format!("Could not remove the mod link: {error}"));
     }
     let marker = destination.join(".weekbox-copy-link");
     let marker_value = fs::read_to_string(&marker)
@@ -4387,6 +4520,29 @@ fn remove_mod_link(source: &Path, destination: &Path, mod_id: &str) -> Result<()
             .map_err(|error| format!("Could not remove the copied mod link: {error}"));
     }
     Ok(())
+}
+
+fn mod_link_targets(source: &Path, destination: &Path, mod_id: &str) -> Result<bool, String> {
+    match fs::symlink_metadata(destination) {
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(format!("Could not inspect the existing mod link: {error}")),
+    }
+    if is_reparse_point(destination) {
+        let source_path = source
+            .canonicalize()
+            .map_err(|error| format!("Could not verify the original mod folder: {error}"))?;
+        let destination_path = destination
+            .canonicalize()
+            .map_err(|error| format!("Could not verify the existing mod link: {error}"))?;
+        return Ok(path_key(&source_path) == path_key(&destination_path));
+    }
+    let marker = destination.join(".weekbox-copy-link");
+    let marker_value = fs::read_to_string(marker).unwrap_or_default();
+    Ok(
+        (matches!(marker_value.trim(), "1") || marker_value.trim() == mod_id)
+            && files_equal(source, destination),
+    )
 }
 
 fn inject_mod(
@@ -4405,24 +4561,66 @@ fn inject_mod(
         return Err("Close the engine before changing its mod files.".into());
     }
     let destination = injection_destination(item, engine);
-    if let Some(stale) = item
-        .injection_paths
-        .get(&engine.id)
-        .map(PathBuf::from)
-        .filter(|stale| !same_lexical_path(stale, &destination))
-    {
-        remove_mod_link(&source, &stale, &item.id)?;
-    }
+    let recorded = recorded_injection_destination(item, engine);
+    validate_recorded_injection(item, engine)?;
+    let destination_existed = fs::symlink_metadata(&destination).is_ok();
     let folder = destination
         .file_name()
         .and_then(|value| value.to_str())
         .unwrap_or_default()
         .to_string();
     create_mod_link(&source, &destination, &item.id)?;
-    connection(app)?.execute(
-        "UPDATE mod_engine_associations SET mod_folder=?1 WHERE mod_id=?2 AND engine_instance_id=?3",
-        params![destination.to_string_lossy().as_ref(), item.id, engine.id],
-    ).map_err(|error| format!("Could not save the mod injection path: {error}"))?;
+    let stale = recorded.filter(|stale| !same_lexical_path(stale, &destination));
+    let removed_stale = if let Some(stale) = stale.as_ref() {
+        let owned = match mod_link_targets(&source, stale, &item.id) {
+            Ok(owned) => owned,
+            Err(error) => {
+                if !destination_existed {
+                    let _ = remove_mod_link(&source, &destination, &item.id);
+                }
+                return Err(error);
+            }
+        };
+        if let Err(error) = remove_mod_link(&source, stale, &item.id) {
+            if !destination_existed {
+                let _ = remove_mod_link(&source, &destination, &item.id);
+            }
+            return Err(error);
+        }
+        owned.then_some(stale.clone())
+    } else {
+        None
+    };
+    let update_result = connection(app).and_then(|connection| {
+        let changed = connection
+            .execute(
+                "UPDATE mod_engine_associations SET mod_folder=?1 WHERE mod_id=?2 AND engine_instance_id=?3",
+                params![destination.to_string_lossy().as_ref(), item.id, engine.id],
+            )
+            .map_err(|error| format!("Could not save the mod injection path: {error}"))?;
+        if changed == 0 {
+            return Err("The mod's engine association no longer exists.".into());
+        }
+        Ok(())
+    });
+    if let Err(error) = update_result {
+        let restore_error = removed_stale
+            .as_ref()
+            .and_then(|stale| create_mod_link(&source, stale, &item.id).err());
+        if !destination_existed {
+            if let Err(cleanup_error) = remove_mod_link(&source, &destination, &item.id) {
+                return Err(format!(
+                    "{error}. Could not remove the new injection: {cleanup_error}"
+                ));
+            }
+        }
+        if let Some(restore_error) = restore_error {
+            return Err(format!(
+                "{error}. Could not restore the previous injection: {restore_error}"
+            ));
+        }
+        return Err(error);
+    }
     Ok(folder)
 }
 
@@ -4510,29 +4708,42 @@ pub fn launch_mod(app: &AppHandle, id: &str, engine_id: Option<&str>) -> Result<
     {
         return Err("That engine instance is not compatible with this mod.".into());
     }
+    let _engine_operation = begin_resource_operation("engine", &engine.id)?;
+    let destination = injection_destination(&item, engine);
+    let destination_existed = fs::symlink_metadata(&destination).is_ok();
     let folder = inject_mod(app, &item, engine)?;
     if !item
         .engine_instance_ids
         .iter()
         .any(|assigned| assigned == &engine.id)
     {
-        let destination = injection_destination(&item, engine);
         let mut conn = connection(app)?;
         let tx = conn.transaction().map_err(|error| error.to_string())?;
-        tx.execute(
+        if let Err(error) = tx.execute(
             "INSERT OR IGNORE INTO mod_engine_associations(mod_id,engine_instance_id,mod_folder) VALUES (?1,?2,?3)",
             params![id, engine.id, destination.to_string_lossy().as_ref()],
-        )
-        .map_err(|error| error.to_string())?;
-        tx.execute(
+        ) {
+            if !destination_existed { let _ = remove_mod_link(Path::new(&item.install_path), &destination, id); }
+            return Err(error.to_string());
+        }
+        if let Err(error) = tx.execute(
             "UPDATE mods SET engine_instance_id=?1,updated_at=?2 WHERE id=?3",
             params![engine.id, now(), id],
-        )
-        .map_err(|error| error.to_string())?;
-        tx.commit().map_err(|error| error.to_string())?;
+        ) {
+            if !destination_existed {
+                let _ = remove_mod_link(Path::new(&item.install_path), &destination, id);
+            }
+            return Err(error.to_string());
+        }
+        if let Err(error) = tx.commit() {
+            if !destination_existed {
+                let _ = remove_mod_link(Path::new(&item.install_path), &destination, id);
+            }
+            return Err(error.to_string());
+        }
         notify_library_changed(app);
     }
-    crate::services::engine_service::launch_instance_with_mod(app, &engine.id, &folder, id)
+    crate::services::engine_service::launch_instance_with_mod_locked(app, &engine.id, &folder, id)
 }
 
 pub fn stop_mod(app: &AppHandle, id: &str) -> Result<(), String> {
@@ -4544,14 +4755,54 @@ pub fn stop_mod(app: &AppHandle, id: &str) -> Result<(), String> {
         .and_then(|item| item.engine_instance_id.clone());
     if let Some(engine_id) = engine_id {
         crate::services::engine_service::stop_instance(&engine_id)?;
-    } else if let Some(mut session) = running_mods()
-        .lock()
-        .map_err(|_| "Mod process state is unavailable.")?
-        .remove(id)
-    {
-        if let Some(mut process) = session.process.take() {
-            process.kill().map_err(|error| error.to_string())?;
-            let _ = process.wait();
+    } else {
+        let mut running = running_mods()
+            .lock()
+            .map_err(|_| "Mod process state is unavailable.")?;
+        if let Some(session) = running.get_mut(id) {
+            if let Some(process) = session.process.as_mut() {
+                if process
+                    .try_wait()
+                    .map_err(|error| error.to_string())?
+                    .is_none()
+                {
+                    process
+                        .kill()
+                        .map_err(|error| format!("Could not stop the mod: {error}"))?;
+                    let deadline = Instant::now() + std::time::Duration::from_secs(3);
+                    loop {
+                        match process.try_wait() {
+                            Ok(Some(_)) => break,
+                            Ok(None) if Instant::now() < deadline => {
+                                std::thread::sleep(std::time::Duration::from_millis(25))
+                            }
+                            Ok(None) => {
+                                return Err(
+                                    "The mod process did not exit after termination was requested."
+                                        .into(),
+                                )
+                            }
+                            Err(error) => {
+                                return Err(format!("Could not verify mod termination: {error}"))
+                            }
+                        }
+                    }
+                }
+            }
+            let elapsed = running
+                .get(id)
+                .ok_or("Mod process state changed while stopping.")?
+                .last_tick
+                .elapsed()
+                .as_secs();
+            drop(running);
+            if elapsed > 0 {
+                add_playtime(app, id, elapsed)?;
+            }
+            running_mods()
+                .lock()
+                .map_err(|_| "Mod process state is unavailable.")?
+                .remove(id);
         }
     }
     let _ = refresh_runtime(app)?;

@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useIsMobile } from "features/display/useIsMobile";
 import {
-  GALLERY_OFFSETS,
-  galleryOffsetClass,
   isDirectVideoUrl,
   videoEmbedUrl,
   youtubeVideoId,
@@ -44,17 +42,16 @@ export function ModMediaGallery({
   const selectedMediaKey = selectedMedia
     ? `${selectedMedia.kind}:${selectedMedia.url}`
     : null;
-
-  const gallerySlots = useMemo(() => {
-    if (gallery.length === 0) return [];
-    const offsets = gallery.length === 1 ? ([0] as const) : GALLERY_OFFSETS;
-    return offsets.map((offset) => {
-      const slotKey = virtualIndex + offset;
-      const itemIndex =
-        ((slotKey % gallery.length) + gallery.length) % gallery.length;
-      return { slotKey, offset, item: gallery[itemIndex] };
-    });
-  }, [gallery, virtualIndex]);
+  const youtubeId =
+    selectedMedia?.kind === "video"
+      ? youtubeVideoId(selectedMedia.url)
+      : undefined;
+  const directVideo =
+    selectedMedia?.kind === "video" && isDirectVideoUrl(selectedMedia.url);
+  const embedUrl =
+    selectedMedia?.kind === "video"
+      ? videoEmbedUrl(selectedMedia.url)
+      : undefined;
 
   const stepGallery = (offset: number) => {
     if (offset === 0 || gallery.length <= 1) return;
@@ -152,105 +149,56 @@ export function ModMediaGallery({
             : "h-[clamp(16rem,28vw,26rem)]"
         }`}
       >
-        {gallerySlots.length === 0 ? (
+        {!selectedMedia ? (
           <div className="grid h-full w-full place-items-center rounded-[0.5rem] bg-[var(--wb-bg-surface)] text-[0.875rem] text-[var(--wb-text-muted)]">
             No preview media available
           </div>
         ) : (
-          gallerySlots.map(({ slotKey, offset, item }) => {
-            const focused = offset === 0;
-            const youtubeId =
-              item.kind === "video" ? youtubeVideoId(item.url) : undefined;
-            const directVideo =
-              item.kind === "video" && isDirectVideoUrl(item.url);
-            const embedUrl =
-              item.kind === "video" ? videoEmbedUrl(item.url) : undefined;
-            const previewSrc =
-              item.kind === "image" ? item.url : item.thumbnailUrl;
-
-            return (
-              <div
-                key={slotKey}
-                className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[0.5rem] bg-[linear-gradient(135deg,var(--wb-bg-surface),var(--wb-bg-surface-hover))] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${galleryOffsetClass(offset, isMobile)}`}
-              >
-                {focused ? (
-                  item.kind === "video" && youtubeId ? (
-                    <iframe
-                      title={`${modName} video`}
-                      src={`https://www.youtube-nocookie.com/embed/${youtubeId}`}
-                      referrerPolicy="strict-origin-when-cross-origin"
-                      className="h-full w-full border-0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      allowFullScreen
-                      onLoad={() => setVideoPlaybackStarted(true)}
-                    />
-                  ) : item.kind === "video" && directVideo ? (
-                    <video
-                      src={item.url}
-                      poster={item.thumbnailUrl}
-                      controls
-                      playsInline
-                      preload="metadata"
-                      onPlay={() => setVideoPlaybackStarted(true)}
-                      className="h-full w-full bg-black object-contain"
-                    />
-                  ) : item.kind === "video" && embedUrl ? (
-                    <iframe
-                      title={`${modName} video`}
-                      src={embedUrl}
-                      className="h-full w-full border-0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      allowFullScreen
-                      onLoad={() => setVideoPlaybackStarted(true)}
-                    />
-                  ) : item.kind === "image" ? (
-                    <img
-                      src={item.url}
-                      alt={`${modName} screenshot`}
-                      className="block h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="grid h-full place-items-center text-[0.875rem] text-[var(--wb-text-muted)]">
-                      No preview media available
-                    </div>
-                  )
-                ) : (
-                  <button
-                    type="button"
-                    tabIndex={Math.abs(offset) <= 1 ? 0 : -1}
-                    aria-label={offset < 0 ? "Previous media" : "Next media"}
-                    onClick={() => {
-                      if (swiped.current) {
-                        swiped.current = false;
-                        return;
-                      }
-                      stepGallery(offset);
-                    }}
-                    className="relative block h-full w-full border-0 bg-transparent p-0 outline-none cursor-pointer"
-                  >
-                    {previewSrc ? (
-                      <img
-                        src={previewSrc}
-                        alt=""
-                        draggable={false}
-                        aria-hidden="true"
-                        className="block h-full w-full object-cover pointer-events-none"
-                      />
-                    ) : (
-                      <span className="grid h-full w-full place-items-center text-[var(--wb-text-muted)]">
-                        ▶
-                      </span>
-                    )}
-                    {item.kind === "video" && (
-                      <span className="absolute inset-0 grid place-items-center bg-black/25 text-[var(--wb-text-topbar)] pointer-events-none">
-                        ▶
-                      </span>
-                    )}
-                  </button>
-                )}
+          <div
+            key={virtualIndex}
+            className="wb-gallery-media-enter absolute inset-0 overflow-hidden rounded-[0.5rem] bg-[linear-gradient(135deg,var(--wb-bg-surface),var(--wb-bg-surface-hover))]"
+          >
+            {selectedMedia.kind === "video" && youtubeId ? (
+              <iframe
+                title={`${modName} video`}
+                src={`https://www.youtube-nocookie.com/embed/${youtubeId}`}
+                referrerPolicy="strict-origin-when-cross-origin"
+                className="h-full w-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+                onLoad={() => setVideoPlaybackStarted(true)}
+              />
+            ) : selectedMedia.kind === "video" && directVideo ? (
+              <video
+                src={selectedMedia.url}
+                poster={selectedMedia.thumbnailUrl}
+                controls
+                playsInline
+                preload="metadata"
+                onPlay={() => setVideoPlaybackStarted(true)}
+                className="h-full w-full bg-black object-contain"
+              />
+            ) : selectedMedia.kind === "video" && embedUrl ? (
+              <iframe
+                title={`${modName} video`}
+                src={embedUrl}
+                className="h-full w-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+                onLoad={() => setVideoPlaybackStarted(true)}
+              />
+            ) : selectedMedia.kind === "image" ? (
+              <img
+                src={selectedMedia.url}
+                alt={`${modName} screenshot`}
+                className="block h-full w-full object-contain"
+              />
+            ) : (
+              <div className="grid h-full place-items-center text-[0.875rem] text-[var(--wb-text-muted)]">
+                No preview media available
               </div>
-            );
-          })
+            )}
+          </div>
         )}
       </div>
 

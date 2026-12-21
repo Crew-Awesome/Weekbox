@@ -28,7 +28,9 @@ export function useSoundSetting() {
 function readVolume(): number {
   if (typeof window === "undefined") return 65;
   try {
-    const value = Number(window.localStorage.getItem(VOLUME_STORAGE_KEY));
+    const stored = window.localStorage.getItem(VOLUME_STORAGE_KEY);
+    if (stored === null) return 65;
+    const value = Number(stored);
     return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 65;
   } catch {
     return 65;

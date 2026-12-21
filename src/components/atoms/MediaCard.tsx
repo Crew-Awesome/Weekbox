@@ -7,6 +7,9 @@ interface MediaCardProps {
   widthPx?: number;
   layout?: "row" | "grid";
   fill?: boolean;
+  ariaLabel?: string;
+  ariaPressed?: boolean;
+  disabled?: boolean;
   onSelect?: (item: CarouselCardItem) => void;
 }
 
@@ -15,6 +18,9 @@ export const MediaCard = memo(function MediaCard({
   widthPx,
   layout = "row",
   fill = false,
+  ariaLabel,
+  ariaPressed,
+  disabled = false,
   onSelect,
 }: MediaCardProps) {
   const titleViewportRef = useRef<HTMLSpanElement | null>(null);
@@ -59,6 +65,9 @@ export const MediaCard = memo(function MediaCard({
   return (
     <button
       type="button"
+      aria-label={ariaLabel}
+      aria-pressed={ariaPressed}
+      disabled={disabled}
       onClick={() => onSelect?.(item)}
       onMouseEnter={() => setTitleHovered(true)}
       onMouseLeave={() => setTitleHovered(false)}

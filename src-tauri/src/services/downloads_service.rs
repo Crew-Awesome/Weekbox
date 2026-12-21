@@ -141,6 +141,16 @@ impl DownloadManager {
     pub fn restore(&self, app: &AppHandle) -> Result<(), String> {
         let (mut items, mut requests, downloaded_bytes, peak_speed) =
             crate::services::library_service::load_download_state(app)?;
+        let mut removed = Vec::new();
+        for item in &items {
+            if crate::services::library_service::download_history_was_removed(app, &item.id)? {
+                removed.push(item.id.clone());
+            }
+        }
+        items.retain(|item| !removed.contains(&item.id));
+        for id in removed {
+            requests.remove(&id);
+        }
         restore_installation_journals(app, &mut items, &mut requests)?;
         let mut controls = HashMap::new();
         for item in &mut items {
@@ -208,6 +218,7 @@ impl DownloadManager {
             inner.disk_bytes_per_second = 0;
         }
         self.persist(app, true)?;
+        cleanup_completed_installation_journals(app, &self.snapshot().items)?;
         self.start_next(app.clone());
         Ok(())
     }
@@ -425,6 +436,11 @@ impl DownloadManager {
                     "This installation is already finishing and cannot be cancelled.".into(),
                 );
             }
+            let mut inner = self.inner.lock().expect("download manager lock poisoned");
+            let item = find_item_mut(&mut inner.items, id)?;
+            item.status = "cancelled".into();
+            item.speed_bytes_per_second = 0;
+            item.disk_bytes_per_second = 0;
         }
         if queued {
             self.remove_runtime(id);
@@ -481,10 +497,14 @@ impl DownloadManager {
         ) {
             return Err("Cancel the active download before removing it.".into());
         }
+        let request = inner.requests.get(id).cloned();
+        crate::services::library_service::mark_download_history_removed(app, &[id.to_string()])?;
         inner.items.remove(index);
         inner.requests.remove(id);
         inner.controls.remove(id);
         drop(inner);
+        self.persist(app, true)?;
+        discard_download_journal(app, id, request.as_ref())?;
         self.emit(app);
         Ok(())
     }
@@ -494,16 +514,29 @@ impl DownloadManager {
             return Err("Choose a valid download history section.".into());
         }
         let mut inner = self.inner.lock().expect("download manager lock poisoned");
-        let mut removed = Vec::new();
+        let removed = inner
+            .items
+            .iter()
+            .filter(|item| {
+                if section == "completed" {
+                    item.status == "completed"
+                } else {
+                    matches!(item.status.as_str(), "failed" | "cancelled")
+                }
+            })
+            .map(|item| item.id.clone())
+            .collect::<Vec<_>>();
+        let removed_requests = removed
+            .iter()
+            .map(|id| (id.clone(), inner.requests.get(id).cloned()))
+            .collect::<Vec<_>>();
+        crate::services::library_service::mark_download_history_removed(app, &removed)?;
         inner.items.retain(|item| {
             let belongs = if section == "completed" {
                 item.status == "completed"
             } else {
                 matches!(item.status.as_str(), "failed" | "cancelled")
             };
-            if belongs {
-                removed.push(item.id.clone());
-            }
             !belongs
         });
         for id in removed {
@@ -512,6 +545,9 @@ impl DownloadManager {
         }
         drop(inner);
         self.persist(app, true)?;
+        for (id, request) in removed_requests {
+            discard_download_journal(app, &id, request.as_ref())?;
+        }
         self.emit(app);
         Ok(())
     }
@@ -617,37 +653,38 @@ impl DownloadManager {
             }
         } else if completed {
             if let Some(request) = request {
-                let install_root = crate::services::library_service::library_root(app)
-                    .ok()
-                    .map(|root| match request.kind {
-                        DownloadKind::Mod => root.join("mods"),
-                        DownloadKind::Engine if request.engine.is_some() => {
-                            root.join("engines").join("instances")
-                        }
-                        DownloadKind::Engine => root.join("engines"),
-                    });
-                if let Some(journal) =
-                    install_root.map(|root| root.join(".staging").join(format!("{id}.journal")))
-                {
+                if let Ok(root) = crate::services::library_service::library_root(app) {
+                    let install_root = installation_root(&root, &request);
+                    let journal = install_root.join(".staging").join(format!("{id}.journal"));
                     if verified_installation_journal(&journal, id) {
-                        let final_root = journal
-                            .parent()
-                            .and_then(Path::parent)
-                            .map(|root| root.join(id));
-                        if let Some(final_root) = final_root {
-                            let marker = final_root.join(INSTALLATION_OWNER_FILE);
-                            if installation_is_owned(&final_root, id) {
-                                if let Err(error) = fs::remove_file(&marker) {
-                                    eprintln!("Could not remove the completed installation marker: {error}");
-                                    let _ = app.emit(DOWNLOAD_EVENT, self.snapshot());
-                                    return;
+                        let final_path = fs::read(&journal)
+                            .ok()
+                            .and_then(|bytes| {
+                                serde_json::from_slice::<InstallationJournal>(&bytes).ok()
+                            })
+                            .and_then(|journal| journal.destination.map(PathBuf::from))
+                            .unwrap_or_else(|| install_root.join(id));
+                        if destination_belongs_to(&install_root, &final_path) {
+                            let mut marker_removed = true;
+                            if installation_is_owned(&final_path, id) {
+                                if let Err(error) =
+                                    fs::remove_file(final_path.join(INSTALLATION_OWNER_FILE))
+                                {
+                                    marker_removed = false;
+                                    eprintln!(
+                                        "Could not remove the completed installation marker: {error}"
+                                    );
                                 }
                             }
-                            if let Err(error) = fs::remove_file(&journal) {
-                                eprintln!(
+                            if marker_removed {
+                                if let Err(error) = fs::remove_file(&journal) {
+                                    eprintln!(
                                     "Could not remove the completed installation journal: {error}"
                                 );
+                                }
                             }
+                        } else {
+                            eprintln!("Completed installation journal {id} points outside its managed destination.");
                         }
                     }
                 }
@@ -656,6 +693,16 @@ impl DownloadManager {
             if let Some(request) = request {
                 if let Err(error) = cleanup_cancelled_installation(app, id, &request) {
                     eprintln!("Could not clear cancelled installation recovery state: {error}");
+                    if let Ok(mut inner) = self.inner.lock() {
+                        if let Some(item) = inner.items.iter_mut().find(|item| item.id == id) {
+                            item.error = Some(format!(
+                                "The download was cancelled, but installation cleanup failed: {error}"
+                            ));
+                        }
+                    }
+                    if let Err(persist_error) = self.persist(app, true) {
+                        eprintln!("Could not persist cancelled installation cleanup status: {persist_error}");
+                    }
                 }
             }
         }
@@ -868,11 +915,61 @@ fn safe_segment(value: &str, fallback: &str) -> String {
 }
 
 fn destination_belongs_to(root: &Path, destination: &Path) -> bool {
-    destination.file_name().is_some_and(|name| !name.is_empty())
-        && destination
-            .parent()
-            .and_then(|parent| parent.canonicalize().ok())
-            == root.canonicalize().ok()
+    let Ok(canonical_root) = root.canonicalize() else {
+        return false;
+    };
+    let Some(relative) = crate::services::library_service::relative_path(destination, root) else {
+        return false;
+    };
+    if relative.components().count() != 1
+        || !relative
+            .components()
+            .all(|component| matches!(component, std::path::Component::Normal(_)))
+    {
+        return false;
+    }
+    let Some(parent) = destination.parent() else {
+        return false;
+    };
+    if crate::services::library_service::has_reparse_ancestor(parent, root) {
+        return false;
+    }
+    let Ok(canonical_parent) = parent.canonicalize() else {
+        return false;
+    };
+    canonical_parent == canonical_root
+}
+
+fn ensure_install_root(library_root: &Path, install_root: &Path) -> Result<(), String> {
+    let relative = crate::services::library_service::relative_path(install_root, library_root)
+        .ok_or("The installation folder is outside the selected library.")?;
+    let components = relative.components().collect::<Vec<_>>();
+    if components.is_empty()
+        || components.len() > 2
+        || components
+            .iter()
+            .any(|part| !matches!(part, std::path::Component::Normal(_)))
+    {
+        return Err("The installation folder is outside the selected library.".into());
+    }
+    let mut current = library_root.canonicalize().map_err(storage_error)?;
+    for component in components {
+        current.push(component.as_os_str());
+        match fs::symlink_metadata(&current) {
+            Ok(metadata)
+                if metadata.is_dir()
+                    && !crate::services::library_service::is_reparse_point(&current) =>
+            {
+                continue;
+            }
+            Ok(_) => return Err("An installation parent is not a safe regular directory.".into()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                fs::create_dir(&current).map_err(storage_error)?;
+            }
+            Err(error) => return Err(storage_error(error)),
+        }
+    }
+    Ok(())
 }
 
 fn choose_install_destination(
@@ -905,7 +1002,18 @@ fn cleanup_cancelled_installation(
 ) -> Result<(), String> {
     let root = crate::services::library_service::library_root(app)?;
     let install_root = installation_root(&root, request);
-    let journal_path = install_root.join(".staging").join(format!("{id}.journal"));
+    if crate::services::library_service::has_reparse_ancestor(&install_root, &root) {
+        return Err(
+            "The cancelled installation folder contains a junction or symbolic link.".into(),
+        );
+    }
+    let staging_root = install_root.join(".staging");
+    if crate::services::library_service::is_reparse_point(&staging_root) {
+        return Err(
+            "The cancelled installation recovery folder is a junction or symbolic link.".into(),
+        );
+    }
+    let journal_path = staging_root.join(format!("{id}.journal"));
     if !verified_installation_journal(&journal_path, id) {
         return Ok(());
     }
@@ -916,7 +1024,7 @@ fn cleanup_cancelled_installation(
         journal.state.as_str(),
         "files_committing" | "files_committed" | "database_committing" | "complete"
     ) {
-        return Ok(());
+        return Err("The installation had already entered its commit phase; its recovery journal was retained.".into());
     }
     let final_path = fs::read(&journal_path)
         .ok()
@@ -924,9 +1032,12 @@ fn cleanup_cancelled_installation(
         .and_then(|journal| journal.destination.map(PathBuf::from))
         .unwrap_or_else(|| install_root.join(id));
     if fs::symlink_metadata(&final_path).is_ok() {
-        return Ok(());
+        return Err(
+            "The cancelled installation destination is occupied; its recovery journal was retained."
+                .into(),
+        );
     }
-    let staging_dir = install_root.join(".staging").join(id);
+    let staging_dir = staging_root.join(id);
     match fs::symlink_metadata(&staging_dir) {
         Ok(metadata)
             if metadata.is_dir()
@@ -935,11 +1046,194 @@ fn cleanup_cancelled_installation(
         {
             fs::remove_dir_all(&staging_dir).map_err(storage_error)?;
         }
-        Ok(_) => return Ok(()),
+        Ok(_) => {
+            return Err("The interrupted staging folder was left in place because its ownership could not be verified.".into())
+        }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(storage_error(error)),
     }
     fs::remove_file(&journal_path).map_err(storage_error)
+}
+
+fn discard_download_journal(
+    app: &AppHandle,
+    id: &str,
+    request: Option<&EnqueueDownloadRequest>,
+) -> Result<(), String> {
+    let root = crate::services::library_service::library_root(app)?;
+    let mut install_roots = if let Some(request) = request {
+        vec![installation_root(&root, request)]
+    } else {
+        vec![
+            root.join("mods"),
+            root.join("engines"),
+            root.join("engines/instances"),
+        ]
+    };
+    if request.is_none() {
+        if let Ok(entries) = fs::read_dir(root.join("engines")) {
+            install_roots.extend(entries.flatten().map(|entry| entry.path()).filter(|path| {
+                path.is_dir() && !crate::services::library_service::is_reparse_point(path)
+            }));
+        }
+    }
+    for install_root in install_roots {
+        if crate::services::library_service::has_reparse_ancestor(&install_root, &root) {
+            return Err(
+                "A download installation folder contains a junction or symbolic link.".into(),
+            );
+        }
+        let staging = install_root.join(".staging");
+        if crate::services::library_service::is_reparse_point(&staging) {
+            return Err("A download recovery folder is a junction or symbolic link.".into());
+        }
+        let journal_path = staging.join(format!("{id}.journal"));
+        if !verified_installation_journal(&journal_path, id) {
+            continue;
+        }
+        let journal: InstallationJournal =
+            serde_json::from_slice(&fs::read(&journal_path).map_err(storage_error)?)
+                .map_err(storage_error)?;
+        let final_path = journal
+            .destination
+            .as_deref()
+            .map(PathBuf::from)
+            .unwrap_or_else(|| install_root.join(id));
+        if !destination_belongs_to(&install_root, &final_path) {
+            return Err(
+                "The removed download journal points outside its managed destination.".into(),
+            );
+        }
+        let committed = matches!(
+            journal.state.as_str(),
+            "files_committing" | "files_committed" | "database_committing" | "complete"
+        );
+        if committed {
+            let Some(request) = journal.request.as_ref().or(request) else {
+                continue;
+            };
+            let registered = crate::services::library_service::download_installation_is_registered(
+                app,
+                if request.kind == DownloadKind::Mod {
+                    "mod"
+                } else {
+                    "engine"
+                },
+                id,
+                &final_path,
+            )?;
+            if registered {
+                if installation_is_owned(&final_path, id) {
+                    fs::remove_file(final_path.join(INSTALLATION_OWNER_FILE))
+                        .map_err(storage_error)?;
+                }
+            } else if fs::symlink_metadata(&final_path).is_ok() {
+                if crate::services::library_service::installation_path_is_registered(
+                    app,
+                    &final_path,
+                )? || !installation_is_owned(&final_path, id)
+                    || crate::services::library_service::is_reparse_point(&final_path)
+                {
+                    return Err("The unregistered installation was left in place because ownership or registration could not be verified.".into());
+                }
+                fs::remove_dir_all(&final_path).map_err(|error| {
+                    format!("Could not remove the unregistered installation: {error}")
+                })?;
+            }
+        }
+        let staging_dir = install_root.join(".staging").join(id);
+        if !committed
+            && fs::symlink_metadata(&staging_dir).is_ok_and(|metadata| {
+                metadata.is_dir()
+                    && !crate::services::library_service::is_reparse_point(&staging_dir)
+                    && installation_is_owned(&staging_dir, id)
+            })
+        {
+            fs::remove_dir_all(&staging_dir).map_err(storage_error)?;
+        }
+        fs::remove_file(journal_path).map_err(storage_error)?;
+    }
+    Ok(())
+}
+
+fn cleanup_completed_installation_journals(
+    app: &AppHandle,
+    items: &[DownloadItem],
+) -> Result<(), String> {
+    let completed = items
+        .iter()
+        .filter(|item| item.status == "completed")
+        .map(|item| item.id.as_str())
+        .collect::<std::collections::HashSet<_>>();
+    if completed.is_empty() {
+        return Ok(());
+    }
+    let root = crate::services::library_service::library_root(app)?;
+    let mut install_roots = vec![root.join("mods"), root.join("engines")];
+    if let Ok(entries) = fs::read_dir(root.join("engines")) {
+        install_roots.extend(entries.flatten().map(|entry| entry.path()).filter(|path| {
+            path.is_dir() && !crate::services::library_service::is_reparse_point(path)
+        }));
+    }
+    for install_root in install_roots {
+        if crate::services::library_service::has_reparse_ancestor(&install_root, &root) {
+            return Err(
+                "A download installation folder contains a junction or symbolic link.".into(),
+            );
+        }
+        let staging = install_root.join(".staging");
+        if crate::services::library_service::is_reparse_point(&staging) {
+            return Err("A download recovery folder is a junction or symbolic link.".into());
+        }
+        let Ok(entries) = fs::read_dir(&staging) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let journal_path = entry.path();
+            let Some(id) = journal_path.file_stem().and_then(|value| value.to_str()) else {
+                continue;
+            };
+            if !completed.contains(id) || !verified_installation_journal(&journal_path, id) {
+                continue;
+            }
+            let Ok(journal) = fs::read(&journal_path)
+                .map_err(storage_error)
+                .and_then(|bytes| {
+                    serde_json::from_slice::<InstallationJournal>(&bytes).map_err(storage_error)
+                })
+            else {
+                continue;
+            };
+            let Some(request) = journal.request else {
+                continue;
+            };
+            let final_path = journal
+                .destination
+                .as_deref()
+                .map(PathBuf::from)
+                .unwrap_or_else(|| install_root.join(id));
+            if !destination_belongs_to(&install_root, &final_path) {
+                continue;
+            }
+            if !crate::services::library_service::download_installation_is_registered(
+                app,
+                if request.kind == DownloadKind::Mod {
+                    "mod"
+                } else {
+                    "engine"
+                },
+                id,
+                &final_path,
+            )? {
+                continue;
+            }
+            if installation_is_owned(&final_path, id) {
+                fs::remove_file(final_path.join(INSTALLATION_OWNER_FILE)).map_err(storage_error)?;
+            }
+            fs::remove_file(journal_path).map_err(storage_error)?;
+        }
+    }
+    Ok(())
 }
 
 fn restore_installation_journals(
@@ -968,7 +1262,15 @@ fn restore_installation_journals(
         }
     }
     for expected_root in expected_roots {
+        if crate::services::library_service::has_reparse_ancestor(&expected_root, &root) {
+            return Err(
+                "An installation recovery folder contains a junction or symbolic link.".into(),
+            );
+        }
         let staging = expected_root.join(".staging");
+        if crate::services::library_service::is_reparse_point(&staging) {
+            return Err("An installation recovery folder is a junction or symbolic link.".into());
+        }
         let entries = match fs::read_dir(&staging) {
             Ok(entries) => entries,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
@@ -1001,8 +1303,13 @@ fn restore_installation_journals(
                 continue;
             };
             let id_matches = path.file_stem().and_then(|value| value.to_str()) == Some(&journal.id);
-            let current_root_matches = installation_root(&root, &request).canonicalize().ok()
-                == expected_root.canonicalize().ok();
+            let current_root_matches = matches!(
+                (
+                    installation_root(&root, &request).canonicalize(),
+                    expected_root.canonicalize()
+                ),
+                (Ok(current), Ok(expected)) if current == expected
+            );
             let legacy_engine_root = request.kind == DownloadKind::Engine
                 && expected_root == root.join("engines").join("instances");
             let root_matches = current_root_matches || legacy_engine_root;
@@ -1020,8 +1327,59 @@ fn restore_installation_journals(
                     path.display()
                 ));
             }
-            if journal.state == "complete"
-                && crate::services::library_service::download_installation_is_registered(
+            if crate::services::library_service::download_history_was_removed(app, &journal.id)? {
+                let committed = matches!(
+                    journal.state.as_str(),
+                    "files_committing" | "files_committed" | "database_committing" | "complete"
+                );
+                if committed
+                    && crate::services::library_service::download_installation_is_registered(
+                        app,
+                        if request.kind == DownloadKind::Mod {
+                            "mod"
+                        } else {
+                            "engine"
+                        },
+                        &journal.id,
+                        &final_path,
+                    )?
+                {
+                    if installation_is_owned(&final_path, &journal.id) {
+                        fs::remove_file(final_path.join(INSTALLATION_OWNER_FILE))
+                            .map_err(storage_error)?;
+                    }
+                    fs::remove_file(&path).map_err(storage_error)?;
+                } else if !committed {
+                    let staging_dir = expected_root.join(".staging").join(&journal.id);
+                    if installation_is_owned(&staging_dir, &journal.id)
+                        && !crate::services::library_service::is_reparse_point(&staging_dir)
+                    {
+                        fs::remove_dir_all(&staging_dir).map_err(storage_error)?;
+                        fs::remove_file(&path).map_err(storage_error)?;
+                    }
+                } else if fs::symlink_metadata(&final_path).is_ok() {
+                    if !installation_is_owned(&final_path, &journal.id)
+                        || crate::services::library_service::is_reparse_point(&final_path)
+                    {
+                        return Err("The cancelled unregistered installation is not owned by its download and was left untouched.".into());
+                    }
+                    fs::remove_dir_all(&final_path).map_err(|error| {
+                        format!("Could not remove the cancelled unregistered installation: {error}")
+                    })?;
+                    fs::remove_file(&path).map_err(storage_error)?;
+                } else {
+                    fs::remove_file(&path).map_err(storage_error)?;
+                }
+                continue;
+            }
+            if matches!(
+                journal.state.as_str(),
+                "files_committing" | "files_committed" | "database_committing" | "complete"
+            ) && fs::symlink_metadata(&final_path).is_ok_and(|metadata| {
+                metadata.is_dir()
+                    && !crate::services::library_service::is_reparse_point(&final_path)
+            }) && installation_is_owned(&final_path, &journal.id)
+                && !crate::services::library_service::download_installation_is_registered(
                     app,
                     if request.kind == DownloadKind::Mod {
                         "mod"
@@ -1032,7 +1390,30 @@ fn restore_installation_journals(
                     &final_path,
                 )?
             {
-                if !items.iter().any(|item| item.id == journal.id) {
+                validate_extracted_tree(&final_path)?;
+                register_recovered_installation(app, &request, &journal.id, &final_path)?;
+            }
+            if matches!(
+                journal.state.as_str(),
+                "files_committing" | "files_committed" | "database_committing" | "complete"
+            ) && crate::services::library_service::download_installation_is_registered(
+                app,
+                if request.kind == DownloadKind::Mod {
+                    "mod"
+                } else {
+                    "engine"
+                },
+                &journal.id,
+                &final_path,
+            )? {
+                if let Some(item) = items.iter_mut().find(|item| item.id == journal.id) {
+                    item.status = "completed".into();
+                    item.progress = 100.0;
+                    item.remaining_seconds = Some(0);
+                    item.speed_bytes_per_second = 0;
+                    item.disk_bytes_per_second = 0;
+                    item.error = None;
+                } else {
                     items.push(DownloadItem {
                         id: journal.id.clone(),
                         kind: request.kind,
@@ -1051,21 +1432,7 @@ fn restore_installation_journals(
                         last_modified: None,
                     });
                 }
-                let marker = final_path.join(INSTALLATION_OWNER_FILE);
-                match fs::symlink_metadata(&marker) {
-                    Ok(_) if installation_is_owned(&final_path, &journal.id) => {
-                        fs::remove_file(&marker).map_err(storage_error)?;
-                    }
-                    Ok(_) => {
-                        return Err(format!(
-                            "Completed installation {} has an invalid ownership marker.",
-                            journal.id
-                        ))
-                    }
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                    Err(error) => return Err(storage_error(error)),
-                }
-                fs::remove_file(&path).map_err(storage_error)?;
+                requests.remove(&journal.id);
                 continue;
             }
             requests
@@ -1104,6 +1471,34 @@ fn restore_installation_journals(
         }
     }
     Ok(())
+}
+
+fn register_recovered_installation(
+    app: &AppHandle,
+    request: &EnqueueDownloadRequest,
+    id: &str,
+    final_path: &Path,
+) -> Result<(), String> {
+    if let Some(engine) = request.engine.as_ref() {
+        crate::services::engine_service::register_downloaded_instance(app, engine, final_path, id)
+    } else if request.kind == DownloadKind::Mod {
+        let executable = crate::services::library_service::detect_executable(final_path);
+        crate::services::library_service::register_downloaded_mod(
+            app,
+            id,
+            &request.name,
+            final_path,
+            executable,
+            request.artwork.clone(),
+            request.mod_info.as_ref(),
+            request
+                .mod_info
+                .as_ref()
+                .and_then(|info| info.folder_name.as_deref()),
+        )
+    } else {
+        Err("The recovered installation has no engine metadata.".into())
+    }
 }
 
 fn find_item_mut<'a>(
@@ -1287,12 +1682,19 @@ async fn run_job(
     tokio::fs::create_dir_all(&cache_dir)
         .await
         .map_err(storage_error)?;
-    tokio::fs::create_dir_all(&install_root)
-        .await
-        .map_err(storage_error)?;
-    tokio::fs::create_dir_all(&staging_root)
-        .await
-        .map_err(storage_error)?;
+    ensure_install_root(&library_root, &install_root)?;
+    match tokio::fs::symlink_metadata(&staging_root).await {
+        Ok(metadata)
+            if metadata.is_dir()
+                && !crate::services::library_service::is_reparse_point(&staging_root) => {}
+        Ok(_) => return Err("The installation recovery folder is not a safe directory.".into()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            tokio::fs::create_dir(&staging_root)
+                .await
+                .map_err(storage_error)?;
+        }
+        Err(error) => return Err(storage_error(error)),
+    }
     let staging_journal = staging_root.join(format!("{id}.journal"));
     let journal_state = read_installation_journal(&staging_journal, id).await?;
     let mut installation_request = fs::read(&staging_journal)
@@ -1361,6 +1763,9 @@ async fn run_job(
                 if metadata.is_dir()
                     && !crate::services::library_service::is_reparse_point(&staging_dir) =>
             {
+                if !installation_is_owned(&staging_dir, id) {
+                    return Err("The interrupted installation staging folder is not owned by this download.".into());
+                }
                 tokio::fs::remove_dir_all(&staging_dir)
                     .await
                     .map_err(storage_error)?;
@@ -1428,6 +1833,7 @@ async fn run_job(
         tokio::fs::create_dir(&staging_dir)
             .await
             .map_err(storage_error)?;
+        write_installation_owner(&staging_dir, id).await?;
         extract_archive(app, control, &archive_path, &staging_dir).await?;
         validate_extracted_tree(&staging_dir)?;
         let original_folder_name = normalize_archive_wrappers(&staging_dir)?;
@@ -1438,7 +1844,6 @@ async fn run_job(
             metadata.folder_name = Some(folder.clone());
         }
         validate_extracted_tree(&staging_dir)?;
-        write_installation_owner(&staging_dir, id).await?;
         write_installation_journal(
             &staging_journal,
             id,
@@ -1447,10 +1852,7 @@ async fn run_job(
             &final_path,
         )
         .await?;
-        let mut entries = tokio::fs::read_dir(&staging_dir)
-            .await
-            .map_err(storage_error)?;
-        if entries.next_entry().await.map_err(storage_error)?.is_none() {
+        if !archive_has_payload(&staging_dir)? {
             return Err("The downloaded archive did not contain any files.".into());
         }
         if installation_request.kind == DownloadKind::Engine
@@ -1532,25 +1934,47 @@ async fn run_job(
     if result.is_ok() {
         let _ = tokio::fs::remove_file(&archive_path).await;
     }
-    if result.is_err() {
-        if let Ok(Some(state)) = read_installation_journal(&staging_journal, id).await {
-            let committed = matches!(
-                state.as_str(),
-                "files_committing" | "files_committed" | "database_committing" | "complete"
-            );
-            if tokio::fs::symlink_metadata(&staging_dir)
-                .await
-                .is_ok_and(|metadata| {
-                    metadata.is_dir()
-                        && !crate::services::library_service::is_reparse_point(&staging_dir)
-                })
-                && !committed
-            {
-                let _ = tokio::fs::remove_dir_all(&staging_dir).await;
+    match result {
+        Err(error) => {
+            let committed = read_installation_journal(&staging_journal, id)
+                .await?
+                .is_some_and(|state| {
+                    matches!(
+                        state.as_str(),
+                        "files_committing" | "files_committed" | "database_committing" | "complete"
+                    )
+                });
+            if committed {
+                return Err(error);
             }
+            match tokio::fs::symlink_metadata(&staging_dir).await {
+                Ok(metadata)
+                    if metadata.is_dir()
+                        && !crate::services::library_service::is_reparse_point(&staging_dir)
+                        && installation_is_owned(&staging_dir, id) =>
+                {
+                    if let Err(cleanup_error) = tokio::fs::remove_dir_all(&staging_dir).await {
+                        return Err(format!(
+                            "{error}. WeekBox could not clean the owned staging folder: {cleanup_error}"
+                        ));
+                    }
+                }
+                Ok(_) => {
+                    return Err(format!(
+                        "{error}. The staging folder was left in place because its ownership could not be verified."
+                    ));
+                }
+                Err(cleanup_error) if cleanup_error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(cleanup_error) => {
+                    return Err(format!(
+                        "{error}. WeekBox could not inspect the staging folder for cleanup: {cleanup_error}"
+                    ));
+                }
+            }
+            Err(error)
         }
+        result => result,
     }
-    result
 }
 
 async fn copy_local_archive(
@@ -2056,12 +2480,12 @@ fn account_archive_entry(
 }
 
 fn normalize_archive_wrappers(root: &Path) -> Result<Option<String>, String> {
-    const CONTENT: &[&str] = &[
-        "assets", "songs", "data", "scripts", "mods", "addons", "content", "images", "source",
-    ];
-    let mut original_folder_name = None;
+    const CONTENT: &[&str] = &["assets", "data", "mods", "songs", "scripts", "addons"];
+    let mut wrappers = Vec::new();
+    let mut payload = Vec::new();
+    let mut current = root.to_path_buf();
     loop {
-        let entries = fs::read_dir(root)
+        let entries = fs::read_dir(&current)
             .map_err(storage_error)?
             .map(|entry| entry.map(|item| item.path()).map_err(storage_error))
             .collect::<Result<Vec<_>, _>>()?;
@@ -2087,79 +2511,94 @@ fn normalize_archive_wrappers(root: &Path) -> Result<Option<String>, String> {
                         name.starts_with("readme")
                             || name.starts_with("license")
                             || name.starts_with("changelog")
-                            || name.starts_with("notice")
                     })
         });
         if directories.len() != 1 || !sidecars_only {
+            payload.extend(visible.into_iter().map(|path| (*path).clone()));
             break;
         }
-        let wrapper = directories[0];
-        let children = fs::read_dir(wrapper)
-            .map_err(storage_error)?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(storage_error)?;
-        let names = children
-            .iter()
-            .filter_map(|entry| entry.file_name().to_str().map(str::to_ascii_lowercase))
-            .collect::<Vec<_>>();
-        let has_executable = names.iter().any(|name| {
-            [".exe", ".appimage", ".sh", ".bin"]
-                .iter()
-                .any(|suffix| name.ends_with(suffix))
-        });
-        let content_count = CONTENT
-            .iter()
-            .filter(|name| names.iter().any(|entry| entry == **name))
-            .count();
-        let clear_mod_payload = names.iter().any(|name| name == "mods" || name == "addons");
-        let nested_payload = children
-            .iter()
-            .filter(|entry| entry.path().is_dir())
-            .any(|entry| {
-                fs::read_dir(entry.path())
-                    .ok()
-                    .and_then(|entries| {
-                        entries
-                            .map(|child| {
-                                child
-                                    .ok()?
-                                    .file_name()
-                                    .to_str()
-                                    .map(str::to_ascii_lowercase)
-                            })
-                            .collect::<Option<Vec<_>>>()
-                    })
-                    .is_some_and(|nested| {
-                        CONTENT
-                            .iter()
-                            .filter(|name| nested.iter().any(|entry| entry == **name))
-                            .count()
-                            >= 2
-                    })
-            });
-        if !has_executable && !clear_mod_payload && content_count < 2 && !nested_payload {
-            break;
-        }
-        original_folder_name = wrapper
+        let wrapper = *directories[0];
+        if wrapper
             .file_name()
             .and_then(|name| name.to_str())
-            .map(str::to_string)
-            .or(original_folder_name);
-        for entry in children {
-            let name = entry.file_name();
-            let source = entry.path();
-            let destination = root.join(name);
-            if destination.exists() {
-                return Err(
-                    "The archive wrapper contains conflicting files; it was preserved for review."
-                        .into(),
-                );
-            }
-            fs::rename(source, destination).map_err(storage_error)?;
+            .is_some_and(|name| {
+                CONTENT
+                    .iter()
+                    .any(|content| name.eq_ignore_ascii_case(content))
+            })
+        {
+            payload.extend(visible.into_iter().map(|path| (*path).clone()));
+            break;
         }
+        payload.extend(
+            visible
+                .into_iter()
+                .filter(|path| *path != wrapper)
+                .map(|path| (*path).clone()),
+        );
+        wrappers.push(wrapper.to_path_buf());
+        current = wrapper.to_path_buf();
+    }
+    if wrappers.is_empty() {
+        return Ok(None);
+    }
+    let mut destinations = std::collections::HashSet::new();
+    for source in &payload {
+        let name = source
+            .file_name()
+            .ok_or("An extracted archive entry has an invalid name.")?;
+        let key = if cfg!(windows) {
+            name.to_string_lossy().to_lowercase()
+        } else {
+            name.to_string_lossy().into_owned()
+        };
+        let destination = root.join(name);
+        if !destinations.insert(key) || fs::symlink_metadata(&destination).is_ok() {
+            return Err("The archive wrappers contain conflicting files.".into());
+        }
+    }
+    let original_folder_name = wrappers
+        .last()
+        .and_then(|wrapper| wrapper.file_name())
+        .and_then(|name| name.to_str())
+        .map(str::to_string);
+    for source in payload {
+        let destination = root.join(
+            source
+                .file_name()
+                .ok_or("An extracted archive entry has an invalid name.")?,
+        );
+        if fs::symlink_metadata(&destination).is_ok() {
+            return Err("The archive wrappers contain conflicting files.".into());
+        }
+        fs::rename(source, destination).map_err(storage_error)?;
+    }
+    for wrapper in wrappers.into_iter().rev() {
         fs::remove_dir(wrapper).map_err(storage_error)?;
     }
     Ok(original_folder_name)
+}
+
+fn archive_has_payload(root: &Path) -> Result<bool, String> {
+    for entry in fs::read_dir(root).map_err(storage_error)? {
+        let entry = entry.map_err(storage_error)?;
+        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        if entry.file_type().map_err(storage_error)?.is_file() {
+            if name != INSTALLATION_OWNER_FILE.to_ascii_lowercase()
+                && name != ".ds_store"
+                && name != "thumbs.db"
+                && name != "desktop.ini"
+            {
+                return Ok(true);
+            }
+        } else if entry.file_type().map_err(storage_error)?.is_dir()
+            && name != "__macosx"
+            && archive_has_payload(&entry.path())?
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn validate_extracted_tree(root: &Path) -> Result<(), String> {
@@ -2170,6 +2609,9 @@ fn validate_extracted_tree(root: &Path) -> Result<(), String> {
     while let Some(folder) = pending.pop() {
         for entry in fs::read_dir(&folder).map_err(|error| error.to_string())? {
             let entry = entry.map_err(|error| error.to_string())?;
+            if folder == canonical_root && entry.file_name() == INSTALLATION_OWNER_FILE {
+                continue;
+            }
             let path = entry.path();
             let metadata = fs::symlink_metadata(&path).map_err(|error| error.to_string())?;
             if crate::services::library_service::is_reparse_point(&path) {
@@ -2289,61 +2731,15 @@ fn find_archive_extractor(app: &AppHandle) -> Option<PathBuf> {
     let candidates: &[&str] = if cfg!(target_os = "windows") {
         &["7z.exe", "7za.exe"]
     } else if cfg!(target_os = "macos") {
-        &["7za-mac", "7zz", "7z", "7za"]
+        &["7za-mac"]
     } else {
-        &["7za-linux", "7zz", "7z", "7za"]
+        &["7za-linux"]
     };
-
-    let mut search_roots = Vec::new();
-    if let Ok(resource_dir) = app.path().resource_dir() {
-        search_roots.push(resource_dir.join("archive"));
-        search_roots.push(resource_dir.join("bin"));
-        search_roots.push(resource_dir);
-    }
-    if let Ok(exe_path) = std::env::current_exe() {
-        if let Some(exe_dir) = exe_path.parent() {
-            search_roots.push(exe_dir.join("archive"));
-            search_roots.push(exe_dir.join("resources").join("archive"));
-            search_roots.push(exe_dir.to_path_buf());
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        search_roots.push(cwd.join("src").join("assets").join("bin"));
-        search_roots.push(cwd.join("..").join("src").join("assets").join("bin"));
-    }
-
-    for root in search_roots {
-        for file_name in candidates {
-            let path = root.join(file_name);
-            if path.is_file() {
-                return Some(path);
-            }
-        }
-    }
-
-    if cfg!(target_os = "windows") {
-        for system_path in [
-            r"C:\Program Files\7-Zip\7z.exe",
-            r"C:\Program Files (x86)\7-Zip\7z.exe",
-        ] {
-            let path = PathBuf::from(system_path);
-            if path.is_file() {
-                return Some(path);
-            }
-        }
-    }
-
-    let path_var = std::env::var_os("PATH")?;
-    for dir in std::env::split_paths(&path_var) {
-        for file_name in candidates {
-            let path = dir.join(file_name);
-            if path.is_file() {
-                return Some(path);
-            }
-        }
-    }
-
-    None
+    let archive_dir = app.path().resource_dir().ok()?.join("archive");
+    candidates
+        .iter()
+        .map(|file_name| archive_dir.join(file_name))
+        .find(|path| path.is_file())
 }
 
 pub async fn get_engine_builds(app: &AppHandle) -> Result<Vec<EngineBuild>, String> {

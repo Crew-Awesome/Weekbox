@@ -34,9 +34,9 @@ const sounds: Record<Exclude<UiSound, "open" | "close">, string> = {
 
 function readVolume(): number {
   try {
-    const storedVolume = Number(
-      window.localStorage.getItem(VOLUME_STORAGE_KEY),
-    );
+    const stored = window.localStorage.getItem(VOLUME_STORAGE_KEY);
+    if (stored === null) return 0.65;
+    const storedVolume = Number(stored);
     return Number.isFinite(storedVolume)
       ? Math.max(0, Math.min(100, storedVolume)) / 100
       : 0.65;

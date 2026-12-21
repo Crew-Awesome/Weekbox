@@ -83,11 +83,13 @@ function htmlToText(markup: string): string {
 
 function uniqueById(items: CarouselCardItem[]): CarouselCardItem[] {
   const seen = new Set<string>();
-  return items.filter((item) => {
-    if (seen.has(item.id)) return false;
-    seen.add(item.id);
-    return true;
-  });
+  return items.reduce<CarouselCardItem[]>((unique, item) => {
+    const id = String(item.id);
+    if (seen.has(id)) return unique;
+    seen.add(id);
+    unique.push({ ...item, id });
+    return unique;
+  }, []);
 }
 
 export function EventsView({
@@ -363,16 +365,18 @@ export function EventsView({
     [upcomingEvents],
   );
   const openCard = (item: CarouselCardItem) => {
-    if (item.id.startsWith("weekbox-event:")) {
-      const event = events.find(({ id }) => item.id === `weekbox-event:${id}`);
+    const itemId = String(item.id);
+    if (itemId.startsWith("weekbox-event:")) {
+      const event = events.find(({ id }) => itemId === `weekbox-event:${id}`);
       if (event) setSelectedEvent(event);
       return;
     }
     if (item.url?.includes("gamebanana.com/jams/entries/")) {
-      setSelectedJam(item);
+      setSelectedJam({ ...item, id: itemId });
       return;
     }
-    const modId = item.url ? gameBananaModId(item.url) : undefined;
+    const modId = (item.url ? gameBananaModId(item.url) : undefined) ??
+      (/^\d+$/.test(itemId) ? Number(itemId) : undefined);
     if (modId && onSelectMod) {
       onSelectMod(modId);
       return;
