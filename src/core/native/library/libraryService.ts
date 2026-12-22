@@ -9,6 +9,7 @@ export interface LibraryMod {
   kind: "standalone" | "engine" | string;
   installPath: string;
   executable?: string;
+  requiresWine?: boolean;
   artworkPath?: string;
   favorite: boolean;
   playtimeSeconds: number;

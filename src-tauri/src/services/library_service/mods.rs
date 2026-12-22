@@ -275,13 +275,19 @@ pub fn set_mod_associations(
 
 fn read_mod(row: &rusqlite::Row<'_>, associations: Vec<String>) -> rusqlite::Result<LibraryMod> {
     let metadata: String = row.get(16)?;
+    let executable: Option<String> = row.get(5)?;
+    let install_path: String = row.get(4)?;
     Ok(LibraryMod {
         id: row.get(0)?,
         name: row.get(1)?,
         version: row.get(2)?,
         kind: row.get(3)?,
         install_path: row.get(4)?,
-        executable: row.get(5)?,
+        requires_wine: executable
+            .as_deref()
+            .and_then(|path| super::paths::safe_executable(Path::new(&install_path), path))
+            .is_some_and(|path| crate::services::platform::requires_wine(&path)),
+        executable,
         artwork_path: row.get(6)?,
         favorite: row.get::<_, i64>(7)? != 0,
         playtime_seconds: row.get::<_, i64>(8)?.max(0) as u64,
@@ -395,6 +401,7 @@ pub fn register_downloaded_mod(
         engine_instance_id: None,
         engine_instance_ids: Vec::new(),
         injection_paths: std::collections::HashMap::new(),
+        requires_wine: false,
         missing: false,
         running: false,
         metadata: serde_json::from_str(&metadata_json).unwrap_or(Value::Null),
@@ -518,6 +525,7 @@ pub fn import_mod_folder(
         engine_instance_id: None,
         engine_instance_ids: Vec::new(),
         injection_paths: std::collections::HashMap::new(),
+        requires_wine: false,
         missing: false,
         running: false,
         metadata: metadata_value,

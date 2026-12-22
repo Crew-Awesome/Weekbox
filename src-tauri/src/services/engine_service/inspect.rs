@@ -153,14 +153,7 @@ fn inspect_entries(
             }
             inspect_entries(root, &path, depth + 1, executables, directories)?;
         } else if path.is_file()
-            && path
-                .extension()
-                .and_then(|value| value.to_str())
-                .is_some_and(|ext| {
-                    ["exe", "appimage", "sh", "bin"]
-                        .iter()
-                        .any(|candidate| candidate.eq_ignore_ascii_case(ext))
-                })
+            && crate::services::platform::is_supported_executable(&path)
         {
             if let Ok(relative) = path.strip_prefix(root) {
                 executables.push(relative.to_string_lossy().replace('\\', "/"));

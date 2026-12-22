@@ -825,6 +825,7 @@ pub fn import_legacy_library(
             engine_instance_id: chosen_engine.clone(),
             engine_instance_ids: associated_engines.clone(),
             injection_paths: std::collections::HashMap::new(),
+            requires_wine: false,
             missing: !path.is_dir(),
             running: false,
             metadata: metadata.clone(),

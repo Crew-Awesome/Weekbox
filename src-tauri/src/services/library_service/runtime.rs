@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::atomic::Ordering;
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
@@ -176,12 +176,10 @@ pub fn launch_mod(app: &AppHandle, id: &str, engine_id: Option<&str>) -> Result<
             .ok_or("The standalone executable was not found.")?;
         let executable = safe_executable(Path::new(&item.install_path), relative)
             .ok_or("The configured mod executable could not be found.")?;
-        let working_directory = executable
-            .parent()
+        let working_directory = crate::services::platform::working_directory(&executable)
             .filter(|path| path.is_dir())
-            .ok_or("The standalone executable has no valid working directory.")?
-            .to_path_buf();
-        let process = Command::new(&executable)
+            .ok_or("The standalone executable has no valid working directory.")?;
+        let process = crate::services::platform::prepare_executable(&executable)?
             .current_dir(working_directory)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -295,8 +293,7 @@ pub fn stop_mod(app: &AppHandle, id: &str) -> Result<(), String> {
                     .map_err(|error| error.to_string())?
                     .is_none()
                 {
-                    process
-                        .kill()
+                    crate::services::platform::terminate_process_tree(process)
                         .map_err(|error| format!("Could not stop the mod: {error}"))?;
                     let deadline = Instant::now() + std::time::Duration::from_secs(3);
                     loop {

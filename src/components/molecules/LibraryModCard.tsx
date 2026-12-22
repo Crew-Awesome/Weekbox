@@ -6,6 +6,7 @@ import { MediaCard } from "components/atoms/MediaCard";
 
 interface LibraryModCardProps {
   item: CarouselCardItem;
+  requiresWine?: boolean;
   favorite: boolean;
   collections: string[];
   selectedCollections: string[];
@@ -22,6 +23,7 @@ interface LibraryModCardProps {
 
 export function LibraryModCard({
   item,
+  requiresWine = false,
   favorite,
   collections,
   selectedCollections,
@@ -122,6 +124,14 @@ export function LibraryModCard({
           disabled={!item.running && item.missing}
           onSelect={() => onLaunch?.()}
         />
+        {requiresWine && (
+          <span
+            title="Runs through Wine compatibility."
+            className="pointer-events-none absolute left-[0.625rem] top-[0.625rem] z-20 rounded-[0.25rem] bg-black/70 px-[0.375rem] py-[0.125rem] text-[0.625rem] font-semibold uppercase tracking-wide text-white"
+          >
+            Wine
+          </span>
+        )}
         <div
           className={`pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[0.5rem] bg-black/25 shadow-none drop-shadow-none transition-opacity duration-200 ${item.running || keyboardFocused ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
           aria-hidden="true"

@@ -220,18 +220,7 @@ pub(super) fn executable_in_folder(root: &Path) -> Option<String> {
 }
 
 fn is_engine_executable_file(path: &Path) -> bool {
-    let extension = path
-        .extension()
-        .and_then(|value| value.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    if cfg!(windows) {
-        extension == "exe"
-    } else if cfg!(target_os = "macos") {
-        matches!(extension.as_str(), "app" | "sh" | "bin")
-    } else {
-        matches!(extension.as_str(), "appimage" | "sh" | "bin")
-    }
+    crate::services::platform::is_supported_executable(path)
 }
 
 pub(super) fn mod_executable_in_folder(root: &Path) -> Option<String> {
@@ -239,10 +228,19 @@ pub(super) fn mod_executable_in_folder(root: &Path) -> Option<String> {
     for entry in fs::read_dir(root).ok()? {
         let entry = entry.ok()?;
         let path = entry.path();
-        if is_reparse_point(&path) || !entry.file_type().ok()?.is_file() {
+        if is_reparse_point(&path) {
             continue;
         }
-        if is_runnable_mod_file(&path) {
+        if cfg!(target_os = "macos")
+            && path.is_dir()
+            && path
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("app"))
+        {
+            if let Some(executable) = mac_app_executable(root, &path) {
+                candidates.push(executable);
+            }
+        } else if entry.file_type().ok()?.is_file() && is_runnable_mod_file(&path) {
             candidates.push(path);
         }
     }
@@ -254,6 +252,16 @@ pub(super) fn mod_executable_in_folder(root: &Path) -> Option<String> {
         .strip_prefix(root)
         .ok()
         .map(|value| value.to_string_lossy().replace('\\', "/"))
+}
+
+fn mac_app_executable(root: &Path, bundle: &Path) -> Option<PathBuf> {
+    let macos_dir = bundle.join("Contents").join("MacOS");
+    fs::read_dir(macos_dir)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| path.is_file() && crate::services::platform::is_supported_executable(path))
+        .and_then(|path| path.strip_prefix(root).ok().map(Path::to_path_buf))
 }
 
 #[cfg(windows)]
@@ -271,8 +279,9 @@ fn is_runnable_mod_file(path: &Path) -> bool {
         .and_then(|value| value.to_str())
         .unwrap_or_default()
         .to_ascii_lowercase();
-    fs::metadata(path).is_ok_and(|metadata| metadata.permissions().mode() & 0o111 != 0)
-        || matches!(extension.as_str(), "appimage" | "sh" | "bin")
+    (fs::metadata(path).is_ok_and(|metadata| metadata.permissions().mode() & 0o111 != 0)
+        && crate::services::platform::is_supported_executable(path))
+        || (extension == "exe" && crate::services::platform::requires_wine(path))
 }
 
 #[cfg(not(any(windows, unix)))]

@@ -7,5 +7,6 @@ pub mod file_metadata_service;
 pub mod gamebanana_service;
 pub mod launcher_service;
 pub mod library_service;
+pub(crate) mod platform;
 #[cfg(desktop)]
 pub mod window_state_service;

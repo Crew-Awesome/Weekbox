@@ -5,7 +5,7 @@ mod itch;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -460,12 +460,10 @@ fn launch_instance_args(
     if !executable.starts_with(&root) || !executable.is_file() {
         return Err("The configured engine executable could not be found.".into());
     }
-    let working_directory = executable
-        .parent()
-        .map(Path::to_path_buf)
+    let working_directory = crate::services::platform::working_directory(&executable)
         .filter(|path| path.is_dir())
         .ok_or("The engine executable has no valid working directory.")?;
-    let child = Command::new(&executable)
+    let child = crate::services::platform::prepare_executable(&executable)?
         .args(args)
         .current_dir(working_directory)
         .stdin(Stdio::null())
@@ -506,8 +504,7 @@ pub fn stop_instance(id: &str) -> Result<(), String> {
             running.remove(id);
             return Ok(());
         }
-        child
-            .kill()
+        crate::services::platform::terminate_process_tree(child)
             .map_err(|error| format!("Could not stop the engine: {error}"))?;
         let deadline = std::time::Instant::now() + Duration::from_secs(3);
         loop {

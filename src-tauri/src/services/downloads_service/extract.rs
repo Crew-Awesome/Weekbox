@@ -516,11 +516,13 @@ fn ensure_embedded_extractor(app: &AppHandle) -> Option<PathBuf> {
             .unwrap_or(true);
         if needs_write {
             fs::write(&dest, bytes).ok()?;
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                if let Ok(mut perms) = fs::metadata(&dest).map(|m| m.permissions()) {
-                    perms.set_mode(0o755);
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if let Ok(mut perms) = fs::metadata(&dest).map(|m| m.permissions()) {
+                if perms.mode() & 0o111 != 0o111 {
+                    perms.set_mode(perms.mode() | 0o755);
                     let _ = fs::set_permissions(&dest, perms);
                 }
             }

@@ -10,6 +10,8 @@ pub struct LibraryMod {
     pub kind: String,
     pub install_path: String,
     pub executable: Option<String>,
+    #[serde(default)]
+    pub requires_wine: bool,
     pub artwork_path: Option<String>,
     pub favorite: bool,
     pub playtime_seconds: u64,

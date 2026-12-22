@@ -20,8 +20,7 @@ fn log_startup_error(app: &tauri::AppHandle, message: &str) {
 pub fn run() {
     #[cfg(desktop)]
     std::panic::set_hook(Box::new(|info| {
-        if let Some(dir) = std::env::var_os("APPDATA") {
-            let log_dir = std::path::PathBuf::from(dir).join("com.crewawesome.weekbox");
+        if let Some(log_dir) = services::platform::application_data_dir() {
             let _ = std::fs::create_dir_all(&log_dir);
             let _ = std::fs::write(log_dir.join("panic.log"), format!("{info}"));
         }

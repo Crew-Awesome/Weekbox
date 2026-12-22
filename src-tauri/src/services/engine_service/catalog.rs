@@ -125,7 +125,11 @@ pub async fn get_releases(
     page: u32,
     filter: &str,
 ) -> Result<EngineReleasePage, String> {
-    let key = format!("{family_id}:{page}:{filter}:{}", std::env::consts::OS);
+    let key = format!(
+        "{family_id}:{page}:{filter}:{}:{}",
+        std::env::consts::OS,
+        std::env::consts::ARCH
+    );
     if let Ok(cache) = release_cache().lock() {
         if let Some((saved, items)) = cache.get(&key) {
             if saved.elapsed() < Duration::from_secs(1800) {
@@ -203,6 +207,12 @@ async fn fetch_releases(
         .map_err(|error| error.to_string())?;
     if filter == "nightly" {
         if id != "codename" || page != 1 {
+            return Ok(EngineReleasePage {
+                items: Vec::new(),
+                has_more: false,
+            });
+        }
+        if cfg!(target_os = "linux") && !cfg!(target_arch = "x86_64") {
             return Ok(EngineReleasePage {
                 items: Vec::new(),
                 has_more: false,
@@ -321,10 +331,13 @@ async fn fetch_releases(
 
 fn compatible_asset(family_id: &str, name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
-    let archive = [".zip", ".7z", ".tar.gz", ".tgz"]
+    let archive = [".zip", ".7z", ".tar.gz", ".tgz", ".tar.xz", ".txz"]
         .iter()
         .any(|ending| lower.ends_with(ending));
     if !archive {
+        return false;
+    }
+    if !architecture_matches(&lower) {
         return false;
     }
     let windows = cfg!(target_os = "windows");
@@ -394,8 +407,36 @@ fn compatible_asset(family_id: &str, name: &str) -> bool {
                     lower.contains("mac") || lower.contains("osx")
                 }
         }
-        "fpsplus" => lower.starts_with("fpsplus_") && !lower.contains("example_mods"),
+        "fpsplus" => {
+            lower.starts_with("fpsplus_")
+                && !lower.contains("example_mods")
+                && (windows && lower.contains("win")
+                    || linux && lower.contains("linux")
+                    || mac && (lower.contains("mac") || lower.contains("osx")))
+        }
         _ => false,
     };
-    family_matches && (system_matches || family_id == "fpsplus")
+    family_matches && system_matches
+}
+
+fn architecture_matches(name: &str) -> bool {
+    let x64 = name.contains("x64")
+        || name.contains("x86_64")
+        || name.contains("amd64")
+        || name.contains("win64")
+        || name.contains("windows64");
+    let arm64 =
+        name.contains("arm64") || name.contains("aarch64") || name.contains("apple-silicon");
+    let x86 = name.contains("i386")
+        || name.contains("i686")
+        || name.contains("win32")
+        || name.contains("windows32")
+        || name.contains("x86-32");
+    if cfg!(target_arch = "x86_64") {
+        !arm64 && !x86
+    } else if cfg!(target_arch = "aarch64") {
+        !x64 && !x86
+    } else {
+        false
+    }
 }

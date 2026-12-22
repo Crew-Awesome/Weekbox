@@ -30,11 +30,11 @@ jobs:
           shared-key: windows
           cache-on-failure: true
 
-      - run: npm install
+      - run: npm ci
 
       - name: Generate app icons
         run: |
-          npx tauri icon src/assets/icons/launcher-icon.png
+          npx tauri icon src/assets/icons/weekbox-logo.png
           Copy-Item "src\assets\icons\launcher-icon.ico" "src-tauri\icons\icon.ico" -Force
 
       - run: npx tauri build --bundles nsis
@@ -59,7 +59,7 @@ jobs:
       - name: Install Linux dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf build-essential curl wget file libxdo-dev libssl-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf build-essential curl wget file libxdo-dev libssl-dev libfuse2
 
       - uses: actions/setup-node@v7
         with:
@@ -82,12 +82,12 @@ jobs:
           shared-key: linux
           cache-on-failure: true
 
-      - run: npm install
+      - run: npm ci
 
       - name: Generate app icons
-        run: npx tauri icon src/assets/icons/launcher-icon.png
+        run: npx tauri icon src/assets/icons/weekbox-logo.png
 
-      - run: npx tauri build
+      - run: npx tauri build --bundles deb,appimage,rpm
 
       - uses: actions/upload-artifact@v7
         with:
@@ -160,14 +160,14 @@ jobs:
           shared-key: android
           cache-on-failure: true
 
-      - run: npm install
+      - run: npm ci
 
       - run: npx tauri android init
 
       - name: Generate app icons
         run: |
           command -v convert >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y imagemagick)
-          convert src/assets/icons/launcher-icon.png -resize 620x620 -background none -gravity center -extent 1024x1024 android-icon.png
+          convert src/assets/icons/weekbox-logo.png -resize 620x620 -background none -gravity center -extent 1024x1024 android-icon.png
           npx tauri icon android-icon.png
 
       - run: npx tauri android build --apk --split-per-abi
@@ -251,12 +251,12 @@ jobs:
           shared-key: macos
           cache-on-failure: true
 
-      - run: npm install
+      - run: npm ci
 
       - name: Generate app icons
-        run: npx tauri icon src/assets/icons/launcher-icon.png
+        run: npx tauri icon src/assets/icons/weekbox-logo.png
 
-      - run: npx tauri build --target universal-apple-darwin
+      - run: npx tauri build --target universal-apple-darwin --bundles app,dmg
 
       - uses: actions/upload-artifact@v7
         with:
