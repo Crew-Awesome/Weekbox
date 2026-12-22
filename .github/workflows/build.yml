@@ -37,7 +37,7 @@ jobs:
           npx tauri icon src/assets/icons/launcher-icon.png
           Copy-Item "src\assets\icons\launcher-icon.ico" "src-tauri\icons\icon.ico" -Force
 
-      - run: npx tauri build --no-bundle
+      - run: npx tauri build --bundles nsis
 
       - name: Package executable in dist
         run: |
@@ -47,7 +47,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: weekbox-windows
-          path: dist/WeekBox.exe
+          path: |
+            dist/WeekBox.exe
+            src-tauri/target/release/bundle/nsis/*.exe
 
   build-linux:
     runs-on: ubuntu-latest

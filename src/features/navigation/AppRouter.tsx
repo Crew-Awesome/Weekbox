@@ -1,5 +1,6 @@
-import { Suspense, lazy, useCallback } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import type { NavSubItemId } from "core/types/navigation";
 import { BrowseMobileToolbar } from "features/browse/BrowseMobileToolbar";
 import { DiscoveryView } from "features/browse/DiscoveryView";
 import { useBrowseState } from "features/browse/useBrowseState";
@@ -47,6 +48,21 @@ const ModsView = lazy(() =>
   })),
 );
 
+/*
+  Esto nos va a funcionar de maravilla para optimizar el uso de memoria
+  y que de esa manera no se recargen vistas ni vuelvan a hacer peticiones
+  inecesarias una vez cargadas en la API de los servicios
+*/
+const KEEP_ALIVE_ROUTES: ReadonlySet<NavSubItemId> = new Set([
+  "DISCOVERY",
+  "BROWSE",
+  "MODS",
+  "ENGINES",
+  "DOWNLOADS",
+  "NEWS",
+  "EVENTS",
+]);
+
 function RouteFallback() {
   return (
     <div
@@ -84,6 +100,22 @@ export function AppRouter() {
     goForward,
   } = useAppNavigation();
   const browseState = useBrowseState();
+  const [visited, setVisited] = useState<Set<NavSubItemId>>(() =>
+    KEEP_ALIVE_ROUTES.has(route as NavSubItemId)
+      ? new Set([route as NavSubItemId])
+      : new Set(["DISCOVERY"]),
+  );
+
+  useEffect(() => {
+    if (!KEEP_ALIVE_ROUTES.has(route as NavSubItemId)) return;
+    const key = route as NavSubItemId;
+    setVisited((prev) => {
+      if (prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+  }, [route]);
 
   const openModDetails = useCallback(
     (nextModId: number) => {
@@ -105,6 +137,9 @@ export function AppRouter() {
       />
     ) : undefined;
 
+  const paneClass = (id: NavSubItemId) =>
+    route === id ? "flex min-h-0 flex-1 flex-col" : "hidden";
+
   return (
     <AppShell
       activePage={activePage}
@@ -117,56 +152,73 @@ export function AppRouter() {
       onGoForward={goForward}
     >
       <Suspense fallback={<RouteFallback />}>
+        {visited.has("DISCOVERY") && (
+          <div className={paneClass("DISCOVERY")} aria-hidden={route !== "DISCOVERY"}>
+            <DiscoveryView
+              onNavigateBrowse={(categoryId) => {
+                browseState.setSelectedFilter(
+                  categoryId !== undefined ? String(categoryId) : null,
+                );
+                navigate("BROWSE");
+              }}
+              onSelectMod={openModDetails}
+            />
+          </div>
+        )}
+        {visited.has("BROWSE") && (
+          <div className={paneClass("BROWSE")} aria-hidden={route !== "BROWSE"}>
+            <BrowseView
+              query={browseState.query}
+              selectedFilter={browseState.selectedFilter}
+              sort={browseState.sort}
+              onQueryChange={browseState.setQuery}
+              onSelectFilter={browseState.setSelectedFilter}
+              onSortChange={browseState.setSort}
+              onSelectMod={openModDetails}
+            />
+          </div>
+        )}
+        {visited.has("MODS") && (
+          <div className={paneClass("MODS")} aria-hidden={route !== "MODS"}>
+            <ModsView
+              onOpenEngines={() => navigate("ENGINES")}
+              onOpenDiscover={() => navigate("DISCOVERY")}
+              onSelectMod={openModDetails}
+            />
+          </div>
+        )}
+        {visited.has("ENGINES") && (
+          <div className={paneClass("ENGINES")} aria-hidden={route !== "ENGINES"}>
+            <EnginesView />
+          </div>
+        )}
+        {visited.has("DOWNLOADS") && (
+          <div className={paneClass("DOWNLOADS")} aria-hidden={route !== "DOWNLOADS"}>
+            <DownloadsView />
+          </div>
+        )}
+        {visited.has("NEWS") && (
+          <div className={paneClass("NEWS")} aria-hidden={route !== "NEWS"}>
+            <NewsView />
+          </div>
+        )}
+        {visited.has("EVENTS") && (
+          <div className={paneClass("EVENTS")} aria-hidden={route !== "EVENTS"}>
+            <EventsView onSelectMod={openModDetails} />
+          </div>
+        )}
         <Routes>
-          <Route
-            path={ROUTE_PATHS.DISCOVERY}
-            element={
-              <DiscoveryView
-                onNavigateBrowse={(categoryId) => {
-                  browseState.setSelectedFilter(
-                    categoryId !== undefined ? String(categoryId) : null,
-                  );
-                  navigate("BROWSE");
-                }}
-                onSelectMod={openModDetails}
-              />
-            }
-          />
-          <Route
-            path={ROUTE_PATHS.BROWSE}
-            element={
-              <BrowseView
-                query={browseState.query}
-                selectedFilter={browseState.selectedFilter}
-                sort={browseState.sort}
-                onQueryChange={browseState.setQuery}
-                onSelectFilter={browseState.setSelectedFilter}
-                onSortChange={browseState.setSort}
-                onSelectMod={openModDetails}
-              />
-            }
-          />
-          <Route
-            path={ROUTE_PATHS.MODS}
-            element={
-              <ModsView
-                onOpenEngines={() => navigate("ENGINES")}
-                onOpenDiscover={() => navigate("DISCOVERY")}
-                onSelectMod={openModDetails}
-              />
-            }
-          />
-          <Route path={ROUTE_PATHS.ENGINES} element={<EnginesView />} />
-          <Route path={ROUTE_PATHS.DOWNLOADS} element={<DownloadsView />} />
-          <Route path={ROUTE_PATHS.NEWS} element={<NewsView />} />
-          <Route
-            path={ROUTE_PATHS.EVENTS}
-            element={<EventsView onSelectMod={openModDetails} />}
-          />
           <Route
             path={ROUTE_PATHS.MOD_DETAILS}
             element={<ModDetailsRoute onSelectMod={openModDetails} />}
           />
+          <Route path={ROUTE_PATHS.DISCOVERY} element={null} />
+          <Route path={ROUTE_PATHS.BROWSE} element={null} />
+          <Route path={ROUTE_PATHS.MODS} element={null} />
+          <Route path={ROUTE_PATHS.ENGINES} element={null} />
+          <Route path={ROUTE_PATHS.DOWNLOADS} element={null} />
+          <Route path={ROUTE_PATHS.NEWS} element={null} />
+          <Route path={ROUTE_PATHS.EVENTS} element={null} />
           <Route
             path="*"
             element={<Navigate to={ROUTE_PATHS.DISCOVERY} replace />}
