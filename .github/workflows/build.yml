@@ -91,11 +91,21 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: weekbox-linux
-          path: |
-            src-tauri/target/release/bundle/deb/*.deb
-            src-tauri/target/release/bundle/appimage/*.AppImage
-            src-tauri/target/release/bundle/rpm/*.rpm
+          name: weekbox-linux-deb
+          path: src-tauri/target/release/bundle/deb/*.deb
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weekbox-linux-appimage
+          path: src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weekbox-linux-rpm
+          path: src-tauri/target/release/bundle/rpm/*.rpm
+          if-no-files-found: warn
 
   build-android:
     runs-on: ubuntu-latest
@@ -160,27 +170,58 @@ jobs:
           convert src/assets/icons/launcher-icon.png -resize 620x620 -background none -gravity center -extent 1024x1024 android-icon.png
           npx tauri icon android-icon.png
 
-      - run: npx tauri android build --apk
+      - run: npx tauri android build --apk --split-per-abi
 
-      - name: Sign and package WeekBox APK
+      - name: Sign and package WeekBox APKs per ABI
         run: |
           mkdir -p dist
-          UNSIGNED_APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*universal*.apk' | head -n 1)"
-          if [ -z "$UNSIGNED_APK" ]; then
-            UNSIGNED_APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1)"
-          fi
           keytool -genkeypair -v -keystore weekbox.keystore -storepass weekbox123 -keypass weekbox123 -alias weekbox -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=WeekBox, OU=CrewAwesome, O=CrewAwesome, L=NA, S=NA, C=US"
           ZIPALIGN="$ANDROID_HOME/build-tools/34.0.0/zipalign"
           APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
-          "$ZIPALIGN" -f -p 4 "$UNSIGNED_APK" dist/WeekBox-aligned.apk
-          "$APKSIGNER" sign --ks weekbox.keystore --ks-pass pass:weekbox123 --key-pass pass:weekbox123 --out dist/WeekBox.apk dist/WeekBox-aligned.apk
-          rm -f dist/WeekBox-aligned.apk weekbox.keystore
-          "$APKSIGNER" verify dist/WeekBox.apk
+          find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' ! -name '*universal*' ! -path '*/universal/*' | while read -r UNSIGNED_APK; do
+            ABI=""
+            case "$UNSIGNED_APK" in
+              *arm64-v8a*|*arm64*) ABI="arm64-v8a" ;;
+              *armeabi-v7a*|*/arm/*) ABI="armeabi-v7a" ;;
+              *x86_64*) ABI="x86_64" ;;
+              *x86*) ABI="x86" ;;
+            esac
+            if [ -z "$ABI" ]; then
+              ABI="$(basename "$UNSIGNED_APK" .apk)"
+            fi
+            ALIGNED="dist/WeekBox-${ABI}-aligned.apk"
+            OUT="dist/WeekBox-${ABI}.apk"
+            "$ZIPALIGN" -f -p 4 "$UNSIGNED_APK" "$ALIGNED"
+            "$APKSIGNER" sign --ks weekbox.keystore --ks-pass pass:weekbox123 --key-pass pass:weekbox123 --out "$OUT" "$ALIGNED"
+            rm -f "$ALIGNED"
+            "$APKSIGNER" verify "$OUT"
+          done
+          rm -f weekbox.keystore
+          ls -lh dist/
 
       - uses: actions/upload-artifact@v7
         with:
-          name: weekbox-android
-          path: dist/WeekBox.apk
+          name: weekbox-android-arm64-v8a
+          path: dist/WeekBox-arm64-v8a.apk
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weekbox-android-armeabi-v7a
+          path: dist/WeekBox-armeabi-v7a.apk
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weekbox-android-x86_64
+          path: dist/WeekBox-x86_64.apk
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weekbox-android-x86
+          path: dist/WeekBox-x86.apk
+          if-no-files-found: warn
 
   build-macos:
     runs-on: macos-latest
@@ -219,7 +260,12 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: weekbox-macos
-          path: |
-            src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
-            src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app
+          name: weekbox-macos-dmg
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weekbox-macos-app
+          path: src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app
+          if-no-files-found: warn
