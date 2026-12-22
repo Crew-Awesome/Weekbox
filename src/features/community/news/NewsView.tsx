@@ -14,6 +14,7 @@ import {
 } from "core/native/news/newsService";
 import { BlogArticleBody } from "features/community/news/BlogArticleBody";
 import { NewsTimeline } from "features/community/news/NewsTimeline";
+import { TwitterNewsFeed } from "features/community/news/TwitterNewsFeed";
 import type { NewsSource } from "features/community/news/NewsSourceTabs";
 
 function formatDate(value: string): string {
@@ -54,7 +55,7 @@ function openOriginal(event: React.MouseEvent<HTMLAnchorElement>, url: string) {
 }
 
 export function NewsView() {
-  const [, setSource] = useState<NewsSource>("blog");
+  const [source, setSource] = useState<NewsSource>("blog");
   const [initialArticles] = useState<BlogArticleSummary[] | null>(() => {
     const cached = readCachedBlogDocument(NEWS_BLOG_URL);
     if (!cached) return null;
@@ -252,6 +253,10 @@ export function NewsView() {
         </div>
       </section>
     );
+  }
+
+  if (source === "twitter") {
+    return <TwitterNewsFeed onSourceChange={setSource} />;
   }
 
   return (
