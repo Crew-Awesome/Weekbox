@@ -9,6 +9,8 @@ interface FilterDropdownProps {
   selectedIds?: string[];
   buttonLabel?: string;
   iconOnly?: boolean;
+  variant?: "default" | "bordered";
+  menuAlign?: "start" | "end";
   className?: string;
   onSelect: (option: FilterMenuOption) => void;
 }
@@ -19,6 +21,8 @@ export function FilterDropdown({
   selectedIds,
   buttonLabel,
   iconOnly = false,
+  variant = "default",
+  menuAlign = "end",
   className = "ml-auto",
   onSelect,
 }: FilterDropdownProps) {
@@ -59,6 +63,7 @@ export function FilterDropdown({
         open={open}
         label={buttonLabel}
         iconOnly={iconOnly}
+        variant={variant}
         onClick={() => setOpen((prev) => !prev)}
       />
       {open && (
@@ -66,6 +71,7 @@ export function FilterDropdown({
           options={options}
           selectedId={selectedId}
           selectedIds={selectedIds}
+          menuAlign={menuAlign}
           anchorRef={containerRef}
           onSelect={(option) => {
             onSelect(option);

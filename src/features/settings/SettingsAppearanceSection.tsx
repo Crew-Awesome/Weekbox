@@ -34,9 +34,9 @@ export function SettingsAppearanceSection({
       <div
         className={`${SETTINGS_PANEL_CLASS} flex items-center justify-between gap-[1rem]`}
       >
-        <span className="text-[0.9375rem]">Christmas Discovery theme</span>
+        <span className="text-[0.9375rem]">Christmas Home theme</span>
         <ToggleSwitch
-          label="Christmas Discovery theme"
+          label="Christmas Home theme"
           checked={christmasThemeEnabled}
           onChange={(value) => {
             playUiSound(value ? "toggleOn" : "toggleOff");

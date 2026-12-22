@@ -37,6 +37,9 @@
   --wb-bg-control: #1b222a;
   --wb-bg-control-hover: #2b343f;
   --wb-border-subtle: #2b343f;
+  --wb-border-card: #2b2e37;
+  --wb-border-card-inactive: #202328;
+  --wb-border-divider: #686e86;
 
   --wb-text-primary: #000000;
   --wb-text-topbar: #f3f3f3;

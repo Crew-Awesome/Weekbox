@@ -1,9 +1,20 @@
 import type { GameBananaModProfile } from "core/native/gamebanana/modProfile";
+import type { LibraryMod } from "core/native/library/libraryService";
 import { formatUpdated } from "features/browse/mod-details/modDetailsUtils";
 
 interface ModDetailsSidebarProps {
   profile: GameBananaModProfile;
+  installedMod?: LibraryMod | null;
+  launchError?: string | null;
   onOpenFilePicker: () => void;
+  onPlayMod?: () => void;
+}
+
+function formatCategoryLabel(category: string): string {
+  if (category.trim().toLowerCase() === "originals / full mods (base)") {
+    return "Base Game";
+  }
+  return category;
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
@@ -21,11 +32,14 @@ function Stat({ label, value }: { label: string; value: number }) {
 
 export function ModDetailsSidebar({
   profile,
+  installedMod,
+  launchError,
   onOpenFilePicker,
+  onPlayMod,
 }: ModDetailsSidebarProps) {
   const details = [
     ["Version", profile.version || "Not specified"],
-    ["Category", profile.category],
+    ["Category", formatCategoryLabel(profile.category)],
     ...(profile.updateCount > 0
       ? [
           ["Updated", formatUpdated(profile.updatedAt)],
@@ -46,20 +60,43 @@ export function ModDetailsSidebar({
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={onOpenFilePicker}
-        className="flex h-[2.875rem] w-full items-center justify-center gap-[0.625rem] rounded-[0.375rem] border-0 bg-[var(--wb-accent)] px-[1rem] text-[0.9375rem] text-[#0e141b] transition-opacity hover:opacity-85"
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 20 20"
-          className="h-[1.125rem] w-[1.125rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]"
+      {installedMod ? (
+        <button
+          type="button"
+          onClick={onPlayMod}
+          className="flex h-[2.875rem] w-full items-center justify-center gap-[0.625rem] rounded-[0.375rem] border-0 bg-[var(--wb-accent)] px-[1rem] text-[0.9375rem] text-[#0e141b] transition-opacity hover:opacity-85"
         >
-          <path d="M10 2.75v9m0 0 3.25-3.25M10 11.75 6.75 8.5M3.5 12.75v3.5h13v-3.5" />
-        </svg>
-        Get Mod
-      </button>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            className="h-[1.125rem] w-[1.125rem] fill-current"
+          >
+            <path d="M5.5 3.75 16 10 5.5 16.25V3.75Z" />
+          </svg>
+          Play Mod
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={onOpenFilePicker}
+          className="flex h-[2.875rem] w-full items-center justify-center gap-[0.625rem] rounded-[0.375rem] border-0 bg-[var(--wb-accent)] px-[1rem] text-[0.9375rem] text-[#0e141b] transition-opacity hover:opacity-85"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            className="h-[1.125rem] w-[1.125rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]"
+          >
+            <path d="M10 2.75v9m0 0 3.25-3.25M10 11.75 6.75 8.5M3.5 12.75v3.5h13v-3.5" />
+          </svg>
+          Get Mod
+        </button>
+      )}
+
+      {launchError && (
+        <p className="mt-[0.5rem] text-center text-[0.75rem] text-red-400">
+          {launchError}
+        </p>
+      )}
 
       <div className="mt-[1.125rem] grid grid-cols-3 pb-[1rem]">
         <Stat label="Downloads" value={profile.downloadCount} />
@@ -71,14 +108,14 @@ export function ModDetailsSidebar({
         {details.map(([label, value]) => (
           <div
             key={label}
-            className="min-w-0 rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.625rem] py-[0.5rem]"
+            className="min-w-0 rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.625rem] py-[0.625rem] text-center"
           >
-            <dt className="text-[0.625rem] uppercase tracking-[0.05em] text-[var(--wb-text-muted)]">
-              {label}
-            </dt>
-            <dd className="m-0 mt-[0.125rem] break-words text-[var(--wb-text-dropdown)]">
+            <dd className="m-0 break-words text-[1.0625rem] leading-tight text-[var(--wb-text-topbar)]">
               {value}
             </dd>
+            <dt className="mt-[0.25rem] text-[0.6875rem] uppercase tracking-[0.04em] text-[var(--wb-text-muted)]">
+              {label}
+            </dt>
           </div>
         ))}
       </dl>

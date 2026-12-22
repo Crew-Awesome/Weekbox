@@ -4,10 +4,7 @@ export const NAV_PAGES: NavPageSpec[] = [
   {
     id: "DISCOVER",
     label: "HOME",
-    items: [
-      { id: "DISCOVERY", label: "DISCOVERY" },
-      { id: "BROWSE", label: "BROWSE" },
-    ],
+    items: [],
   },
   {
     id: "LIBRARY",

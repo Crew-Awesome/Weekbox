@@ -134,7 +134,7 @@ export function TitleBar({
           </button>
 
           <nav
-            className="flex flex-initial items-center h-full min-w-0 gap-[clamp(0.125rem,0.8vw,0.5rem)] max-sm:gap-1 max-[420px]:gap-0.5"
+            className="absolute left-1/2 top-0 bottom-0 z-10 flex -translate-x-1/2 items-center h-full min-w-0 gap-[clamp(0.125rem,0.8vw,0.5rem)] max-sm:gap-1 max-[420px]:gap-0.5"
             aria-label="Pages"
           >
             {NAV_PAGES.map((page) => (
@@ -147,7 +147,7 @@ export function TitleBar({
                 onOpen={setOpenDropdown}
                 onClose={() => setOpenDropdown(null)}
                 onSelectPage={(pageId) => {
-                  if (pageId === "DISCOVER") onNavigate("DISCOVERY");
+                  if (pageId === "DISCOVER") onNavigate("HOME");
                 }}
                 onSelectSubItem={(_pageId, subItemId) => {
                   setOpenDropdown(null);

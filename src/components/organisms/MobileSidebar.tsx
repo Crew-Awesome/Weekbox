@@ -134,7 +134,7 @@ export function MobileSidebar({
               }
               onSelectPage={(pageId) => {
                 if (pageId === "DISCOVER") {
-                  onNavigate("DISCOVERY");
+                  onNavigate("HOME");
                   onClose();
                 }
               }}

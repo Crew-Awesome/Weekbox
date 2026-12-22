@@ -76,7 +76,7 @@ export function SidebarNavGroup({
               key={item.id}
               id={item.id}
               label={item.label}
-              icon={item.id === "DISCOVERY" ? "noEntry" : (item.id.toLowerCase() as UiIconName)}
+              icon={item.id === "HOME" ? "noEntry" : (item.id.toLowerCase() as UiIconName)}
               active={isActive && activeSubItem === item.id}
               onSelect={onSelectSubItem}
             />

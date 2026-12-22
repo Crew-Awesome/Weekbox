@@ -3,6 +3,12 @@ import {
   getGameBananaModProfile,
   type GameBananaModProfile,
 } from "core/native/gamebanana/modProfile";
+import {
+  getLibraryMods,
+  launchLibraryMod,
+  listenForLibraryChanges,
+  type LibraryMod,
+} from "core/native/library/libraryService";
 import { FilePicker } from "features/browse/mod-details/FilePicker";
 import { FormattedDescription } from "features/browse/mod-details/FormattedDescription";
 import { ModDetailsSidebar } from "features/browse/mod-details/ModDetailsSidebar";
@@ -21,13 +27,46 @@ interface ModDetailsViewProps {
 export function ModDetailsView({ modId, onSelectMod }: ModDetailsViewProps) {
   const [profile, setProfile] = useState<GameBananaModProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [launchError, setLaunchError] = useState<string | null>(null);
+  const [installedMod, setInstalledMod] = useState<LibraryMod | null>(null);
   const [filePickerOpen, setFilePickerOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"overview" | "credits">("overview");
 
   useEffect(() => {
     let cancelled = false;
+    const syncInstalledMod = () => {
+      void getLibraryMods()
+        .then((mods) => {
+          if (cancelled) return;
+          const match =
+            mods.find(
+              (mod) => mod.gamebananaId === String(modId) && !mod.missing,
+            ) ?? null;
+          setInstalledMod(match);
+        })
+        .catch(() => {
+          if (!cancelled) setInstalledMod(null);
+        });
+    };
+
+    syncInstalledMod();
+    let unlisten: (() => void) | undefined;
+    void listenForLibraryChanges(syncInstalledMod).then((fn) => {
+      if (cancelled) fn();
+      else unlisten = fn;
+    });
+
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [modId]);
+
+  useEffect(() => {
+    let cancelled = false;
     setProfile(null);
     setError(null);
+    setLaunchError(null);
     setFilePickerOpen(false);
     setActiveTab("overview");
     void getGameBananaModProfile(modId)
@@ -198,7 +237,22 @@ export function ModDetailsView({ modId, onSelectMod }: ModDetailsViewProps) {
 
                 <ModDetailsSidebar
                   profile={profile}
+                  installedMod={installedMod}
+                  launchError={launchError}
                   onOpenFilePicker={() => setFilePickerOpen(true)}
+                  onPlayMod={() => {
+                    if (!installedMod) return;
+                    setLaunchError(null);
+                    void launchLibraryMod(installedMod.id).catch(
+                      (reason: unknown) => {
+                        setLaunchError(
+                          reason instanceof Error
+                            ? reason.message
+                            : String(reason),
+                        );
+                      },
+                    );
+                  }}
                 />
               </div>
             </>

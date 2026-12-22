@@ -23,6 +23,23 @@ export function useInfiniteCarousel(
     setVirtualIndex((prev) => prev + offset);
   }, []);
 
+  const activeIndex =
+    items.length === 0
+      ? 0
+      : ((virtualIndex % items.length) + items.length) % items.length;
+
+  const goToIndex = useCallback(
+    (targetIndex: number) => {
+      if (items.length <= 1) return;
+      let diff = targetIndex - activeIndex;
+      if (diff > items.length / 2) diff -= items.length;
+      if (diff < -items.length / 2) diff += items.length;
+      if (diff === 0) return;
+      setVirtualIndex((prev) => prev + diff);
+    },
+    [activeIndex, items.length],
+  );
+
   useEffect(() => {
     if (paused || items.length <= 1 || autoPlayMs <= 0) return;
 
@@ -49,7 +66,9 @@ export function useInfiniteCarousel(
 
   return {
     slots,
+    activeIndex,
     stepToOffset,
+    goToIndex,
     setPaused,
   };
 }

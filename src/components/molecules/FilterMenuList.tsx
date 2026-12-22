@@ -10,6 +10,7 @@ interface FilterMenuListProps {
   onSelect: (option: FilterMenuOption) => void;
   anchorRef: RefObject<HTMLElement | null>;
   depth?: number;
+  menuAlign?: "start" | "end";
 }
 
 function supportsHover(): boolean {
@@ -24,11 +25,13 @@ function FilterMenuOptionRow({
   selectedId,
   selectedIds,
   onSelect,
+  menuAlign = "end",
 }: {
   option: FilterMenuOption;
   selectedId: string | null;
   selectedIds?: string[];
   onSelect: (option: FilterMenuOption) => void;
+  menuAlign?: "start" | "end";
 }) {
   const [open, setOpen] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -74,7 +77,7 @@ function FilterMenuOptionRow({
         </span>
         {hasChildren && (
           <svg
-            className={`h-[0.75rem] w-[0.75rem] flex-none fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.8px] transition-transform duration-150 ${open ? "max-sm:-rotate-90" : ""}`}
+            className={`h-[0.75rem] w-[0.75rem] flex-none fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.8px] transition-transform duration-150 ${menuAlign === "start" ? "rotate-180" : ""} ${open ? "max-sm:-rotate-90" : ""}`}
             viewBox="0 0 12 12"
             aria-hidden="true"
           >
@@ -90,6 +93,7 @@ function FilterMenuOptionRow({
           onSelect={onSelect}
           anchorRef={rowRef}
           depth={1}
+          menuAlign={menuAlign}
         />
       )}
     </div>
@@ -103,14 +107,17 @@ export function FilterMenuList({
   onSelect,
   anchorRef,
   depth = 0,
+  menuAlign = "end",
 }: FilterMenuListProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const menuStyle = useAnchoredMenu({
     open: true,
     anchorRef,
     menuRef,
-    align: depth === 0 ? "end" : "start",
-    side: depth === 0 ? "right" : "left",
+    align: depth === 0 ? menuAlign : "start",
+    side: menuAlign === "start" ? "right" : depth === 0 ? "right" : "left",
+    gap: 0,
+    mode: depth === 0 ? "dropdown" : "submenu",
   });
 
   return (
@@ -118,7 +125,11 @@ export function FilterMenuList({
       ref={menuRef}
       style={menuStyle}
       role="menu"
-      className={`z-[100] flex max-h-[calc(100vh-4rem)] min-w-[10.5rem] flex-col gap-[0.125rem] overflow-y-auto rounded-[0.375rem] border-0 bg-[var(--wb-bg-surface)] p-[0.375rem] ${depth === 0 ? "w-max max-sm:min-w-[13.5rem]" : "w-[11rem]"}`}
+      className={`z-[100] flex max-h-[calc(100vh-4rem)] min-w-[10.5rem] flex-col gap-[0.125rem] overflow-y-auto border-0 bg-[var(--wb-bg-surface)] p-[0.375rem] ${
+        depth === 0
+          ? "w-max rounded-b-[0.375rem] rounded-t-none max-sm:min-w-[13.5rem]"
+          : "w-[11rem] rounded-[0.25rem]"
+      }`}
     >
       {options.map((option) => (
         <FilterMenuOptionRow
@@ -127,6 +138,7 @@ export function FilterMenuList({
           selectedId={selectedId}
           selectedIds={selectedIds}
           onSelect={onSelect}
+          menuAlign={menuAlign}
         />
       ))}
     </div>

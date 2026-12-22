@@ -54,7 +54,7 @@ const ModsView = lazy(() =>
   inecesarias una vez cargadas en la API de los servicios
 */
 const KEEP_ALIVE_ROUTES: ReadonlySet<NavSubItemId> = new Set([
-  "DISCOVERY",
+  "HOME",
   "BROWSE",
   "MODS",
   "ENGINES",
@@ -103,7 +103,7 @@ export function AppRouter() {
   const [visited, setVisited] = useState<Set<NavSubItemId>>(() =>
     KEEP_ALIVE_ROUTES.has(route as NavSubItemId)
       ? new Set([route as NavSubItemId])
-      : new Set(["DISCOVERY"]),
+      : new Set(["HOME"]),
   );
 
   useEffect(() => {
@@ -152,8 +152,8 @@ export function AppRouter() {
       onGoForward={goForward}
     >
       <Suspense fallback={<RouteFallback />}>
-        {visited.has("DISCOVERY") && (
-          <div className={paneClass("DISCOVERY")} aria-hidden={route !== "DISCOVERY"}>
+        {visited.has("HOME") && (
+          <div className={paneClass("HOME")} aria-hidden={route !== "HOME"}>
             <DiscoveryView
               onNavigateBrowse={(categoryId) => {
                 browseState.setSelectedFilter(
@@ -182,7 +182,7 @@ export function AppRouter() {
           <div className={paneClass("MODS")} aria-hidden={route !== "MODS"}>
             <ModsView
               onOpenEngines={() => navigate("ENGINES")}
-              onOpenDiscover={() => navigate("DISCOVERY")}
+              onOpenDiscover={() => navigate("HOME")}
               onSelectMod={openModDetails}
             />
           </div>
@@ -212,7 +212,7 @@ export function AppRouter() {
             path={ROUTE_PATHS.MOD_DETAILS}
             element={<ModDetailsRoute onSelectMod={openModDetails} />}
           />
-          <Route path={ROUTE_PATHS.DISCOVERY} element={null} />
+          <Route path={ROUTE_PATHS.HOME} element={null} />
           <Route path={ROUTE_PATHS.BROWSE} element={null} />
           <Route path={ROUTE_PATHS.MODS} element={null} />
           <Route path={ROUTE_PATHS.ENGINES} element={null} />
@@ -221,7 +221,7 @@ export function AppRouter() {
           <Route path={ROUTE_PATHS.EVENTS} element={null} />
           <Route
             path="*"
-            element={<Navigate to={ROUTE_PATHS.DISCOVERY} replace />}
+            element={<Navigate to={ROUTE_PATHS.HOME} replace />}
           />
         </Routes>
       </Suspense>

@@ -14,25 +14,25 @@ interface SquareCarouselCardProps {
 function getOffsetClass(offset: CarouselOffset, isMobile: boolean): string {
   if (isMobile) {
     const mobileClasses: Record<CarouselOffset, string> = {
-      [-3]: "left-[-6%] z-0 w-[6%] h-[66%] opacity-0 pointer-events-none",
-      [-2]: "left-[3%] z-[5] w-[6%] h-[66%] opacity-50 hover:opacity-85",
-      [-1]: "left-[10%] z-10 w-[8%] h-[82%] opacity-75 hover:opacity-100",
-      [0]: "left-1/2 z-20 w-[72%] aspect-video opacity-100",
-      [1]: "left-[90%] z-10 w-[8%] h-[82%] opacity-75 hover:opacity-100",
-      [2]: "left-[97%] z-[5] w-[6%] h-[66%] opacity-50 hover:opacity-85",
-      [3]: "left-[106%] z-0 w-[6%] h-[66%] opacity-0 pointer-events-none",
+      [-3]: "left-[-2%] z-0 scale-[0.52] opacity-0 pointer-events-none brightness-[0.4] ring-[6px] ring-[var(--wb-border-card-inactive)]",
+      [-2]: "left-[11%] z-[5] scale-[0.66] opacity-100 brightness-[0.45] hover:brightness-[0.75] ring-[6px] ring-[var(--wb-border-card-inactive)]",
+      [-1]: "left-[27%] z-10 scale-[0.82] opacity-100 brightness-[0.65] hover:brightness-[0.9] ring-[6px] ring-[var(--wb-border-card-inactive)]",
+      [0]: "left-1/2 z-20 scale-100 opacity-100 brightness-100 ring-[6px] ring-white",
+      [1]: "left-[73%] z-10 scale-[0.82] opacity-100 brightness-[0.65] hover:brightness-[0.9] ring-[6px] ring-[var(--wb-border-card-inactive)]",
+      [2]: "left-[89%] z-[5] scale-[0.66] opacity-100 brightness-[0.45] hover:brightness-[0.75] ring-[6px] ring-[var(--wb-border-card-inactive)]",
+      [3]: "left-[102%] z-0 scale-[0.52] opacity-0 pointer-events-none brightness-[0.4] ring-[6px] ring-[var(--wb-border-card-inactive)]",
     };
     return mobileClasses[offset];
   }
 
   const desktopClasses: Record<CarouselOffset, string> = {
-    [-3]: "left-[-6%] z-0 w-[10%] h-[66%] opacity-0 pointer-events-none",
-    [-2]: "left-[5%] z-[5] w-[10%] h-[66%] opacity-55 hover:opacity-90",
-    [-1]: "left-[16%] z-10 w-[12%] h-[82%] opacity-80 hover:opacity-100",
-    [0]: "left-1/2 z-20 w-[56%] aspect-video opacity-100",
-    [1]: "left-[84%] z-10 w-[12%] h-[82%] opacity-80 hover:opacity-100",
-    [2]: "left-[95%] z-[5] w-[10%] h-[66%] opacity-55 hover:opacity-90",
-    [3]: "left-[106%] z-0 w-[10%] h-[66%] opacity-0 pointer-events-none",
+    [-3]: "left-[2%] z-0 scale-[0.52] opacity-0 pointer-events-none brightness-[0.4] ring-[6px] ring-[var(--wb-border-card-inactive)]",
+    [-2]: "left-[14%] z-[5] scale-[0.66] opacity-100 brightness-[0.45] hover:brightness-[0.75] ring-[6px] ring-[var(--wb-border-card-inactive)]",
+    [-1]: "left-[29%] z-10 scale-[0.82] opacity-100 brightness-[0.65] hover:brightness-[0.9] ring-[6px] ring-[var(--wb-border-card-inactive)]",
+    [0]: "left-1/2 z-20 scale-100 opacity-100 brightness-100 ring-[6px] ring-white",
+    [1]: "left-[71%] z-10 scale-[0.82] opacity-100 brightness-[0.65] hover:brightness-[0.9] ring-[6px] ring-[var(--wb-border-card-inactive)]",
+    [2]: "left-[86%] z-[5] scale-[0.66] opacity-100 brightness-[0.45] hover:brightness-[0.75] ring-[6px] ring-[var(--wb-border-card-inactive)]",
+    [3]: "left-[98%] z-0 scale-[0.52] opacity-0 pointer-events-none brightness-[0.4] ring-[6px] ring-[var(--wb-border-card-inactive)]",
   };
   return desktopClasses[offset];
 }
@@ -111,7 +111,9 @@ export const SquareCarouselCard = memo(function SquareCarouselCard({
       onFocus={() => setTitleHovered(true)}
       onBlur={() => setTitleHovered(false)}
       tabIndex={Math.abs(offset) <= 2 ? 0 : -1}
-      className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[0.5rem] border-0 p-0 bg-[linear-gradient(135deg,var(--wb-bg-surface),var(--wb-bg-surface-hover))] outline-none focus:outline-none focus-visible:outline-none cursor-pointer transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${getOffsetClass(
+      className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 ${
+        isMobile ? "w-[72%]" : "w-[56%]"
+      } aspect-video overflow-hidden rounded-none border-[6px] border-[var(--wb-border-card)] p-0 bg-[linear-gradient(135deg,var(--wb-bg-surface),var(--wb-bg-surface-hover))] outline-none focus:outline-none focus-visible:outline-none cursor-pointer transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${getOffsetClass(
         offset,
         isMobile,
       )}`}
@@ -128,9 +130,9 @@ export const SquareCarouselCard = memo(function SquareCarouselCard({
       {focused && (
         <>
           {item.period && (
-            <span className="absolute top-[clamp(0.75rem,2vw,1.25rem)] right-[clamp(0.75rem,2vw,1.25rem)] px-[0.625rem] py-[0.25rem] rounded-none bg-[var(--wb-bg-surface)]/90 uppercase text-[0.75rem] leading-none font-normal tracking-[0.05em] text-[var(--wb-text-topbar)] pointer-events-none">
+            <span className="absolute top-0 right-0 px-[1rem] py-[0.5rem] rounded-none bg-[var(--wb-bg-surface)]/90 uppercase text-[clamp(0.9375rem,1.25vw,1.125rem)] leading-none font-normal tracking-[0.05em] text-[var(--wb-text-topbar)] pointer-events-none">
               <span className="inline-block translate-y-[0.0625rem]">
-                {item.period}
+                {item.period.toUpperCase()}
               </span>
             </span>
           )}

@@ -7,7 +7,7 @@ import type {
 } from "core/types/navigation";
 
 export const ROUTE_PATHS = {
-  DISCOVERY: "/discovery",
+  HOME: "/home",
   BROWSE: "/browse",
   MODS: "/mods",
   ENGINES: "/engines",
@@ -18,7 +18,7 @@ export const ROUTE_PATHS = {
 } as const satisfies Record<AppRouteId, string>;
 
 const STATIC_PATH_TO_ROUTE = new Map<string, AppRouteId>([
-  [ROUTE_PATHS.DISCOVERY, "DISCOVERY"],
+  [ROUTE_PATHS.HOME, "HOME"],
   [ROUTE_PATHS.BROWSE, "BROWSE"],
   [ROUTE_PATHS.MODS, "MODS"],
   [ROUTE_PATHS.ENGINES, "ENGINES"],
@@ -33,11 +33,11 @@ function resolveRouteFromPath(
 ): AppRouteId {
   if (hasModMatch) return "MOD_DETAILS";
   const normalized = pathname !== "/" ? pathname.replace(/\/+$/, "") : pathname;
-  return STATIC_PATH_TO_ROUTE.get(normalized) ?? "DISCOVERY";
+  return STATIC_PATH_TO_ROUTE.get(normalized) ?? "HOME";
 }
 
 function resolveParentPage(route: AppRouteId): NavPageId {
-  if (route === "BROWSE" || route === "DISCOVERY" || route === "MOD_DETAILS")
+  if (route === "BROWSE" || route === "HOME" || route === "MOD_DETAILS")
     return "DISCOVER";
   if (route === "MODS" || route === "ENGINES" || route === "DOWNLOADS")
     return "LIBRARY";
