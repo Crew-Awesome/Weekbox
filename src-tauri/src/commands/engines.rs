@@ -55,13 +55,17 @@ pub async fn duplicate_engine_instance(
 }
 
 #[tauri::command]
-pub fn uninstall_engine_instance(app: AppHandle, id: String) -> Result<(), String> {
-    engine_service::uninstall_instance(&app, &id)
+pub async fn uninstall_engine_instance(app: AppHandle, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || engine_service::uninstall_instance(&app, &id))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-pub fn launch_engine_instance(app: AppHandle, id: String) -> Result<(), String> {
-    engine_service::launch_instance(&app, &id)
+pub async fn launch_engine_instance(app: AppHandle, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || engine_service::launch_instance(&app, &id))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

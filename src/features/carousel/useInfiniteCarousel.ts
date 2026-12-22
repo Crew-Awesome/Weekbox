@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CarouselCardItem } from "core/types/carousel";
 
+export type CarouselOffset = -3 | -2 | -1 | 0 | 1 | 2 | 3;
+
 export interface CarouselSlot {
   slotKey: number;
-  offset: -2 | -1 | 0 | 1 | 2;
+  offset: CarouselOffset;
   item: CarouselCardItem;
 }
 
-const OFFSETS: readonly (-2 | -1 | 0 | 1 | 2)[] = [-2, -1, 0, 1, 2];
+const OFFSETS: readonly CarouselOffset[] = [-3, -2, -1, 0, 1, 2, 3];
 
 export function useInfiniteCarousel(
   items: CarouselCardItem[],

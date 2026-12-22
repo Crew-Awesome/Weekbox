@@ -385,13 +385,22 @@ export function ModsView({
         }),
       );
     } else {
-      await perform(() =>
-        importLibraryModFolder({
-          sourcePath: request.sourcePath,
-          name: importName.trim(),
-          copyIntoLibrary: copyImport,
-        }),
-      );
+      const name = importName.trim();
+      setNotice(copyImport ? `Copying "${name}"…` : `Importing "${name}"…`);
+      void importLibraryModFolder({
+        sourcePath: request.sourcePath,
+        name,
+        copyIntoLibrary: copyImport,
+      })
+        .then(async () => {
+          await refresh();
+          setNotice(`Imported "${name}"`);
+          window.setTimeout(() => setNotice(null), 2200);
+        })
+        .catch((reason: unknown) => {
+          setNotice(null);
+          setError(String(reason));
+        });
     }
   };
 

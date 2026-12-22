@@ -96,8 +96,8 @@ export function ManageModDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit}>
-          <div className="wb-mobile-hide-y-scrollbar min-h-0 flex-1 overflow-y-auto px-[1.25rem]">
-            <div className="py-[1rem]">
+          <div className="wb-mobile-hide-y-scrollbar min-h-0 flex-1 overflow-y-auto">
+            <div>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -108,7 +108,7 @@ export function ManageModDialog({
               <button
                 type="button"
                 aria-label="Change thumbnail"
-                className="group relative block aspect-video w-full overflow-hidden rounded-[0.5rem] border-0 bg-[var(--wb-bg-control)]"
+                className="group relative block aspect-video w-full overflow-hidden rounded-none border-0 bg-[var(--wb-bg-control)]"
                 onClick={() => fileInputRef.current?.click()}
               >
                 <img
@@ -122,6 +122,7 @@ export function ManageModDialog({
               </button>
             </div>
 
+            <div className="px-[1.25rem]">
             <label className="block py-[1rem]">
               <span className="block text-[0.9375rem]">Mod name</span>
               <input
@@ -190,6 +191,7 @@ export function ManageModDialog({
                 />
                 </div>
             )}
+            </div>
           </div>
 
           <footer className="flex flex-none items-center justify-end gap-[0.5rem] px-[1.25rem] py-[0.875rem]">

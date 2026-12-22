@@ -2,34 +2,37 @@ import { memo, useEffect, useRef, useState } from "react";
 import type { CarouselCardItem } from "core/types/carousel";
 import { CreatorAvatar } from "components/atoms/CreatorAvatar";
 
+import type { CarouselOffset } from "features/carousel/useInfiniteCarousel";
+
 interface SquareCarouselCardProps {
   item: CarouselCardItem;
-  offset: -2 | -1 | 0 | 1 | 2;
+  offset: CarouselOffset;
   isMobile?: boolean;
   onSelect?: () => void;
 }
 
-function getOffsetClass(
-  offset: -2 | -1 | 0 | 1 | 2,
-  isMobile: boolean,
-): string {
+function getOffsetClass(offset: CarouselOffset, isMobile: boolean): string {
   if (isMobile) {
-    const mobileClasses: Record<-2 | -1 | 0 | 1 | 2, string> = {
-      [-2]: "left-[-6%] z-0 w-[12%] h-[82%] opacity-0 pointer-events-none",
-      [-1]: "left-[6%] z-10 w-[12%] h-[82%] opacity-75 hover:opacity-100",
-      [0]: "left-1/2 z-20 w-[88%] aspect-video opacity-100",
-      [1]: "left-[94%] z-10 w-[12%] h-[82%] opacity-75 hover:opacity-100",
-      [2]: "left-[106%] z-0 w-[12%] h-[82%] opacity-0 pointer-events-none",
+    const mobileClasses: Record<CarouselOffset, string> = {
+      [-3]: "left-[-6%] z-0 w-[6%] h-[66%] opacity-0 pointer-events-none",
+      [-2]: "left-[3%] z-[5] w-[6%] h-[66%] opacity-50 hover:opacity-85",
+      [-1]: "left-[10%] z-10 w-[8%] h-[82%] opacity-75 hover:opacity-100",
+      [0]: "left-1/2 z-20 w-[72%] aspect-video opacity-100",
+      [1]: "left-[90%] z-10 w-[8%] h-[82%] opacity-75 hover:opacity-100",
+      [2]: "left-[97%] z-[5] w-[6%] h-[66%] opacity-50 hover:opacity-85",
+      [3]: "left-[106%] z-0 w-[6%] h-[66%] opacity-0 pointer-events-none",
     };
     return mobileClasses[offset];
   }
 
-  const desktopClasses: Record<-2 | -1 | 0 | 1 | 2, string> = {
-    [-2]: "left-[-9%] z-0 w-[18%] h-[82%] opacity-0 pointer-events-none",
-    [-1]: "left-[calc(50%_-_min(32%,30.22rem)_-_min(9%,11.5rem))] z-10 w-[min(18%,23rem)] h-[82%] opacity-75 hover:opacity-100",
-    [0]: "left-1/2 z-20 w-[min(64%,60.44rem)] aspect-video opacity-100",
-    [1]: "left-[calc(50%_+_min(32%,30.22rem)_+_min(9%,11.5rem))] z-10 w-[min(18%,23rem)] h-[82%] opacity-75 hover:opacity-100",
-    [2]: "left-[109%] z-0 w-[18%] h-[82%] opacity-0 pointer-events-none",
+  const desktopClasses: Record<CarouselOffset, string> = {
+    [-3]: "left-[-6%] z-0 w-[10%] h-[66%] opacity-0 pointer-events-none",
+    [-2]: "left-[5%] z-[5] w-[10%] h-[66%] opacity-55 hover:opacity-90",
+    [-1]: "left-[16%] z-10 w-[12%] h-[82%] opacity-80 hover:opacity-100",
+    [0]: "left-1/2 z-20 w-[56%] aspect-video opacity-100",
+    [1]: "left-[84%] z-10 w-[12%] h-[82%] opacity-80 hover:opacity-100",
+    [2]: "left-[95%] z-[5] w-[10%] h-[66%] opacity-55 hover:opacity-90",
+    [3]: "left-[106%] z-0 w-[10%] h-[66%] opacity-0 pointer-events-none",
   };
   return desktopClasses[offset];
 }
@@ -107,7 +110,7 @@ export const SquareCarouselCard = memo(function SquareCarouselCard({
       onMouseLeave={() => setTitleHovered(false)}
       onFocus={() => setTitleHovered(true)}
       onBlur={() => setTitleHovered(false)}
-      tabIndex={Math.abs(offset) <= 1 ? 0 : -1}
+      tabIndex={Math.abs(offset) <= 2 ? 0 : -1}
       className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[0.5rem] border-0 p-0 bg-[linear-gradient(135deg,var(--wb-bg-surface),var(--wb-bg-surface-hover))] outline-none focus:outline-none focus-visible:outline-none cursor-pointer transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${getOffsetClass(
         offset,
         isMobile,

@@ -99,12 +99,16 @@ pub fn set_library_mod_engines(
 }
 
 #[tauri::command]
-pub fn launch_library_mod(
+pub async fn launch_library_mod(
     app: AppHandle,
     id: String,
     engine_id: Option<String>,
 ) -> Result<(), String> {
-    library_service::launch_library_mod(&app, &id, engine_id.as_deref())
+    tokio::task::spawn_blocking(move || {
+        library_service::launch_library_mod(&app, &id, engine_id.as_deref())
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -113,8 +117,14 @@ pub fn stop_library_mod(app: AppHandle, id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn uninstall_library_mod(app: AppHandle, id: String, remove_files: bool) -> Result<(), String> {
-    library_service::uninstall_mod(&app, &id, remove_files)
+pub async fn uninstall_library_mod(
+    app: AppHandle,
+    id: String,
+    remove_files: bool,
+) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || library_service::uninstall_mod(&app, &id, remove_files))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
