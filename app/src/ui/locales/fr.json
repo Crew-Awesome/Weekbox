@@ -49,7 +49,7 @@
   "events.loadError": "Impossible de charger les évènements. Nous vous prions de vérifier votre connexion et de rafraîchir pour réessayer.",
   "events.unknownDate": "Date à être annoncée",
   "events.status.upcoming": "À venir",
-  "events.status.live": "Live",
+  "events.status.live": "en direct",
   "events.status.ended": "Terminé",
   "events.loadingMods": "Chargement des mods…",
   "events.noMods": "Les mods n'ont pas encore été annoncée.",
