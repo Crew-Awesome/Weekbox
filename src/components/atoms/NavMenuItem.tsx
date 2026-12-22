@@ -22,8 +22,10 @@ export function NavMenuItem({ id, label, icon, active, onSelect }: NavMenuItemPr
       } hover:text-[var(--wb-accent)]`}
       onClick={() => onSelect(id)}
     >
-      <UiIcon name={icon} className="h-[1.125rem] w-[1.125rem]" />
-      <span>{label}</span>
+      <UiIcon name={icon} className="h-[1.125rem] w-[1.125rem] shrink-0" />
+      <span className="inline-flex items-center leading-none translate-y-[0.125rem]">
+        {label}
+      </span>
     </button>
   );
 }

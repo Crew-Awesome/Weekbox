@@ -52,7 +52,7 @@ export function NavDropdownItem({
       }}
     >
       <button
-        className={`inline-flex items-center gap-[0.35rem] h-full pt-[0.125rem] px-2 border-0 bg-transparent whitespace-nowrap font-normal leading-none tracking-[0.045em] transition-colors duration-150 wb-no-drag text-[clamp(0.75rem,1.55vw,1rem)] max-[420px]:px-1 max-[420px]:text-[clamp(0.625rem,3vw,0.75rem)] max-[420px]:tracking-[0.025em] ${
+        className={`inline-flex items-center gap-[0.35rem] h-full px-2 border-0 bg-transparent whitespace-nowrap font-normal leading-none tracking-[0.045em] transition-colors duration-150 wb-no-drag text-[clamp(0.75rem,1.55vw,1rem)] max-[420px]:px-1 max-[420px]:text-[clamp(0.625rem,3vw,0.75rem)] max-[420px]:tracking-[0.025em] ${
           hasItems ? "cursor-default" : "cursor-pointer"
         } ${
           isActive
@@ -72,8 +72,10 @@ export function NavDropdownItem({
               }
         }
       >
-        <UiIcon name={pageIcon[page.id]} className="h-5 w-5" />
-        <span>{page.label}</span>
+        <UiIcon name={pageIcon[page.id]} className="h-[1.125rem] w-[1.125rem] shrink-0" />
+        <span className="inline-flex items-center leading-none translate-y-[0.125rem]">
+          {page.label}
+        </span>
       </button>
 
       {hasItems && isOpen && page.items && (

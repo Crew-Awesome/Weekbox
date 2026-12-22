@@ -219,6 +219,7 @@ impl DownloadManager {
         }
         self.persist(app, true)?;
         cleanup_completed_installation_journals(app, &self.snapshot().items)?;
+        let _ = cleanup_stale_residuals(app, self);
         self.start_next(app.clone());
         Ok(())
     }
@@ -830,7 +831,7 @@ impl DownloadManager {
             if !force
                 && inner
                     .last_persist
-                    .is_some_and(|value| value.elapsed() < Duration::from_secs(1))
+                    .is_some_and(|value| value.elapsed() < Duration::from_secs(5))
             {
                 return Ok(());
             }
@@ -2236,8 +2237,7 @@ async fn download_archive(
         disk_sample_bytes = disk_sample_bytes.saturating_add(chunk.len() as u64);
         let elapsed = sample_started.elapsed().as_secs_f64().max(0.001);
         let speed = (sample_bytes as f64 / elapsed) as u64;
-        if last_emit.elapsed() >= Duration::from_millis(125) || total == Some(transferred) {
-            file.flush().await.map_err(storage_error)?;
+        if last_emit.elapsed() >= Duration::from_millis(400) || total == Some(transferred) {
             let disk_elapsed = disk_sample_elapsed.as_secs_f64().max(0.001);
             let disk_speed = (disk_sample_bytes as f64 / disk_elapsed) as u64;
             manager.update_transfer(
@@ -2309,6 +2309,16 @@ async fn validate_download(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+fn extractor_command(extractor: &Path) -> Command {
+    let mut command = Command::new(extractor);
+    #[cfg(target_os = "windows")]
+    command.creation_flags(CREATE_NO_WINDOW);
+    command
+}
+
 async fn extract_archive(
     app: &AppHandle,
     control: &JobControl,
@@ -2320,7 +2330,7 @@ async fn extract_archive(
     let expanded_bytes = validate_archive_listing(&extractor, archive, control).await?;
     ensure_free_space(destination, expanded_bytes)?;
     let output_dir = format!("-o{}", destination.display());
-    let mut child = Command::new(extractor)
+    let mut child = extractor_command(&extractor)
         .arg("x")
         .arg("-y")
         .arg("-aoa")
@@ -2354,7 +2364,7 @@ async fn validate_archive_listing(
     control: &JobControl,
 ) -> Result<u64, String> {
     control.wait_until_running().await?;
-    let mut child = Command::new(extractor)
+    let mut child = extractor_command(extractor)
         .arg("l")
         .arg("-slt")
         .arg(archive)
@@ -2816,6 +2826,66 @@ fn find_archive_extractor(app: &AppHandle) -> Option<PathBuf> {
         .iter()
         .map(|file_name| archive_dir.join(file_name))
         .find(|path| path.is_file())
+}
+
+fn cleanup_stale_residuals(app: &AppHandle, manager: &DownloadManager) -> Result<(), String> {
+    let active_ids: std::collections::HashSet<String> = {
+        let inner = manager
+            .inner
+            .lock()
+            .map_err(|_| "Download state is unavailable.")?;
+        inner
+            .items
+            .iter()
+            .filter(|item| matches!(item.status.as_str(), "queued" | "paused" | "downloading" | "installing"))
+            .map(|item| item.id.clone())
+            .collect()
+    };
+
+    if let Ok(app_data) = app.path().app_data_dir() {
+        let cache_dir = app_data.join("downloads").join("cache");
+        if let Ok(entries) = fs::read_dir(&cache_dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let is_active = active_ids
+                    .iter()
+                    .any(|id| name.starts_with(&format!("{id}.")));
+                if !is_active {
+                    if path.is_dir() {
+                        let _ = fs::remove_dir_all(&path);
+                    } else {
+                        let _ = fs::remove_file(&path);
+                    }
+                }
+            }
+        }
+    }
+
+    if let Ok(root) = crate::services::library_service::library_root(app) {
+        for folder in ["mods", "engines"] {
+            let dir = root.join(folder);
+            if let Ok(entries) = fs::read_dir(&dir) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    let name = entry.file_name().to_string_lossy().into_owned();
+                    let is_temp = name.starts_with(".weekbox-tmp")
+                        || name.starts_with(".weekbox-staging")
+                        || name.ends_with(".part")
+                        || name.ends_with(".tmp");
+                    if is_temp && active_ids.is_empty() {
+                        if path.is_dir() {
+                            let _ = fs::remove_dir_all(&path);
+                        } else {
+                            let _ = fs::remove_file(&path);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(())
 }
 
 pub async fn get_engine_builds(app: &AppHandle) -> Result<Vec<EngineBuild>, String> {
