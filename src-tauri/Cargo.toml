@@ -27,6 +27,11 @@ tokio = { version = "1", features = ["fs", "io-util", "macros", "process", "sync
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+zip = { version = "2", default-features = false, features = ["deflate"] }
+flate2 = "1"
+tar = "0.4"
+
 [profile.release]
 codegen-units = 1
 lto = true

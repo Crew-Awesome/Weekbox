@@ -7,7 +7,6 @@ use tauri::Manager;
 #[cfg(desktop)]
 use tauri_plugin_deep_link::DeepLinkExt;
 
-#[cfg(desktop)]
 fn log_startup_error(app: &tauri::AppHandle, message: &str) {
     if let Ok(dir) = app.path().app_data_dir() {
         let _ = std::fs::create_dir_all(&dir);
@@ -116,37 +115,41 @@ pub fn run() {
             commands::gamebanana::get_public_file_metadata,
         ]);
 
-    #[cfg(desktop)]
-    let builder = builder
-        .setup(|app| {
-            if let Err(error) = app.deep_link().register_all() {
-                log_startup_error(
-                    app.handle(),
-                    &format!("Could not register deep-link schemes: {error}"),
-                );
-            }
-            if let Err(error) = services::library_service::initialize(app.handle()) {
-                log_startup_error(
-                    app.handle(),
-                    &format!("Could not initialize the library service: {error}"),
-                );
-            }
-            if let Err(error) = app
-                .state::<services::downloads_service::DownloadManager>()
-                .restore(app.handle())
-            {
-                log_startup_error(
-                    app.handle(),
-                    &format!("Could not restore the saved download queue: {error}"),
-                );
-            }
+    let builder = builder.setup(|app| {
+        #[cfg(desktop)]
+        if let Err(error) = app.deep_link().register_all() {
+            log_startup_error(
+                app.handle(),
+                &format!("Could not register deep-link schemes: {error}"),
+            );
+        }
+        if let Err(error) = services::library_service::initialize(app.handle()) {
+            log_startup_error(
+                app.handle(),
+                &format!("Could not initialize the library service: {error}"),
+            );
+        }
+        if let Err(error) = app
+            .state::<services::downloads_service::DownloadManager>()
+            .restore(app.handle())
+        {
+            log_startup_error(
+                app.handle(),
+                &format!("Could not restore the saved download queue: {error}"),
+            );
+        }
+        #[cfg(desktop)]
+        {
             services::library_service::load_hide_on_launch(app.handle());
             services::window_state_service::restore_window(app.handle());
-            Ok(())
-        })
-        .on_window_event(|window, event| {
-            services::window_state_service::handle_window_event(window, event);
-        });
+        }
+        Ok(())
+    });
+
+    #[cfg(desktop)]
+    let builder = builder.on_window_event(|window, event| {
+        services::window_state_service::handle_window_event(window, event);
+    });
 
     builder
         .run(tauri::generate_context!())

@@ -1,25 +1,23 @@
-import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
-import dropboxIcon from "assets/icons/services/dropbox.svg";
+import { useState } from "react";
 import gamebananaServiceIcon from "assets/icons/services/gamebanana.webp";
-import githubIcon from "assets/icons/services/github.svg";
-import googleDriveIcon from "assets/icons/services/google-drive.svg";
-import linkIcon from "assets/icons/services/link.svg";
-import mediaFireIcon from "assets/icons/services/mediafire.svg";
-import megaIcon from "assets/icons/services/mega.svg";
 import { enqueueDownload } from "core/native/downloads/downloadService";
-import {
-  formatFileSize,
-  getGameBananaPublicFileMetadata,
-  type GameBananaAlternateFileSource,
-  type GameBananaPublicFileMetadata,
-  type GameBananaModFile,
+import type {
+  GameBananaAlternateFileSource,
+  GameBananaModFile,
 } from "core/native/gamebanana/modProfile";
+import {
+  AlternateFileSourceRow,
+  FilePickerFileRow,
+  type FileSelection,
+} from "features/browse/mod-details/FilePickerRow";
+import {
+  canCheckExternalDownload,
+  useFileMetadata,
+} from "features/browse/mod-details/useFileMetadata";
 import { openExternalLink } from "features/browse/mod-details/modDetailsUtils";
 import { UiIcon } from "components/atoms/UiIcon";
 
-type FileSelection =
-  { type: "file"; id: number } | { type: "source"; url: string };
+export { ServiceIcon } from "features/browse/mod-details/FilePickerRow";
 
 export interface ModDownloadMetadata {
   version?: string;
@@ -47,145 +45,6 @@ interface FilePickerProps {
   modMetadata?: ModDownloadMetadata;
 }
 
-export function ServiceIcon({
-  src,
-  selected = false,
-}: {
-  src: string;
-  selected?: boolean;
-}) {
-  const mask = `url("${src}")`;
-  return (
-    <span
-      aria-hidden="true"
-      className={`inline-block h-6 w-6 flex-none ${
-        selected ? "bg-[var(--wb-accent)]" : "bg-[var(--wb-text-muted)]"
-      }`}
-      style={{
-        maskImage: mask,
-        WebkitMaskImage: mask,
-        maskRepeat: "no-repeat",
-        WebkitMaskRepeat: "no-repeat",
-        maskPosition: "center",
-        WebkitMaskPosition: "center",
-        maskSize: "contain",
-        WebkitMaskSize: "contain",
-      }}
-    />
-  );
-}
-
-function alternateFileSourceIcon(url: string): string {
-  try {
-    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
-    if (host === "gamebanana.com" || host.endsWith(".gamebanana.com")) {
-      return gamebananaServiceIcon;
-    }
-    if (["drive.google.com", "docs.google.com"].includes(host)) {
-      return googleDriveIcon;
-    }
-    if (
-      host === "mediafire.com" ||
-      host.endsWith(".mediafire.com") ||
-      host === "mfi.re"
-    ) {
-      return mediaFireIcon;
-    }
-    if (host === "mega.nz" || host === "mega.co.nz") return megaIcon;
-    if (
-      host === "dropbox.com" ||
-      host.endsWith(".dropbox.com") ||
-      host === "dropboxusercontent.com" ||
-      host.endsWith(".dropboxusercontent.com")
-    ) {
-      return dropboxIcon;
-    }
-    if (
-      host === "github.com" ||
-      host.endsWith(".github.com") ||
-      host === "githubusercontent.com"
-    ) {
-      return githubIcon;
-    }
-  } catch {
-    return linkIcon;
-  }
-  return linkIcon;
-}
-
-function alternateFileSourceHost(
-  source: GameBananaAlternateFileSource,
-): string {
-  try {
-    const url = new URL(source.url);
-    return url.hostname.replace(/^www\./, "") || "Magnet link";
-  } catch {
-    return "External source";
-  }
-}
-
-function canCheckExternalDownload(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    return (
-      parsed.protocol === "https:" &&
-      !["mega.nz", "mega.co.nz"].includes(parsed.hostname.toLowerCase())
-    );
-  } catch {
-    return false;
-  }
-}
-
-function AlternateFileSourceRow({
-  source,
-  selected,
-  rowClass,
-  selectIcon,
-  onSelect,
-  metadata,
-}: {
-  source: GameBananaAlternateFileSource;
-  selected: boolean;
-  rowClass: string;
-  selectIcon: (selected: boolean) => ReactNode;
-  onSelect: () => void;
-  metadata?: GameBananaPublicFileMetadata | null;
-}) {
-  const details = [
-    metadata?.filename,
-    metadata?.size !== undefined ? formatFileSize(metadata.size) : undefined,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onSelect}
-      className={`${rowClass} ${
-        selected
-          ? "bg-[var(--wb-accent)]/10 text-[var(--wb-text-topbar)]"
-          : "bg-transparent text-[var(--wb-text-dropdown)] hover:bg-[var(--wb-bg-control)]"
-      }`}
-    >
-      <ServiceIcon
-        src={alternateFileSourceIcon(source.url)}
-        selected={selected}
-      />
-      <span className="min-w-0 flex-1">
-        <span className="block [overflow-wrap:anywhere] text-[0.875rem] leading-[1.35]">
-          {source.description || alternateFileSourceHost(source)}
-        </span>
-        <span className="mt-[0.125rem] block [overflow-wrap:anywhere] text-[0.75rem] leading-[1.35] text-[var(--wb-text-muted)]">
-          {details || alternateFileSourceHost(source)}
-        </span>
-      </span>
-      {selectIcon(selected)}
-    </button>
-  );
-}
-
 export function FilePicker({
   files,
   sources,
@@ -200,9 +59,7 @@ export function FilePicker({
 }: FilePickerProps) {
   const [queueing, setQueueing] = useState(false);
   const [queueError, setQueueError] = useState<string | null>(null);
-  const [sourceMetadata, setSourceMetadata] = useState<
-    Record<string, GameBananaPublicFileMetadata | null>
-  >({});
+  const sourceMetadata = useFileMetadata(sources);
   const [selection, setSelection] = useState<FileSelection | null>(() =>
     files[0]
       ? { type: "file", id: files[0].id }
@@ -219,43 +76,6 @@ export function FilePicker({
     selection?.type === "source"
       ? sources.find((source) => source.url === selection.url)
       : undefined;
-
-  useEffect(() => {
-    let active = true;
-    for (const source of sources) {
-      void getGameBananaPublicFileMetadata(source.url).then((result) => {
-        if (active) {
-          setSourceMetadata((current) => ({
-            ...current,
-            [source.url]: result ?? null,
-          }));
-        }
-      });
-    }
-    return () => {
-      active = false;
-    };
-  }, [sources]);
-
-  const rowClass =
-    "flex w-full items-center gap-[0.75rem] rounded-[0.375rem] border-0 px-[0.625rem] py-[0.625rem] text-left transition-colors";
-  const selectIcon = (selected: boolean) => (
-    <span
-      aria-hidden="true"
-      className={`grid h-[1.125rem] w-[1.125rem] flex-none place-items-center rounded-full ${
-        selected
-          ? "bg-[var(--wb-accent)] text-[var(--wb-bg-stage)]"
-          : "bg-[var(--wb-bg-control)] text-transparent"
-      }`}
-    >
-      <svg
-        viewBox="0 0 16 16"
-        className="h-[0.75rem] w-[0.75rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:2px]"
-      >
-        <path d="m3.25 8.25 3 3 6.5-6.5" />
-      </svg>
-    </span>
-  );
 
   return (
     <div
@@ -287,41 +107,15 @@ export function FilePicker({
         </header>
 
         <div className="wb-mobile-hide-y-scrollbar min-h-0 flex-1 space-y-[0.25rem] overflow-y-auto px-[1rem] pb-[1rem]">
-          {files.map((file) => {
-            const isSelected =
-              selection?.type === "file" && selection.id === file.id;
-            return (
-              <button
-                key={file.id}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => setSelection({ type: "file", id: file.id })}
-                className={`${rowClass} ${
-                  isSelected
-                    ? "bg-[var(--wb-accent)]/10 text-[var(--wb-text-topbar)]"
-                    : "bg-transparent text-[var(--wb-text-dropdown)] hover:bg-[var(--wb-bg-control)]"
-                }`}
-              >
-                <ServiceIcon src={providerIcon} selected={isSelected} />
-                <span className="min-w-0 flex-1">
-                  <span className="block [overflow-wrap:anywhere] text-[0.875rem] leading-[1.35]">
-                    {file.name}
-                  </span>
-                  <span className="mt-[0.125rem] block text-[0.75rem] leading-[1.35] text-[var(--wb-text-muted)]">
-                    {file.version
-                      ? `${file.version} (${formatFileSize(file.size)})`
-                      : formatFileSize(file.size)}
-                  </span>
-                  {file.description && (
-                    <span className="mt-[0.25rem] block [overflow-wrap:anywhere] text-[0.75rem] leading-[1.35] text-[var(--wb-text-muted)]">
-                      {file.description}
-                    </span>
-                  )}
-                </span>
-                {selectIcon(isSelected)}
-              </button>
-            );
-          })}
+          {files.map((file) => (
+            <FilePickerFileRow
+              key={file.id}
+              file={file}
+              providerIcon={providerIcon}
+              selected={selection?.type === "file" && selection.id === file.id}
+              onSelect={() => setSelection({ type: "file", id: file.id })}
+            />
+          ))}
 
           {sources.map((source) => (
             <AlternateFileSourceRow
@@ -330,8 +124,6 @@ export function FilePicker({
               selected={
                 selection?.type === "source" && selection.url === source.url
               }
-              rowClass={rowClass}
-              selectIcon={selectIcon}
               onSelect={() => setSelection({ type: "source", url: source.url })}
               metadata={sourceMetadata[source.url]}
             />
@@ -405,7 +197,9 @@ export function FilePicker({
                         .catch((reason: unknown) => {
                           setQueueing(false);
                           setQueueError(
-                            reason instanceof Error ? reason.message : String(reason),
+                            reason instanceof Error
+                              ? reason.message
+                              : String(reason),
                           );
                         });
                     }}

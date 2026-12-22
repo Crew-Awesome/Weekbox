@@ -1,3 +1,4 @@
+pub mod archive_service;
 pub mod debug_service;
 pub mod downloads_service;
 pub mod engine_service;
