@@ -1,6 +1,6 @@
 import type { CarouselCardItem } from "core/types/carousel";
 import type { LibraryCollection } from "core/native/library/libraryService";
-import gamebananaServiceIcon from "assets/icons/services/gamebanana.png";
+import gamebananaServiceIcon from "assets/icons/services/gamebanana.webp";
 
 export function ModDetailsModal({
   item,

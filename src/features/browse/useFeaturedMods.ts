@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import placeholderImg from "assets/img/placeholder.jpg";
+import placeholderImg from "assets/img/placeholder.webp";
 import { gamebananaService } from "core/native/gamebanana/gamebananaService";
 import type { CarouselCardItem } from "core/types/carousel";
 

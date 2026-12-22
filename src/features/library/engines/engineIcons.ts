@@ -1,11 +1,11 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import codename from "assets/icons/engines/codename.png";
-import fpsplus from "assets/icons/engines/fpsplus.png";
-import pslice from "assets/icons/engines/pslice.png";
-import psych from "assets/icons/engines/psych.png";
-import psychonline from "assets/icons/engines/psychonline.png";
-import vslice from "assets/icons/engines/vslice.png";
-import executable from "assets/icons/engines/exe.png";
+import codename from "assets/icons/engines/codename.webp";
+import fpsplus from "assets/icons/engines/fpsplus.webp";
+import pslice from "assets/icons/engines/pslice.webp";
+import psych from "assets/icons/engines/psych.webp";
+import psychonline from "assets/icons/engines/psychonline.webp";
+import vslice from "assets/icons/engines/vslice.webp";
+import executable from "assets/icons/engines/exe.webp";
 
 export const engineIcons: Record<string, string> = {
   vslice,

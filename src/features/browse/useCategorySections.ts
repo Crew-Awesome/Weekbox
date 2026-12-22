@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import placeholderImg from "assets/img/placeholder.jpg";
+import placeholderImg from "assets/img/placeholder.webp";
 import { GAMEBANANA_BROWSE_CATEGORIES } from "core/constants/gamebananaCategories";
 import {
   gamebananaService,

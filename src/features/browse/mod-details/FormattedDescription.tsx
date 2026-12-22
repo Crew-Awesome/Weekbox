@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import gamebananaServiceIcon from "assets/icons/services/gamebanana.png";
+import gamebananaServiceIcon from "assets/icons/services/gamebanana.webp";
 import { getGameBananaModName } from "core/native/gamebanana/modProfile";
 import { ServiceIcon } from "features/browse/mod-details/FilePicker";
 import {

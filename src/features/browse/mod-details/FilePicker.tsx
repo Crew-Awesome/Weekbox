@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import dropboxIcon from "assets/icons/services/dropbox.svg";
-import gamebananaServiceIcon from "assets/icons/services/gamebanana.png";
+import gamebananaServiceIcon from "assets/icons/services/gamebanana.webp";
 import githubIcon from "assets/icons/services/github.svg";
 import googleDriveIcon from "assets/icons/services/google-drive.svg";
 import linkIcon from "assets/icons/services/link.svg";

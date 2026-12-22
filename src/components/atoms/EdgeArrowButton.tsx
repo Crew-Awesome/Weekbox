@@ -1,4 +1,4 @@
-import arrowSpriteImage from "assets/sprites/arrow/freeplaySelector.png";
+import arrowSpriteImage from "assets/sprites/arrow/freeplaySelector.webp";
 import arrowSpriteXml from "assets/sprites/arrow/freeplaySelector.xml?raw";
 import { SparrowSprite } from "components/atoms/SparrowSprite";
 

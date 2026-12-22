@@ -253,7 +253,7 @@ async function fetchJamEntriesFromWeb(
   const payload = (await response.json()) as GbModIndexResponse;
   const entries = (payload._aRecords ?? []).flatMap((record) => {
     const mapped = mapModIndexRecord(record, {
-      fallbackImage: "/src/assets/img/placeholder.jpg",
+      fallbackImage: "/src/assets/img/placeholder.webp",
     });
     return mapped ? [mapped] : [];
   });

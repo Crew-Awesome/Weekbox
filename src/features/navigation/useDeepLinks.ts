@@ -1,8 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
 
 const WEEKBOX_MOD_DEEP_LINK = /^weekbox:\/\/\/?mod\/(\d+)(?:[/?#]|$)/i;
+
+let initialDeepLinkHandled = false;
 
 export function parseWeekboxModDeepLink(url: string): number | null {
   const match = url.trim().match(WEEKBOX_MOD_DEEP_LINK);
@@ -12,6 +14,9 @@ export function parseWeekboxModDeepLink(url: string): number | null {
 }
 
 export function useDeepLinks(onOpenMod: (modId: number) => void) {
+  const onOpenModRef = useRef(onOpenMod);
+  onOpenModRef.current = onOpenMod;
+
   useEffect(() => {
     if (!isTauri()) return;
     let cancelled = false;
@@ -22,17 +27,21 @@ export function useDeepLinks(onOpenMod: (modId: number) => void) {
       for (const url of urls) {
         const modId = parseWeekboxModDeepLink(url);
         if (modId) {
-          onOpenMod(modId);
+          onOpenModRef.current(modId);
           return;
         }
       }
     };
 
-    void getCurrent()
-      .then((urls) => {
-        if (!cancelled) handleUrls(urls);
-      })
-      .catch(() => undefined);
+    if (!initialDeepLinkHandled) {
+      void getCurrent()
+        .then((urls) => {
+          if (cancelled || initialDeepLinkHandled) return;
+          initialDeepLinkHandled = true;
+          handleUrls(urls);
+        })
+        .catch(() => undefined);
+    }
 
     void onOpenUrl((urls) => {
       if (!cancelled) handleUrls(urls);
@@ -47,5 +56,5 @@ export function useDeepLinks(onOpenMod: (modId: number) => void) {
       cancelled = true;
       unlisten?.();
     };
-  }, [onOpenMod]);
+  }, []);
 }

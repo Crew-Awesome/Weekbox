@@ -1,17 +1,17 @@
 import { useEffect, useRef } from "react";
-import cursorCell from "assets/img/cursor/cursor-cell.png";
-import cursorCross from "assets/img/cursor/cursor-cross.png";
-import cursorCrosshair from "assets/img/cursor/cursor-crosshair.png";
-import cursorDefault from "assets/img/cursor/cursor-default.png";
-import cursorEraser from "assets/img/cursor/cursor-eraser.png";
-import cursorGrabbing from "assets/img/cursor/cursor-grabbing.png";
-import cursorHourglass from "assets/img/cursor/cursor-hourglass.png";
-import cursorPointer from "assets/img/cursor/cursor-pointer.png";
-import cursorScroll from "assets/img/cursor/cursor-scroll.png";
-import cursorTextVertical from "assets/img/cursor/cursor-text-vertical.png";
-import cursorText from "assets/img/cursor/cursor-text.png";
-import cursorZoomIn from "assets/img/cursor/cursor-zoom-in.png";
-import cursorZoomOut from "assets/img/cursor/cursor-zoom-out.png";
+import cursorCell from "assets/img/cursor/cursor-cell.webp";
+import cursorCross from "assets/img/cursor/cursor-cross.webp";
+import cursorCrosshair from "assets/img/cursor/cursor-crosshair.webp";
+import cursorDefault from "assets/img/cursor/cursor-default.webp";
+import cursorEraser from "assets/img/cursor/cursor-eraser.webp";
+import cursorGrabbing from "assets/img/cursor/cursor-grabbing.webp";
+import cursorHourglass from "assets/img/cursor/cursor-hourglass.webp";
+import cursorPointer from "assets/img/cursor/cursor-pointer.webp";
+import cursorScroll from "assets/img/cursor/cursor-scroll.webp";
+import cursorTextVertical from "assets/img/cursor/cursor-text-vertical.webp";
+import cursorText from "assets/img/cursor/cursor-text.webp";
+import cursorZoomIn from "assets/img/cursor/cursor-zoom-in.webp";
+import cursorZoomOut from "assets/img/cursor/cursor-zoom-out.webp";
 import type { CursorKind } from "core/types/cursor";
 
 const CURSOR_IMAGES: Record<CursorKind, string> = {

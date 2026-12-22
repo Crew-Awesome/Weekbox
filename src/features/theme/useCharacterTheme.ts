@@ -1,10 +1,10 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import launcherIcon from "assets/icons/launcher-icon.png";
-import darnellIcon from "assets/icons/topbar/darnell.png";
-import gfIcon from "assets/icons/topbar/gf.png";
-import neneIcon from "assets/icons/topbar/nene.png";
-import picoIcon from "assets/icons/topbar/pico.png";
+import darnellIcon from "assets/icons/topbar/darnell.webp";
+import gfIcon from "assets/icons/topbar/gf.webp";
+import neneIcon from "assets/icons/topbar/nene.webp";
+import picoIcon from "assets/icons/topbar/pico.webp";
 
 const CHARACTERS = [
   {

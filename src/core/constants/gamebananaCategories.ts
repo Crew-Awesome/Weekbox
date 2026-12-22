@@ -1,9 +1,9 @@
-import codenameIcon from "assets/icons/categories/codename.png";
-import exeIcon from "assets/icons/categories/exe.png";
-import fpsPlusIcon from "assets/icons/categories/fpsplus.png";
-import pSliceIcon from "assets/icons/categories/pslice.png";
-import psychOnlineIcon from "assets/icons/categories/psychonline.png";
-import vSliceIcon from "assets/icons/categories/vslice.png";
+import codenameIcon from "assets/icons/categories/codename.webp";
+import exeIcon from "assets/icons/categories/exe.webp";
+import fpsPlusIcon from "assets/icons/categories/fpsplus.webp";
+import pSliceIcon from "assets/icons/categories/pslice.webp";
+import psychOnlineIcon from "assets/icons/categories/psychonline.webp";
+import vSliceIcon from "assets/icons/categories/vslice.webp";
 
 export interface GameBananaCategorySpec {
   id: number;
