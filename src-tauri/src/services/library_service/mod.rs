@@ -17,7 +17,6 @@ pub use self::settings::{
     set_hide_on_launch,
 };
 pub(crate) use self::operations::{
-    OperationGuard,
     begin_library_operation,
     begin_resource_operation,
     begin_path_operation,
@@ -67,7 +66,6 @@ pub use self::mods::{
     uninstall_mod,
     set_mod_engine,
     open_mod_folder,
-    add_playtime,
     relocate_mod,
 };
 pub use self::collections::{
@@ -92,8 +90,6 @@ pub use self::legacy::{
 };
 pub use self::runtime::{
     engine_started_for_mod,
-    launch_mod,
-    stop_mod,
     launch_library_mod,
     stop_library_mod,
 };

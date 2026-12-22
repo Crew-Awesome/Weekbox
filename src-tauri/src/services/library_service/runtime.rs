@@ -18,7 +18,7 @@ use super::engines::list_engine_instances;
 use super::mods::{add_playtime, list_mods};
 use super::links::{inject_mod, injection_destination, remove_mod_link};
 
-struct RunningMod {
+pub(super) struct RunningMod {
     process: Option<Child>,
     engine_instance_id: Option<String>,
     last_tick: Instant,

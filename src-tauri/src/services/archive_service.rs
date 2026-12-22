@@ -1,3 +1,4 @@
+#[cfg(any(target_os = "android", target_os = "ios"))]
 use std::path::Path;
 
 pub(crate) const MAX_ARCHIVE_ENTRIES: usize = 100_000;
