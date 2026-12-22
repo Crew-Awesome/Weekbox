@@ -103,6 +103,7 @@ pub fn run() {
             commands::debug::run_debug_command,
             commands::events::get_public_events,
             commands::events::get_public_event_mods,
+            commands::news::fetch_news_html,
             commands::gamebanana::get_featured_mods,
             commands::gamebanana::get_popular_jams,
             commands::gamebanana::get_popular_jams_page,

@@ -1,0 +1,30 @@
+export type NewsSource = "blog";
+
+export function NewsSourceTabs({
+  source,
+  onChange,
+}: {
+  source: NewsSource;
+  onChange: (source: NewsSource) => void;
+}) {
+  return (
+    <div role="tablist" aria-label="News sources" className="flex items-center">
+      <button
+        id="news-source-funkin-blog"
+        type="button"
+        role="tab"
+        aria-selected={source === "blog"}
+        aria-controls="news-source-panel"
+        data-cursor="pointer"
+        onClick={() => onChange("blog")}
+        className={`relative -mb-px border-0 px-[1rem] py-[0.75rem] text-[0.9375rem] font-normal leading-none tracking-[0.04em] transition-colors duration-200 cursor-pointer ${
+          source === "blog"
+            ? "border-b-2 border-[var(--wb-accent)] bg-transparent text-[var(--wb-accent)]"
+            : "border-b-2 border-transparent bg-transparent text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
+        }`}
+      >
+        Funkin' Blog
+      </button>
+    </div>
+  );
+}
