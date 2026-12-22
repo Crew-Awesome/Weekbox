@@ -1,0 +1,25 @@
+import { useCallback, useState } from "react";
+
+const STORAGE_KEY = "weekbox.carousel-auto-play";
+
+function readCarouselAutoPlay(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+export function useCarouselAutoPlaySetting() {
+  const [enabled, setEnabledState] = useState(readCarouselAutoPlay);
+
+  const setEnabled = useCallback((nextEnabled: boolean) => {
+    setEnabledState(nextEnabled);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, String(nextEnabled));
+    } catch {}
+  }, []);
+
+  return [enabled, setEnabled] as const;
+}

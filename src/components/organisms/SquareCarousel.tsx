@@ -6,11 +6,18 @@ import { CarouselTrack } from "components/molecules/CarouselTrack";
 interface SquareCarouselProps {
   items: CarouselCardItem[];
   onSelect: (item: CarouselCardItem) => void;
+  autoPlay?: boolean;
 }
 
-export function SquareCarousel({ items, onSelect }: SquareCarouselProps) {
-  const { slots, activeIndex, stepToOffset, goToIndex, setPaused } =
-    useInfiniteCarousel(items);
+export function SquareCarousel({
+  items,
+  onSelect,
+  autoPlay = true,
+}: SquareCarouselProps) {
+  const { slots, stepToOffset, setPaused } = useInfiniteCarousel(
+    items,
+    autoPlay ? 5000 : 0,
+  );
 
   return (
     <section

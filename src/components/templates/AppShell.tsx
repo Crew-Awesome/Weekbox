@@ -18,6 +18,8 @@ interface AppShellProps {
   mobileToolbar?: ReactNode;
   mobileBackgroundImage?: string;
   onNavigate: (route: AppRouteId) => void;
+  carouselAutoPlay: boolean;
+  onToggleCarouselAutoPlay: (enabled: boolean) => void;
   canGoBack: boolean;
   canGoForward: boolean;
   onGoBack: () => void;
@@ -31,6 +33,8 @@ export function AppShell({
   mobileToolbar,
   mobileBackgroundImage,
   onNavigate,
+  carouselAutoPlay,
+  onToggleCarouselAutoPlay,
   canGoBack,
   canGoForward,
   onGoBack,
@@ -73,6 +77,8 @@ export function AppShell({
         keepTheme={keepTheme}
         onToggleKeepTheme={setKeepTheme}
         onNavigate={onNavigate}
+        carouselAutoPlay={carouselAutoPlay}
+        onToggleCarouselAutoPlay={onToggleCarouselAutoPlay}
         canGoBack={canGoBack}
         canGoForward={canGoForward}
         onGoBack={onGoBack}

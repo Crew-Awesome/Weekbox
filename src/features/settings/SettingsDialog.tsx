@@ -29,12 +29,14 @@ interface SettingsDialogProps {
   soundVolume: number;
   christmasThemeEnabled: boolean;
   hideOnLaunch: boolean;
+  carouselAutoPlay: boolean;
   onChangeCharacter: () => void;
   onToggleKeepTheme: (enabled: boolean) => void;
   onToggleSoundsMuted: (muted: boolean) => void;
   onChangeSoundVolume: (volume: number) => void;
   onToggleChristmasTheme: (enabled: boolean) => void;
   onToggleHideOnLaunch: (enabled: boolean) => void;
+  onToggleCarouselAutoPlay: (enabled: boolean) => void;
   onClose: () => void;
 }
 
@@ -49,11 +51,13 @@ export function SettingsDialog({
   soundVolume,
   christmasThemeEnabled,
   hideOnLaunch,
+  carouselAutoPlay,
   onToggleKeepTheme,
   onToggleSoundsMuted,
   onChangeSoundVolume,
   onToggleChristmasTheme,
   onToggleHideOnLaunch,
+  onToggleCarouselAutoPlay,
   onClose,
 }: SettingsDialogProps) {
   const [category, setCategory] = useState<Category>("Appearance");
@@ -230,7 +234,9 @@ export function SettingsDialog({
             {category === "Behavior" && (
               <SettingsBehaviorSection
                 hideOnLaunch={hideOnLaunch}
+                carouselAutoPlay={carouselAutoPlay}
                 onToggleHideOnLaunch={onToggleHideOnLaunch}
+                onToggleCarouselAutoPlay={onToggleCarouselAutoPlay}
               />
             )}
 

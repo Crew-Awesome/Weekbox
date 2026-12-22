@@ -27,12 +27,14 @@ interface DiscoveryViewProps {
   onQueryChange?: (query: string) => void;
   onNavigateBrowse?: (categoryId?: number) => void;
   onSelectMod: (modId: number) => void;
+  carouselAutoPlay?: boolean;
 }
 
 export function DiscoveryView({
   query: controlledQuery,
   onQueryChange,
   onSelectMod,
+  carouselAutoPlay = true,
 }: DiscoveryViewProps) {
   const isMobile = useIsMobile();
   const seasonal = useBrowseSeasonalBackground();
@@ -139,6 +141,7 @@ export function DiscoveryView({
                 <SquareCarousel
                   items={featuredItems}
                   onSelect={openModDetails}
+                  autoPlay={carouselAutoPlay}
                 />
               )}
             </div>

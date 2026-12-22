@@ -9,6 +9,7 @@ import type { ModDetailsTab } from "features/browse/mod-details/ModDetailsTabs";
 import { useBrowseState } from "features/browse/useBrowseState";
 import { useIsMobile } from "features/display/useIsMobile";
 import { useDownloadSounds } from "features/downloads/useDownloadSounds";
+import { useCarouselAutoPlaySetting } from "features/settings/useCarouselAutoPlaySetting";
 import type { LibraryTab } from "features/library/mods/ModsView";
 import { MobileTopbarContent } from "features/navigation/MobileTopbarContent";
 import {
@@ -54,11 +55,6 @@ const ModsView = lazy(() =>
   })),
 );
 
-/*
-  Esto nos va a funcionar de maravilla para optimizar el uso de memoria
-  y que de esa manera no se recargen vistas ni vuelvan a hacer peticiones
-  inecesarias una vez cargadas en la API de los servicios
-*/
 const KEEP_ALIVE_ROUTES: ReadonlySet<NavSubItemId> = new Set([
   "HOME",
   "BROWSE",
@@ -121,11 +117,11 @@ export function AppRouter() {
   const [engineSearch, setEngineSearch] = useState("");
   const [modsTab, setModsTab] = useState<LibraryTab>("Mods");
   const [modsHasFavorites, setModsHasFavorites] = useState(false);
-  const [modDetailsTab, setModDetailsTab] =
-    useState<ModDetailsTab>("overview");
+  const [modDetailsTab, setModDetailsTab] = useState<ModDetailsTab>("overview");
   const [downloadArtwork, setDownloadArtwork] = useState<string | undefined>(
     undefined,
   );
+  const [carouselAutoPlay, setCarouselAutoPlay] = useCarouselAutoPlaySetting();
   const [visited, setVisited] = useState<Set<NavSubItemId>>(() =>
     KEEP_ALIVE_ROUTES.has(route as NavSubItemId)
       ? new Set([route as NavSubItemId])
@@ -204,6 +200,8 @@ export function AppRouter() {
       canGoForward={canGoForward}
       onGoBack={goBack}
       onGoForward={goForward}
+      carouselAutoPlay={carouselAutoPlay}
+      onToggleCarouselAutoPlay={setCarouselAutoPlay}
     >
       <Suspense fallback={<RouteFallback />}>
         {visited.has("HOME") && (
@@ -211,6 +209,7 @@ export function AppRouter() {
             <DiscoveryView
               query={homeQuery}
               onQueryChange={setHomeQuery}
+              carouselAutoPlay={carouselAutoPlay && route === "HOME"}
               onNavigateBrowse={(categoryId) => {
                 browseState.setSelectedFilter(
                   categoryId !== undefined ? String(categoryId) : null,
@@ -247,7 +246,10 @@ export function AppRouter() {
           </div>
         )}
         {visited.has("ENGINES") && (
-          <div className={paneClass("ENGINES")} aria-hidden={route !== "ENGINES"}>
+          <div
+            className={paneClass("ENGINES")}
+            aria-hidden={route !== "ENGINES"}
+          >
             <EnginesView
               search={engineSearch}
               onSearchChange={setEngineSearch}
@@ -255,7 +257,10 @@ export function AppRouter() {
           </div>
         )}
         {visited.has("DOWNLOADS") && (
-          <div className={paneClass("DOWNLOADS")} aria-hidden={route !== "DOWNLOADS"}>
+          <div
+            className={paneClass("DOWNLOADS")}
+            aria-hidden={route !== "DOWNLOADS"}
+          >
             <DownloadsView onActiveArtworkChange={setDownloadArtwork} />
           </div>
         )}

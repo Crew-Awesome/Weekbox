@@ -36,6 +36,8 @@ interface TitleBarProps {
   onOpenSidebar?: () => void;
   onChangeCharacter: () => void;
   onToggleKeepTheme: (enabled: boolean) => void;
+  carouselAutoPlay: boolean;
+  onToggleCarouselAutoPlay: (enabled: boolean) => void;
   onNavigate: (route: AppRouteId) => void;
   canGoBack: boolean;
   canGoForward: boolean;
@@ -56,6 +58,8 @@ export function TitleBar({
   onChangeCharacter,
   keepTheme,
   onToggleKeepTheme,
+  carouselAutoPlay,
+  onToggleCarouselAutoPlay,
   onNavigate,
   canGoBack,
   canGoForward,
@@ -195,12 +199,14 @@ export function TitleBar({
           soundVolume={soundVolume}
           christmasThemeEnabled={christmasThemeEnabled}
           hideOnLaunch={hideOnLaunch}
+          carouselAutoPlay={carouselAutoPlay}
           onChangeCharacter={onChangeCharacter}
           onToggleKeepTheme={onToggleKeepTheme}
           onToggleSoundsMuted={setSoundsMuted}
           onChangeSoundVolume={setSoundVolume}
           onToggleChristmasTheme={setChristmasThemeEnabled}
           onToggleHideOnLaunch={setHideOnLaunch}
+          onToggleCarouselAutoPlay={onToggleCarouselAutoPlay}
           onClose={() => {
             playUiSound("close");
             setSettingsOpen(false);
