@@ -1,7 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { EngineFamily } from "core/native/engines/engineService";
 import { engineIcon } from "features/library/engines/engineIcons";
-import { useAnchoredMenu } from "components/molecules/useAnchoredMenu";
 
 const MEDIUM_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -50,6 +49,34 @@ export function EngineIcon({
   );
 }
 
+function useDropdownDismiss(open: boolean, onClose: () => void) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        containerRef.current &&
+        event.target instanceof Node &&
+        !containerRef.current.contains(event.target)
+      ) {
+        onClose();
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, onClose]);
+
+  return containerRef;
+}
+
 export function ThemedChoice({
   label,
   value,
@@ -62,31 +89,33 @@ export function ThemedChoice({
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const anchorRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const menuStyle = useAnchoredMenu({ open, anchorRef, menuRef });
+  const containerRef = useDropdownDismiss(open, () => setOpen(false));
   const selected = options.find((item) => item.value === value)?.label ?? value;
   return (
-    <div className="relative flex flex-col gap-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]">
+    <div
+      ref={containerRef}
+      className="relative flex flex-col gap-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]"
+    >
       <span>{label}</span>
       <button
-        ref={anchorRef}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="flex items-center justify-between gap-[0.75rem] rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.625rem] py-[0.5rem] text-left text-[0.8125rem] text-[var(--wb-text-primary)]"
+        className={`flex items-center justify-between gap-[0.75rem] px-[0.625rem] py-[0.5rem] text-left text-[0.8125rem] text-[var(--wb-text-primary)] transition-colors ${
+          open
+            ? "rounded-t-[0.375rem] rounded-b-none bg-[var(--wb-bg-surface-hover)]"
+            : "rounded-[0.375rem] bg-[var(--wb-bg-surface)] hover:bg-[var(--wb-bg-surface-hover)]"
+        }`}
       >
         <span className="truncate">{selected}</span>
         <span aria-hidden="true">⌄</span>
       </button>
       {open && (
         <div
-          ref={menuRef}
-          style={menuStyle}
           role="listbox"
           aria-label={label}
-          className="z-30 flex w-[min(100%,calc(100vw-1rem))] flex-col overflow-y-auto rounded-[0.375rem] bg-[var(--wb-bg-surface-hover)] p-[0.25rem] shadow-lg"
+          className="wb-mobile-hide-y-scrollbar absolute top-full left-0 right-0 z-30 mt-0 flex max-h-[14rem] flex-col overflow-y-auto rounded-t-none rounded-b-[0.375rem] bg-[var(--wb-bg-surface-hover)] p-[0.25rem]"
         >
           {options.map((item) => (
             <button
@@ -119,19 +148,23 @@ export function EngineFamilyPicker({
   onChange: (family: EngineFamily) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const anchorRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const menuStyle = useAnchoredMenu({ open, anchorRef, menuRef });
+  const containerRef = useDropdownDismiss(open, () => setOpen(false));
   return (
-    <div className="relative flex flex-col gap-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]">
+    <div
+      ref={containerRef}
+      className="relative flex flex-col gap-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]"
+    >
       <span>Engine family</span>
       <button
-        ref={anchorRef}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="flex min-h-[2.5rem] items-center gap-[0.625rem] rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.625rem] text-left text-[0.8125rem] text-[var(--wb-text-primary)] transition-colors hover:bg-[var(--wb-bg-surface-hover)]"
+        className={`flex min-h-[2.5rem] items-center gap-[0.625rem] px-[0.625rem] text-left text-[0.8125rem] text-[var(--wb-text-primary)] transition-colors ${
+          open
+            ? "rounded-t-[0.375rem] rounded-b-none bg-[var(--wb-bg-surface-hover)]"
+            : "rounded-[0.375rem] bg-[var(--wb-bg-surface)] hover:bg-[var(--wb-bg-surface-hover)]"
+        }`}
       >
         <EngineIcon
           src={engineIcon(value.icon)}
@@ -145,11 +178,9 @@ export function EngineFamilyPicker({
       </button>
       {open && (
         <div
-          ref={menuRef}
-          style={menuStyle}
           role="listbox"
           aria-label="Engine family"
-          className="wb-mobile-hide-y-scrollbar z-40 flex w-[min(100%,calc(100vw-1rem))] flex-col overflow-y-auto rounded-[0.375rem] bg-[var(--wb-bg-surface-hover)] p-[0.25rem]"
+          className="wb-mobile-hide-y-scrollbar absolute top-full left-0 right-0 z-40 mt-0 flex max-h-[14rem] flex-col overflow-y-auto rounded-t-none rounded-b-[0.375rem] bg-[var(--wb-bg-surface-hover)] p-[0.25rem]"
         >
           {families.map((family) => (
             <button

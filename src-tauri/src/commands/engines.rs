@@ -45,8 +45,13 @@ pub fn set_engine_instance_icon(
 }
 
 #[tauri::command]
-pub fn duplicate_engine_instance(app: AppHandle, id: String) -> Result<EngineInstance, String> {
-    engine_service::duplicate_instance(&app, &id)
+pub async fn duplicate_engine_instance(
+    app: AppHandle,
+    id: String,
+) -> Result<EngineInstance, String> {
+    tauri::async_runtime::spawn_blocking(move || engine_service::duplicate_instance(&app, &id))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -70,11 +75,13 @@ pub fn inspect_engine_folder(path: String) -> Result<InspectedEngineFolder, Stri
 }
 
 #[tauri::command]
-pub fn import_engine_folder(
+pub async fn import_engine_folder(
     app: AppHandle,
     request: ImportEngineRequest,
 ) -> Result<EngineInstance, String> {
-    engine_service::import_folder(&app, request)
+    tauri::async_runtime::spawn_blocking(move || engine_service::import_folder(&app, request))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
