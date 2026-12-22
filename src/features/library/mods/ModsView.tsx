@@ -1,6 +1,5 @@
 import { playUiSound } from "core/audio/uiSound";
 import { useIsMobile } from "features/display/useIsMobile";
-import { UiIcon } from "components/atoms/UiIcon";
 import { ManageModDialog } from "components/organisms/ManageModDialog";
 import { ModImportChoiceModal } from "features/library/mods/ModImportChoiceModal";
 import {
@@ -100,15 +99,7 @@ export function ModsView({
                 }`}
                 onClick={() => lib.setActiveTab(tab)}
               >
-                <span className="inline-flex items-center gap-[0.4rem]">
-                  <UiIcon
-                    name={
-                      tab.toLowerCase() as "mods" | "favorites" | "collections"
-                    }
-                    className="h-[1rem] w-[1rem]"
-                  />
-                  {tab}
-                </span>
+                {tab}
               </button>
             );
           })}

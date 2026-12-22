@@ -6,7 +6,6 @@ import {
   inspectEngineFolder,
   type EngineFamily,
 } from "core/native/engines/engineService";
-import { UiIcon } from "components/atoms/UiIcon";
 import {
   EngineFamilyPicker,
   ThemedChoice,
@@ -184,7 +183,6 @@ export function ImportEngineDialog({
             onClick={() => void selectFolder()}
             className="flex min-h-[5.5rem] flex-col items-center justify-center gap-[0.5rem] rounded-[0.5rem] bg-[var(--wb-bg-surface)] p-[0.75rem] text-[0.8125rem] text-[var(--wb-text-primary)] transition-colors hover:bg-[var(--wb-bg-surface-hover)] hover:text-[var(--wb-accent)]"
           >
-            <UiIcon name="folder" className="h-8 w-8" />
             Choose engine folder
           </button>
           <button
@@ -192,7 +190,6 @@ export function ImportEngineDialog({
             onClick={() => void selectArchive()}
             className="flex min-h-[5.5rem] flex-col items-center justify-center gap-[0.5rem] rounded-[0.5rem] bg-[var(--wb-bg-surface)] p-[0.75rem] text-[0.8125rem] text-[var(--wb-text-primary)] transition-colors hover:bg-[var(--wb-bg-surface-hover)] hover:text-[var(--wb-accent)]"
           >
-            <UiIcon name="collections" className="h-8 w-8" />
             Choose engine archive
           </button>
         </div>

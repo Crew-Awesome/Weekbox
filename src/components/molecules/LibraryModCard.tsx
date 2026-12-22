@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useAnchoredMenu } from "components/molecules/useAnchoredMenu";
-import { UiIcon } from "components/atoms/UiIcon";
 import type { CarouselCardItem } from "core/types/carousel";
 import { MediaCard } from "components/atoms/MediaCard";
 
@@ -202,10 +201,7 @@ export function LibraryModCard({
               closeMenu();
             }}
           >
-            <span className="flex items-center gap-[0.5rem]">
-              <UiIcon name="favorites" className="h-[1.125rem] w-[1.125rem]" />
-              {favorite ? "Remove from favorites" : "Add to favorites"}
-            </span>
+            {favorite ? "Remove from favorites" : "Add to favorites"}
           </button>
           <div
             className="relative"
@@ -225,10 +221,7 @@ export function LibraryModCard({
               }`}
               onClick={() => setCollectionsOpen((open) => !open)}
             >
-              <span className="flex items-center gap-[0.5rem]">
-                <UiIcon name="collections" className="h-[1.125rem] w-[1.125rem]" />
-                Add to collection
-              </span>
+              <span>Add to collection</span>
               <svg
                 viewBox="0 0 16 16"
                 className="h-4 w-4 fill-none stroke-current"
@@ -291,10 +284,7 @@ export function LibraryModCard({
               closeMenu();
             }}
           >
-            <span className="flex items-center gap-[0.5rem]">
-              <UiIcon name="folder" className="h-[1.125rem] w-[1.125rem]" />
-              Open folder
-            </span>
+            Open folder
           </button>
           {item.missing && (
             <button
@@ -329,9 +319,7 @@ export function LibraryModCard({
               closeMenu();
             }}
           >
-            <span className="flex items-center gap-[0.5rem]">
-              Uninstall
-            </span>
+            Uninstall
           </button>
           <button
             type="button"
@@ -342,10 +330,7 @@ export function LibraryModCard({
               closeMenu();
             }}
           >
-            <span className="flex items-center gap-[0.5rem]">
-              <UiIcon name="mods" className="h-[1.125rem] w-[1.125rem]" />
-              See page details
-            </span>
+            See page details
           </button>
           <button
             type="button"

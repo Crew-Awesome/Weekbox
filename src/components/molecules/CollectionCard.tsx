@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CarouselCardItem } from "core/types/carousel";
 import { useAnchoredMenu } from "components/molecules/useAnchoredMenu";
-import { UiIcon } from "components/atoms/UiIcon";
 
 interface CollectionCardProps {
   item: CarouselCardItem;
@@ -124,12 +123,7 @@ export function CollectionCard({
               }}
               className={`rounded-[0.375rem] px-[0.625rem] py-[0.5rem] text-left text-[0.8125rem] hover:bg-[var(--wb-bg-control)] ${label === "Delete Collection" ? "text-[var(--wb-danger)]" : "text-[var(--wb-text-dropdown)] hover:text-[var(--wb-accent)]"}`}
             >
-              <span className="flex items-center gap-[0.5rem]">
-                {label === "Manage Mods" && (
-                  <UiIcon name="mods" className="h-[1.125rem] w-[1.125rem]" />
-                )}
-                {label as string}
-              </span>
+              {label as string}
             </button>
           ))}
         </div>

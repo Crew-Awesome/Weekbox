@@ -21,7 +21,6 @@ export function BoxedSearchBar({
       heightClassName="h-[2.375rem]"
       paddingClassName="gap-[0.5rem] px-[0.625rem]"
       radiusClassName="rounded-[1px]"
-      borderClassName="border-[3px] border-white"
       iconClassName="text-white"
       onChange={onChange}
     />

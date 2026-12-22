@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { playUiSound } from "core/audio/uiSound";
 import { SETTINGS_PANEL_CLASS } from "features/settings/settingsUtils";
 import { ToggleSwitch } from "components/atoms/ToggleSwitch";
@@ -46,11 +47,13 @@ export function SettingsAudioSection({
           step="1"
           value={soundVolume}
           aria-label="Sound effects volume"
+          data-cursor={soundsMuted ? "cross" : "pointer"}
           disabled={soundsMuted}
+          style={{ "--wb-volume-progress": `${soundVolume}%` } as CSSProperties}
           onChange={(event) =>
             onChangeSoundVolume(Number(event.currentTarget.value))
           }
-          className="h-[0.375rem] w-full cursor-pointer accent-[var(--wb-accent)] disabled:cursor-default disabled:opacity-50"
+          className="wb-volume-slider"
         />
       </label>
     </div>

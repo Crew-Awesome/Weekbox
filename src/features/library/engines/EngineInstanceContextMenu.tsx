@@ -1,6 +1,5 @@
 import { memo, useRef } from "react";
 import type { EngineInstance } from "core/native/engines/engineService";
-import { UiIcon } from "components/atoms/UiIcon";
 import { useAnchoredMenu } from "components/molecules/useAnchoredMenu";
 import { buttonClass } from "features/library/engines/engineUi";
 
@@ -74,7 +73,19 @@ function MenuActionIcon({ action }: { action: string }) {
       </svg>
     );
   if (action === "folder")
-    return <UiIcon name="folder" className={common} />;
+    return (
+      <svg
+        className={common}
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M1.8 4.2A1.2 1.2 0 0 1 3 3h3l1.3 1.5H13a1.2 1.2 0 0 1 1.2 1.2v6.1A1.2 1.2 0 0 1 13 13H3a1.2 1.2 0 0 1-1.2-1.2V4.2Z" />
+      </svg>
+    );
   if (action === "notes")
     return (
       <svg

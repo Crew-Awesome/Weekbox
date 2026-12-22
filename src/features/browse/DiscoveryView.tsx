@@ -151,14 +151,11 @@ export function DiscoveryView({
                 options={browseFilterOptions}
                 selectedId={null}
                 selectedIds={[selectedFilter || "all", `sort:${sort}`]}
-                variant="bordered"
                 menuAlign="start"
                 className="ml-0"
                 onSelect={(option) => {
                   if (option.id.startsWith("sort:")) {
-                    setSort(
-                      option.id.slice("sort:".length) as GameBananaSort,
-                    );
+                    setSort(option.id.slice("sort:".length) as GameBananaSort);
                   } else {
                     setSelectedFilter(option.id === "all" ? null : option.id);
                   }

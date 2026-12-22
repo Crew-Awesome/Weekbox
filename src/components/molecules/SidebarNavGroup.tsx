@@ -4,8 +4,6 @@ import type {
   NavSubItemId,
 } from "core/types/navigation";
 import { NavMenuItem } from "components/atoms/NavMenuItem";
-import { UiIcon } from "components/atoms/UiIcon";
-import type { UiIconName } from "components/atoms/UiIcon";
 
 interface SidebarNavGroupProps {
   page: NavPageSpec;
@@ -27,11 +25,6 @@ export function SidebarNavGroup({
   onSelectSubItem,
 }: SidebarNavGroupProps) {
   const hasItems = Boolean(page.items && page.items.length > 0);
-  const pageIcon: Record<NavPageId, UiIconName> = {
-    DISCOVER: "discovery",
-    LIBRARY: "folder",
-    COMMUNITY: "community",
-  };
 
   return (
     <div className="flex flex-col w-full">
@@ -52,10 +45,7 @@ export function SidebarNavGroup({
             : "text-[var(--wb-text-topbar)] hover:bg-[var(--wb-bg-control)]"
         }`}
       >
-        <span className="flex min-w-0 items-center gap-[0.5rem] translate-y-[0.09375rem]">
-          <UiIcon name={pageIcon[page.id]} className="h-5 w-5" />
-          <span>{page.label}</span>
-        </span>
+        <span className="translate-y-[0.09375rem]">{page.label}</span>
         {hasItems && (
           <svg
             className={`block flex-none w-[0.875rem] h-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.8px] transition-transform duration-150 ${
@@ -76,7 +66,6 @@ export function SidebarNavGroup({
               key={item.id}
               id={item.id}
               label={item.label}
-              icon={item.id === "HOME" ? "noEntry" : (item.id.toLowerCase() as UiIconName)}
               active={isActive && activeSubItem === item.id}
               onSelect={onSelectSubItem}
             />

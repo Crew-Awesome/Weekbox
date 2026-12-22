@@ -1,7 +1,9 @@
 import { memo } from "react";
 import type { DownloadItem } from "core/native/downloads/downloadService";
-import { UiIcon } from "components/atoms/UiIcon";
-import { formatBytes, formatRemaining } from "features/downloads/downloadFormat";
+import {
+  formatBytes,
+  formatRemaining,
+} from "features/downloads/downloadFormat";
 
 function Artwork({
   src,
@@ -92,7 +94,13 @@ export function ActiveDownload({
         title="Cancel"
         className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] bg-[var(--wb-bg-control)] text-[var(--wb-text-dropdown)] transition-colors hover:bg-[var(--wb-bg-control-hover)] hover:text-[var(--wb-danger)]"
       >
-        <UiIcon name="close" className="h-4 w-4" />
+        <svg
+          viewBox="0 0 16 16"
+          className="h-[0.875rem] w-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-width:1.8px]"
+          aria-hidden="true"
+        >
+          <path d="m4 4 8 8m0-8-8 8" />
+        </svg>
       </button>
     </div>
   );
@@ -231,7 +239,13 @@ export const QueueRow = memo(function QueueRow({
           onClick={() => onRemove(item.id)}
           className="grid h-[1.75rem] w-[1.75rem] place-items-center rounded-[0.25rem] bg-transparent text-[var(--wb-text-muted)] transition-colors hover:bg-[var(--wb-bg-control)] hover:text-[var(--wb-danger)]"
         >
-          <UiIcon name="close" className="h-4 w-4" />
+          <svg
+            viewBox="0 0 16 16"
+            className="h-[0.75rem] w-[0.75rem] fill-none stroke-current [stroke-linecap:round] [stroke-width:1.8px]"
+            aria-hidden="true"
+          >
+            <path d="m4 4 8 8m0-8-8 8" />
+          </svg>
         </button>
       </div>
     </div>
@@ -276,9 +290,8 @@ export const HistoryRow = memo(function HistoryRow({
         <button
           type="button"
           onClick={() => onRetry(item.id, true)}
-          className="inline-flex items-center gap-[0.375rem] rounded-[0.3rem] px-[0.5rem] py-[0.35rem] text-[0.75rem] text-[var(--wb-accent)] hover:bg-[var(--wb-bg-control)]"
+          className="rounded-[0.3rem] px-[0.5rem] py-[0.35rem] text-[0.75rem] text-[var(--wb-accent)] hover:bg-[var(--wb-bg-control)]"
         >
-          <UiIcon name="refresh" className="h-4 w-4" />
           Retry
         </button>
       )}
@@ -288,7 +301,13 @@ export const HistoryRow = memo(function HistoryRow({
         onClick={() => onRemove(item.id)}
         className="grid h-[1.75rem] w-[1.75rem] flex-none place-items-center rounded-[0.25rem] bg-transparent text-[var(--wb-text-muted)] transition-colors hover:bg-[var(--wb-bg-control)] hover:text-[var(--wb-text-topbar)]"
       >
-        <UiIcon name="close" className="h-4 w-4" />
+        <svg
+          viewBox="0 0 16 16"
+          className="h-[0.75rem] w-[0.75rem] fill-none stroke-current [stroke-linecap:round] [stroke-width:1.8px]"
+          aria-hidden="true"
+        >
+          <path d="m4 4 8 8m0-8-8 8" />
+        </svg>
       </button>
     </div>
   );

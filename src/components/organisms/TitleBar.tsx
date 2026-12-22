@@ -18,7 +18,6 @@ import {
 } from "features/settings/useSoundSetting";
 import { useWindowControls } from "features/window/useWindowControls";
 import { HamburgerButton } from "components/atoms/HamburgerButton";
-import { UiIcon } from "components/atoms/UiIcon";
 import { NavDropdownItem } from "components/molecules/NavDropdownItem";
 import { WindowControlsGroup } from "components/molecules/WindowControlsGroup";
 import { SettingsDialog } from "features/settings/SettingsDialog";
@@ -117,7 +116,13 @@ export function TitleBar({
               onClick={onGoBack}
               className="wb-no-drag grid h-[2rem] w-[1.75rem] place-items-center rounded-[0.25rem] border-0 bg-transparent p-0 transition-colors enabled:hover:bg-[var(--wb-bg-control)] enabled:hover:text-[var(--wb-text-topbar)] disabled:cursor-default disabled:opacity-35"
             >
-              <UiIcon name="back" className="h-5 w-5" />
+              <svg
+                className="h-[0.875rem] w-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]"
+                viewBox="0 0 14 14"
+                aria-hidden="true"
+              >
+                <path d="M9 2.5 4.5 7 9 11.5" />
+              </svg>
             </button>
             <button
               type="button"
@@ -127,11 +132,13 @@ export function TitleBar({
               onClick={onGoForward}
               className="wb-no-drag grid h-[2rem] w-[1.75rem] place-items-center rounded-[0.25rem] border-0 bg-transparent p-0 transition-colors enabled:hover:bg-[var(--wb-bg-control)] enabled:hover:text-[var(--wb-text-topbar)] disabled:cursor-default disabled:opacity-35"
             >
-              <UiIcon
-                name="back"
-                flipHorizontal
-                className="h-5 w-5"
-              />
+              <svg
+                className="h-[0.875rem] w-[0.875rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]"
+                viewBox="0 0 14 14"
+                aria-hidden="true"
+              >
+                <path d="m5 2.5 4.5 4.5L5 11.5" />
+              </svg>
             </button>
           </div>
 
@@ -173,6 +180,16 @@ export function TitleBar({
                 }}
               />
             ))}
+            <button
+              type="button"
+              className="inline-flex h-full items-center whitespace-nowrap border-0 bg-transparent px-2 pt-[0.125rem] text-[clamp(0.75rem,1.55vw,1rem)] font-normal leading-none tracking-[0.045em] text-[var(--wb-text-topbar)] transition-colors duration-150 hover:text-[var(--wb-accent)] max-[420px]:px-1 max-[420px]:text-[clamp(0.625rem,3vw,0.75rem)] max-[420px]:tracking-[0.025em]"
+              onClick={() => {
+                playUiSound("open");
+                setSettingsOpen(true);
+              }}
+            >
+              SETTINGS
+            </button>
           </nav>
 
           <div
@@ -181,14 +198,7 @@ export function TitleBar({
               if (event.button === 0) void windowService.startDrag();
             }}
           />
-          <WindowControlsGroup
-            controls={controls}
-            onTrigger={triggerControl}
-            onOpenSettings={() => {
-              playUiSound("open");
-              setSettingsOpen(true);
-            }}
-          />
+          <WindowControlsGroup controls={controls} onTrigger={triggerControl} />
         </>
       )}
       {settingsOpen && (

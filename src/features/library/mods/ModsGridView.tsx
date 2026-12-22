@@ -100,6 +100,9 @@ export function ModsGridView({
         <LibraryModCard
           key={item.id}
           item={item}
+          requiresWine={
+            libraryMods.find((mod) => mod.id === item.id)?.requiresWine ?? false
+          }
           favorite={
             libraryMods.find((mod) => mod.id === item.id)?.favorite ?? false
           }

@@ -6,7 +6,6 @@ import {
   type GameBananaModProfile,
 } from "core/native/gamebanana/modProfile";
 import type { CarouselCardItem } from "core/types/carousel";
-import { UiIcon } from "components/atoms/UiIcon";
 
 function gameBananaModId(value: string): number | undefined {
   try {
@@ -164,7 +163,7 @@ export function GameBananaModPicker({
             onClick={onCancel}
             className="rounded-[0.375rem] bg-transparent px-[0.5rem] py-[0.25rem] text-[1.25rem] text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
           >
-            <UiIcon name="close" className="h-4 w-4" />
+            ×
           </button>
         </header>
 
@@ -190,7 +189,10 @@ export function GameBananaModPicker({
         </form>
 
         {error && (
-          <p role="alert" className="px-[1.25rem] pb-[0.625rem] text-[0.75rem] text-[var(--wb-danger)]">
+          <p
+            role="alert"
+            className="px-[1.25rem] pb-[0.625rem] text-[0.75rem] text-[var(--wb-danger)]"
+          >
             {error}
           </p>
         )}
