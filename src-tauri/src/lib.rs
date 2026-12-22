@@ -5,8 +5,27 @@ mod utils;
 
 use tauri::Manager;
 
+#[cfg(desktop)]
+fn log_startup_error(app: &tauri::AppHandle, message: &str) {
+    if let Ok(dir) = app.path().app_data_dir() {
+        let _ = std::fs::create_dir_all(&dir);
+        let log_path = dir.join("startup.log");
+        let _ = std::fs::write(log_path, message);
+    }
+    eprintln!("{message}");
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(desktop)]
+    std::panic::set_hook(Box::new(|info| {
+        if let Some(dir) = std::env::var_os("APPDATA") {
+            let log_dir = std::path::PathBuf::from(dir).join("com.crewawesome.weekbox");
+            let _ = std::fs::create_dir_all(&log_dir);
+            let _ = std::fs::write(log_dir.join("panic.log"), format!("{info}"));
+        }
+    }));
+
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -83,12 +102,20 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder
         .setup(|app| {
-            services::library_service::initialize(app.handle()).map_err(std::io::Error::other)?;
+            if let Err(error) = services::library_service::initialize(app.handle()) {
+                log_startup_error(
+                    app.handle(),
+                    &format!("Could not initialize the library service: {error}"),
+                );
+            }
             if let Err(error) = app
                 .state::<services::downloads_service::DownloadManager>()
                 .restore(app.handle())
             {
-                eprintln!("Could not restore the saved download queue: {error}");
+                log_startup_error(
+                    app.handle(),
+                    &format!("Could not restore the saved download queue: {error}"),
+                );
             }
             services::window_state_service::restore_window(app.handle());
             Ok(())

@@ -2748,7 +2748,62 @@ fn archive_extension(request: &EnqueueDownloadRequest) -> &'static str {
     }
 }
 
+#[cfg(target_os = "windows")]
+const EMBEDDED_ARCHIVE_FILES: &[(&str, &[u8])] = &[
+    ("7z.exe", include_bytes!("../../../src/assets/bin/7z.exe")),
+    ("7z.dll", include_bytes!("../../../src/assets/bin/7z.dll")),
+    ("7za.exe", include_bytes!("../../../src/assets/bin/7za.exe")),
+    ("7za.dll", include_bytes!("../../../src/assets/bin/7za.dll")),
+];
+
+#[cfg(target_os = "macos")]
+const EMBEDDED_ARCHIVE_FILES: &[(&str, &[u8])] = &[
+    ("7za-mac", include_bytes!("../../../src/assets/bin/7za-mac")),
+];
+
+#[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+const EMBEDDED_ARCHIVE_FILES: &[(&str, &[u8])] = &[
+    ("7za-linux", include_bytes!("../../../src/assets/bin/7za-linux")),
+];
+
+fn ensure_embedded_extractor(app: &AppHandle) -> Option<PathBuf> {
+    let target_dir = app.path().app_data_dir().ok()?.join("archive");
+    fs::create_dir_all(&target_dir).ok()?;
+
+    for (file_name, bytes) in EMBEDDED_ARCHIVE_FILES {
+        let dest = target_dir.join(file_name);
+        let needs_write = fs::metadata(&dest)
+            .map(|meta| meta.len() != bytes.len() as u64)
+            .unwrap_or(true);
+        if needs_write {
+            fs::write(&dest, bytes).ok()?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if let Ok(mut perms) = fs::metadata(&dest).map(|m| m.permissions()) {
+                    perms.set_mode(0o755);
+                    let _ = fs::set_permissions(&dest, perms);
+                }
+            }
+        }
+    }
+
+    let primary = if cfg!(target_os = "windows") {
+        "7z.exe"
+    } else if cfg!(target_os = "macos") {
+        "7za-mac"
+    } else {
+        "7za-linux"
+    };
+    let primary_path = target_dir.join(primary);
+    primary_path.is_file().then_some(primary_path)
+}
+
 fn find_archive_extractor(app: &AppHandle) -> Option<PathBuf> {
+    if let Some(embedded) = ensure_embedded_extractor(app) {
+        return Some(embedded);
+    }
+
     let candidates: &[&str] = if cfg!(target_os = "windows") {
         &["7z.exe", "7za.exe"]
     } else if cfg!(target_os = "macos") {
