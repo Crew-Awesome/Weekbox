@@ -11,12 +11,14 @@ interface ModMediaGalleryProps {
   modId: number;
   modName: string;
   gallery: GalleryItem[];
+  preserveAspectRatio?: boolean;
 }
 
 export function ModMediaGallery({
   modId,
   modName,
   gallery,
+  preserveAspectRatio = false,
 }: ModMediaGalleryProps) {
   const [virtualIndex, setVirtualIndex] = useState(0);
   const [galleryPaused, setGalleryPaused] = useState(false);
@@ -141,7 +143,9 @@ export function ModMediaGallery({
         onPointerCancel={() => {
           swipeStart.current = null;
         }}
-        className="relative aspect-video w-full overflow-hidden touch-pan-y select-none"
+        className={`relative w-full overflow-hidden touch-pan-y select-none ${
+          preserveAspectRatio ? "" : "aspect-video"
+        }`}
       >
         {!selectedMedia ? (
           <div className="grid h-full w-full place-items-center rounded-[0.5rem] bg-[var(--wb-bg-surface)] text-[0.875rem] text-[var(--wb-text-muted)]">
@@ -150,7 +154,11 @@ export function ModMediaGallery({
         ) : (
           <div
             key={virtualIndex}
-            className="wb-gallery-media-enter absolute inset-0 overflow-hidden rounded-[0.5rem] bg-[linear-gradient(135deg,var(--wb-bg-surface),var(--wb-bg-surface-hover))]"
+            className={`wb-gallery-media-enter overflow-hidden rounded-[0.5rem] ${
+              preserveAspectRatio
+                ? "relative w-full"
+                : "absolute inset-0 bg-[linear-gradient(135deg,var(--wb-bg-surface),var(--wb-bg-surface-hover))]"
+            }`}
           >
             {selectedMedia.kind === "video" && youtubeId ? (
               <iframe
@@ -164,14 +172,33 @@ export function ModMediaGallery({
               />
             ) : selectedMedia.kind === "video" && directVideo ? (
               <video
-                src={selectedMedia.url}
                 poster={selectedMedia.thumbnailUrl}
                 controls
+                autoPlay={selectedMedia.loop}
+                muted={selectedMedia.loop}
+                loop={selectedMedia.loop}
                 playsInline
                 preload="metadata"
                 onPlay={() => setVideoPlaybackStarted(true)}
-                className="h-full w-full bg-black object-contain"
-              />
+                style={{
+                  aspectRatio:
+                    preserveAspectRatio &&
+                    selectedMedia.width &&
+                    selectedMedia.height
+                      ? `${selectedMedia.width} / ${selectedMedia.height}`
+                      : undefined,
+                }}
+                className={
+                  preserveAspectRatio
+                    ? "block h-auto max-h-[70vh] w-full bg-transparent object-contain"
+                    : "h-full w-full bg-black object-contain"
+                }
+              >
+                <source
+                  src={selectedMedia.url}
+                  type={selectedMedia.mimeType ?? "video/mp4"}
+                />
+              </video>
             ) : selectedMedia.kind === "video" && embedUrl ? (
               <iframe
                 title={`${modName} video`}
@@ -185,7 +212,19 @@ export function ModMediaGallery({
               <img
                 src={selectedMedia.url}
                 alt={`${modName} screenshot`}
-                className="block h-full w-full object-contain"
+                style={{
+                  aspectRatio:
+                    preserveAspectRatio &&
+                    selectedMedia.width &&
+                    selectedMedia.height
+                      ? `${selectedMedia.width} / ${selectedMedia.height}`
+                      : undefined,
+                }}
+                className={
+                  preserveAspectRatio
+                    ? "block h-auto max-h-[70vh] w-full object-contain"
+                    : "block h-full w-full object-contain"
+                }
               />
             ) : (
               <div className="grid h-full place-items-center text-[0.875rem] text-[var(--wb-text-muted)]">
@@ -196,7 +235,7 @@ export function ModMediaGallery({
         )}
       </div>
 
-      {gallery.length > 0 && (
+      {gallery.length > 1 && (
         <div className="mt-[0.75rem] flex w-full items-stretch gap-[0.375rem]">
           <EdgeArrowButton
             direction="left"

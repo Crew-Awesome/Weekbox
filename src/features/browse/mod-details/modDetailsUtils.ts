@@ -4,8 +4,22 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import type { GameBananaModProfile } from "core/native/gamebanana/modProfile";
 
 export type GalleryItem =
-  | { kind: "video"; url: string; thumbnailUrl?: string }
-  | { kind: "image"; url: string; thumbnailUrl: string };
+  | {
+      kind: "video";
+      url: string;
+      thumbnailUrl?: string;
+      mimeType?: string;
+      width?: number;
+      height?: number;
+      loop?: boolean;
+    }
+  | {
+      kind: "image";
+      url: string;
+      thumbnailUrl: string;
+      width?: number;
+      height?: number;
+    };
 
 export function safeExternalUrl(url: string): string | undefined {
   try {
@@ -39,9 +53,7 @@ export function openExternalLink(
 ) {
   if (!isTauri()) return;
   event.preventDefault();
-  void openUrl(url).catch((error: unknown) =>
-    console.error("Could not open description link", error),
-  );
+  void openUrl(url).catch(() => undefined);
 }
 
 export function videoEmbedUrl(url: string): string | undefined {

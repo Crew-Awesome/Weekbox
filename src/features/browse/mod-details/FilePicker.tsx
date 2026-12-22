@@ -15,7 +15,6 @@ import {
   useFileMetadata,
 } from "features/browse/mod-details/useFileMetadata";
 import { openExternalLink } from "features/browse/mod-details/modDetailsUtils";
-import { UiIcon } from "components/atoms/UiIcon";
 
 export { ServiceIcon } from "features/browse/mod-details/FilePickerRow";
 
@@ -102,7 +101,7 @@ export function FilePicker({
             onClick={onClose}
             className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] border-0 bg-transparent text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
           >
-            <UiIcon name="close" className="h-4 w-4" />
+            ×
           </button>
         </header>
 
@@ -221,7 +220,9 @@ export function FilePicker({
                   href={selectedSource.url}
                   target="_blank"
                   rel="noreferrer"
-                  onClick={(event) => openExternalLink(event, selectedSource.url)}
+                  onClick={(event) =>
+                    openExternalLink(event, selectedSource.url)
+                  }
                   className="rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[1rem] py-[0.625rem] text-[0.875rem] text-[var(--wb-text-topbar)] no-underline transition-colors hover:bg-[var(--wb-bg-control-hover)]"
                 >
                   Open source
