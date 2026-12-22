@@ -156,6 +156,42 @@ async function fetchFeaturedFromWeb(): Promise<CarouselCardItem[]> {
   return items;
 }
 
+function extractPreviewImage(record: GbModIndexRecord): string {
+  const firstImg = record._aPreviewMedia?._aImages?.[0];
+  const base = firstImg?._sBaseUrl ?? "";
+  const file =
+    firstImg?._sFile530 || firstImg?._sFile220 || firstImg?._sFile || "";
+  return base && file ? `${base}/${file}` : "";
+}
+
+function mapModIndexRecord(
+  record: GbModIndexRecord,
+  options?: { fallbackImage?: string; url?: string; requireImage?: boolean },
+): CarouselCardItem | null {
+  const image = extractPreviewImage(record) || options?.fallbackImage || "";
+  if (options?.requireImage && !image) return null;
+  return {
+    id: String(record._idRow),
+    title: record._sName?.trim() || "Untitled",
+    author: record._aSubmitter?._sName?.trim() || "Anonymous",
+    authorAvatar: record._aSubmitter?._sAvatarUrl || undefined,
+    image,
+    url: options?.url ?? record._sProfileUrl ?? "",
+  };
+}
+
+const inFlightRequests = new Map<string, Promise<unknown>>();
+
+function dedupeInFlight<T>(key: string, loader: () => Promise<T>): Promise<T> {
+  const existing = inFlightRequests.get(key) as Promise<T> | undefined;
+  if (existing) return existing;
+  const promise = loader().finally(() => {
+    inFlightRequests.delete(key);
+  });
+  inFlightRequests.set(key, promise);
+  return promise;
+}
+
 async function fetchPopularJamsFromWeb(
   page: number,
 ): Promise<GameBananaJamsPage> {
@@ -172,21 +208,11 @@ async function fetchPopularJamsFromWeb(
 
   const payload = (await response.json()) as GbModIndexResponse;
   const jams = (payload._aRecords ?? []).flatMap((record) => {
-    const firstImg = record._aPreviewMedia?._aImages?.[0];
-    const base = firstImg?._sBaseUrl ?? "";
-    const file =
-      firstImg?._sFile530 || firstImg?._sFile220 || firstImg?._sFile || "";
-    if (!base || !file) return [];
-    return [
-      {
-        id: String(record._idRow),
-        title: record._sName?.trim() || "Untitled",
-        author: record._aSubmitter?._sName?.trim() || "Anonymous",
-        authorAvatar: record._aSubmitter?._sAvatarUrl || undefined,
-        image: `${base}/${file}`,
-        url: `https://gamebanana.com/jams/entries/${record._idRow}`,
-      },
-    ];
+    const mapped = mapModIndexRecord(record, {
+      requireImage: true,
+      url: `https://gamebanana.com/jams/entries/${record._idRow}`,
+    });
+    return mapped ? [mapped] : [];
   });
   return {
     jams,
@@ -225,20 +251,11 @@ async function fetchJamEntriesFromWeb(
   );
   if (!response.ok) throw new Error("Could not load GameBanana jam entries.");
   const payload = (await response.json()) as GbModIndexResponse;
-  const entries = (payload._aRecords ?? []).map((record) => {
-    const firstImg = record._aPreviewMedia?._aImages?.[0];
-    const base = firstImg?._sBaseUrl ?? "";
-    const file =
-      firstImg?._sFile530 || firstImg?._sFile220 || firstImg?._sFile || "";
-    return {
-      id: String(record._idRow),
-      title: record._sName?.trim() || "Untitled",
-      author: record._aSubmitter?._sName?.trim() || "Anonymous",
-      authorAvatar: record._aSubmitter?._sAvatarUrl || undefined,
-      image:
-        base && file ? `${base}/${file}` : "/src/assets/img/placeholder.jpg",
-      url: record._sProfileUrl || "",
-    };
+  const entries = (payload._aRecords ?? []).flatMap((record) => {
+    const mapped = mapModIndexRecord(record, {
+      fallbackImage: "/src/assets/img/placeholder.jpg",
+    });
+    return mapped ? [mapped] : [];
   });
   return {
     entries,
@@ -258,37 +275,23 @@ async function fetchCategoryFromWeb(
   if (!response.ok) return [];
 
   const payload = (await response.json()) as GbModIndexResponse;
-  const records = payload._aRecords ?? [];
   const items: CarouselCardItem[] = [];
-
-  for (const record of records) {
-    const firstImg = record._aPreviewMedia?._aImages?.[0];
-    const base = firstImg?._sBaseUrl ?? "";
-    const file =
-      firstImg?._sFile530 || firstImg?._sFile220 || firstImg?._sFile || "";
-    if (!base || !file) continue;
-
-    items.push({
-      id: String(record._idRow),
-      title: record._sName?.trim() || "Untitled",
-      author: record._aSubmitter?._sName?.trim() || "Anonymous",
-      authorAvatar: record._aSubmitter?._sAvatarUrl || undefined,
-      image: `${base}/${file}`,
-      url: record._sProfileUrl || "",
-    });
+  for (const record of payload._aRecords ?? []) {
+    const mapped = mapModIndexRecord(record, { requireImage: true });
+    if (mapped) items.push(mapped);
   }
-
   return items;
 }
 
 export const gamebananaService = {
-  async getFeaturedMods(): Promise<CarouselCardItem[]> {
-    if (!isTauriRuntime()) {
-      return fetchFeaturedFromWeb();
-    }
-
-    const records = await invoke<FeaturedModDto[]>("get_featured_mods");
-    return records.map(mapDtoToCardItem);
+  getFeaturedMods(): Promise<CarouselCardItem[]> {
+    return dedupeInFlight("featured", async () => {
+      if (!isTauriRuntime()) {
+        return fetchFeaturedFromWeb();
+      }
+      const records = await invoke<FeaturedModDto[]>("get_featured_mods");
+      return records.map(mapDtoToCardItem);
+    });
   },
 
   async getPopularJams(page = 1): Promise<GameBananaJamsPage> {
@@ -371,34 +374,36 @@ export const gamebananaService = {
     return fetchJamEntriesFromWeb(numericId, page);
   },
 
-  async getBrowseSections(): Promise<BrowseCategorySection[]> {
-    const iconById = new Map(
-      GAMEBANANA_BROWSE_CATEGORIES.map((category) => [
-        category.id,
-        category.icon,
-      ]),
-    );
-
-    if (!isTauriRuntime()) {
-      return Promise.all(
-        GAMEBANANA_BROWSE_CATEGORIES.map(async (category) => ({
-          id: category.id,
-          title: category.title,
-          icon: category.icon,
-          items: await fetchCategoryFromWeb(category.id).catch(() => []),
-        })),
+  getBrowseSections(): Promise<BrowseCategorySection[]> {
+    return dedupeInFlight("browse-sections", async () => {
+      const iconById = new Map(
+        GAMEBANANA_BROWSE_CATEGORIES.map((category) => [
+          category.id,
+          category.icon,
+        ]),
       );
-    }
 
-    const sections = await invoke<CategoryModsSectionDto[]>(
-      "get_browse_sections",
-    );
-    return sections.map((section) => ({
-      id: section.id,
-      title: section.title,
-      icon: iconById.get(section.id),
-      items: section.mods.map(mapDtoToCardItem),
-    }));
+      if (!isTauriRuntime()) {
+        return Promise.all(
+          GAMEBANANA_BROWSE_CATEGORIES.map(async (category) => ({
+            id: category.id,
+            title: category.title,
+            icon: category.icon,
+            items: await fetchCategoryFromWeb(category.id).catch(() => []),
+          })),
+        );
+      }
+
+      const sections = await invoke<CategoryModsSectionDto[]>(
+        "get_browse_sections",
+      );
+      return sections.map((section) => ({
+        id: section.id,
+        title: section.title,
+        icon: iconById.get(section.id),
+        items: section.mods.map(mapDtoToCardItem),
+      }));
+    });
   },
 
   async getGameMods(
@@ -449,21 +454,8 @@ export const gamebananaService = {
 
     const payload = (await response.json()) as GbModIndexResponse;
     const mods = (payload._aRecords ?? []).flatMap((record) => {
-      const firstImg = record._aPreviewMedia?._aImages?.[0];
-      const base = firstImg?._sBaseUrl ?? "";
-      const file =
-        firstImg?._sFile530 || firstImg?._sFile220 || firstImg?._sFile || "";
-      if (!base || !file) return [];
-      return [
-        {
-          id: String(record._idRow),
-          title: record._sName?.trim() || "Untitled",
-          author: record._aSubmitter?._sName?.trim() || "Anonymous",
-          authorAvatar: record._aSubmitter?._sAvatarUrl || undefined,
-          image: `${base}/${file}`,
-          url: record._sProfileUrl || "",
-        },
-      ];
+      const mapped = mapModIndexRecord(record, { requireImage: true });
+      return mapped ? [mapped] : [];
     });
 
     return {

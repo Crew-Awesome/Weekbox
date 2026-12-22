@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { CarouselCardItem } from "core/types/carousel";
 import { CreatorAvatar } from "components/atoms/CreatorAvatar";
 
@@ -34,7 +34,7 @@ function getOffsetClass(
   return desktopClasses[offset];
 }
 
-export function SquareCarouselCard({
+export const SquareCarouselCard = memo(function SquareCarouselCard({
   item,
   offset,
   isMobile = false,
@@ -162,4 +162,4 @@ export function SquareCarouselCard({
       )}
     </button>
   );
-}
+});

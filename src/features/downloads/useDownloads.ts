@@ -12,6 +12,13 @@ const emptySnapshot: DownloadSnapshot = {
   diskBytesPerSecond: 0,
 };
 
+function shiftSamples(samples: number[], nextValue: number): number[] {
+  if (nextValue === 0 && samples.every((value) => value === 0)) {
+    return samples;
+  }
+  return [...samples.slice(1), nextValue];
+}
+
 export function useDownloads() {
   const [snapshot, setSnapshot] = useState(emptySnapshot);
   const [networkSamples, setNetworkSamples] = useState<number[]>(() =>
@@ -22,14 +29,24 @@ export function useDownloads() {
   );
   const [error, setError] = useState<string | null>(null);
   const liveRates = useRef({ network: 0, disk: 0 });
+  const hasNonZeroHistory = useRef(false);
+
+  const hasActiveActivity = snapshot.items.some(
+    (item) =>
+      item.status === "downloading" ||
+      item.status === "installing" ||
+      item.speedBytesPerSecond > 0,
+  ) || snapshot.diskBytesPerSecond > 0;
 
   useEffect(() => {
-    liveRates.current = {
-      network:
-        snapshot.items.find((item) => item.status === "downloading")
-          ?.speedBytesPerSecond ?? 0,
-      disk: snapshot.diskBytesPerSecond,
-    };
+    const network =
+      snapshot.items.find((item) => item.status === "downloading")
+        ?.speedBytesPerSecond ?? 0;
+    const disk = snapshot.diskBytesPerSecond;
+    liveRates.current = { network, disk };
+    if (network > 0 || disk > 0) {
+      hasNonZeroHistory.current = true;
+    }
   }, [snapshot]);
 
   useEffect(() => {
@@ -61,18 +78,34 @@ export function useDownloads() {
   }, []);
 
   useEffect(() => {
+    if (!hasActiveActivity && !hasNonZeroHistory.current) return;
+
     const timer = window.setInterval(() => {
-      setNetworkSamples((samples) => [
-        ...samples.slice(1),
-        liveRates.current.network,
-      ]);
-      setDiskSamples((samples) => [
-        ...samples.slice(1),
-        liveRates.current.disk,
-      ]);
+      const { network, disk } = liveRates.current;
+      let stillActive = network > 0 || disk > 0;
+
+      setNetworkSamples((samples) => {
+        const next = shiftSamples(samples, network);
+        if (next !== samples && next.some((value) => value > 0)) {
+          stillActive = true;
+        }
+        return next;
+      });
+      setDiskSamples((samples) => {
+        const next = shiftSamples(samples, disk);
+        if (next !== samples && next.some((value) => value > 0)) {
+          stillActive = true;
+        }
+        return next;
+      });
+
+      if (!stillActive) {
+        hasNonZeroHistory.current = false;
+        window.clearInterval(timer);
+      }
     }, 500);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [hasActiveActivity]);
 
   return { snapshot, networkSamples, diskSamples, error, setError };
 }
