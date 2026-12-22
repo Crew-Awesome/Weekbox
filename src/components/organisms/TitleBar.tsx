@@ -31,6 +31,7 @@ interface TitleBarProps {
   keepTheme: boolean;
   sidebarOpen?: boolean;
   mobileToolbar?: ReactNode;
+  mobileBackgroundImage?: string;
   onOpenSidebar?: () => void;
   onChangeCharacter: () => void;
   onToggleKeepTheme: (enabled: boolean) => void;
@@ -49,6 +50,7 @@ export function TitleBar({
   characterStyle,
   sidebarOpen = false,
   mobileToolbar,
+  mobileBackgroundImage,
   onOpenSidebar,
   onChangeCharacter,
   keepTheme,
@@ -77,12 +79,22 @@ export function TitleBar({
     >
       {isMobile ? (
         <>
-          <HamburgerButton
-            open={sidebarOpen}
-            onClick={() => onOpenSidebar?.()}
-          />
-          <div className="flex flex-1 items-center gap-[0.5rem] min-w-0">
-            {activePage === "DISCOVER" && mobileToolbar}
+          {mobileBackgroundImage && (
+            <img
+              src={mobileBackgroundImage}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 z-0 h-full w-[68%] object-cover object-left opacity-80 [mask-image:linear-gradient(to_right,#000_0%,#000_45%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,#000_0%,#000_45%,transparent_100%)]"
+            />
+          )}
+          <div className="relative z-10 flex-none">
+            <HamburgerButton
+              open={sidebarOpen}
+              onClick={() => onOpenSidebar?.()}
+            />
+          </div>
+          <div className="relative z-10 flex flex-1 items-center gap-[0.5rem] min-w-0">
+            {mobileToolbar}
           </div>
         </>
       ) : (

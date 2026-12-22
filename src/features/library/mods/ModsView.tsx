@@ -5,6 +5,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import placeholderImg from "assets/img/placeholder.jpg";
 import { playUiSound } from "core/audio/uiSound";
 import type { CarouselCardItem } from "core/types/carousel";
+import { useIsMobile } from "features/display/useIsMobile";
 import { CollectionCard } from "components/molecules/CollectionCard";
 import { UiIcon } from "components/atoms/UiIcon";
 import { LibraryModCard } from "components/molecules/LibraryModCard";
@@ -61,7 +62,7 @@ import {
   type LibraryMod,
 } from "core/native/library/libraryService";
 
-type LibraryTab = "Mods" | "Favorites" | "Collections";
+export type LibraryTab = "Mods" | "Favorites" | "Collections";
 
 const TABS: LibraryTab[] = ["Mods", "Favorites", "Collections"];
 function imageSource(path?: string) {
@@ -75,15 +76,24 @@ function imageSource(path?: string) {
 }
 
 export function ModsView({
+  activeTab: controlledTab,
+  onTabChange,
+  onHasFavoritesChange,
   onOpenEngines,
   onOpenDiscover,
   onSelectMod,
 }: {
+  activeTab?: LibraryTab;
+  onTabChange?: (tab: LibraryTab) => void;
+  onHasFavoritesChange?: (hasFavorites: boolean) => void;
   onOpenEngines?: () => void;
   onOpenDiscover?: () => void;
   onSelectMod?: (modId: number) => void;
 }) {
-  const [activeTab, setActiveTab] = useState<LibraryTab>("Mods");
+  const isMobile = useIsMobile();
+  const [localActiveTab, setLocalActiveTab] = useState<LibraryTab>("Mods");
+  const activeTab = controlledTab ?? localActiveTab;
+  const setActiveTab = onTabChange ?? setLocalActiveTab;
   const [openCollection, setOpenCollection] = useState<string | null>(null);
   const [libraryMods, setLibraryMods] = useState<LibraryMod[]>([]);
   const [engines, setEngines] = useState<EngineInstance[]>([]);
@@ -464,10 +474,13 @@ export function ModsView({
     [hasFavorites],
   );
   useEffect(() => {
+    onHasFavoritesChange?.(hasFavorites);
+  }, [hasFavorites, onHasFavoritesChange]);
+  useEffect(() => {
     if (activeTab === "Favorites" && !hasFavorites) {
       setActiveTab("Mods");
     }
-  }, [activeTab, hasFavorites]);
+  }, [activeTab, hasFavorites, setActiveTab]);
 
   return (
     <section
@@ -489,7 +502,7 @@ export function ModsView({
               ?.name ?? "Collection"}
           </h1>
         </div>
-      ) : (
+      ) : !isMobile ? (
         <div
           className="mx-auto mb-[1.25rem] flex w-full max-w-[90rem] flex-none items-center gap-[0.5rem]"
           role="tablist"
@@ -523,7 +536,7 @@ export function ModsView({
             );
           })}
         </div>
-      )}
+      ) : null}
 
       <div
         id="library-grid-panel"

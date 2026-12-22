@@ -8,14 +8,14 @@ import { useIsMobile } from "features/display/useIsMobile";
 import { useBrowseSeasonalBackground } from "features/theme/useSeasonalBackground";
 import { CustomScrollArea } from "components/atoms/CustomScrollArea";
 import { MediaCard } from "components/atoms/MediaCard";
-import { SearchBar } from "components/molecules/SearchBar";
+import { BoxedSearchBar } from "components/molecules/BoxedSearchBar";
 import { FilterDropdown } from "components/organisms/FilterDropdown";
 import { SquareCarousel } from "components/organisms/SquareCarousel";
 
 const GAMEBANANA_MOD_URL_PATTERN =
   /(?:https?:\/\/)?(?:www\.|m\.)?gamebanana\.com\/mods\/(?:download\/)?(\d+)/i;
 
-function extractGameBananaModId(value: string): number | null {
+export function extractGameBananaModId(value: string): number | null {
   const match = value.trim().match(GAMEBANANA_MOD_URL_PATTERN);
   if (!match) return null;
   const modId = Number(match[1]);
@@ -23,15 +23,23 @@ function extractGameBananaModId(value: string): number | null {
 }
 
 interface DiscoveryViewProps {
+  query?: string;
+  onQueryChange?: (query: string) => void;
   onNavigateBrowse?: (categoryId?: number) => void;
   onSelectMod: (modId: number) => void;
 }
 
-export function DiscoveryView({ onSelectMod }: DiscoveryViewProps) {
+export function DiscoveryView({
+  query: controlledQuery,
+  onQueryChange,
+  onSelectMod,
+}: DiscoveryViewProps) {
   const isMobile = useIsMobile();
   const seasonal = useBrowseSeasonalBackground();
   const featuredItems = useFeaturedMods();
-  const [query, setQuery] = useState("");
+  const [localQuery, setLocalQuery] = useState("");
+  const query = controlledQuery ?? localQuery;
+  const setQuery = onQueryChange ?? setLocalQuery;
   const [selectedFilter, setSelectedFilter] = useState<string | null>(null);
   const [sort, setSort] = useState<GameBananaSort>("ripe");
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
@@ -118,19 +126,21 @@ export function DiscoveryView({ onSelectMod }: DiscoveryViewProps) {
 
           <div className="relative z-10 flex w-full flex-col items-center gap-[1.5rem]">
             <div className="flex w-full flex-col items-center gap-[0.5rem]">
-              <SearchBar
-                value={query}
-                placeholder="Search mods, paste a link for GameBanana"
-                className="mx-auto w-full md:w-1/2 max-w-[40rem]"
-                heightClassName="h-[2.375rem]"
-                paddingClassName="gap-[0.5rem] px-[0.625rem]"
-                radiusClassName="rounded-[1px]"
-                borderClassName="border-[3px] border-white"
-                iconClassName="text-white"
-                onChange={handleSearchChange}
-              />
+              {!isMobile && (
+                <BoxedSearchBar
+                  value={query}
+                  placeholder="Search mods, paste a link for GameBanana"
+                  className="mx-auto w-full md:w-1/2 max-w-[40rem]"
+                  onChange={handleSearchChange}
+                />
+              )}
 
-              <SquareCarousel items={featuredItems} onSelect={openModDetails} />
+              {!normalizedQuery && (
+                <SquareCarousel
+                  items={featuredItems}
+                  onSelect={openModDetails}
+                />
+              )}
             </div>
 
             <div className="mx-auto flex w-full max-w-[100rem] items-center justify-start">
@@ -164,7 +174,7 @@ export function DiscoveryView({ onSelectMod }: DiscoveryViewProps) {
             ) : items.length > 0 ? (
               <>
                 {visibleItems.length > 0 ? (
-                  <div className="mx-auto grid w-full max-w-[100rem] grid-cols-1 gap-[0.875rem] sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="mx-auto mb-[2.5rem] grid w-full max-w-[100rem] grid-cols-1 gap-[0.875rem] sm:grid-cols-2 lg:grid-cols-4">
                     {visibleItems.map((item) => (
                       <MediaCard
                         key={item.id}

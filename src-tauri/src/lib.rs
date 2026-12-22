@@ -4,6 +4,8 @@ mod services;
 mod utils;
 
 use tauri::Manager;
+#[cfg(desktop)]
+use tauri_plugin_deep_link::DeepLinkExt;
 
 #[cfg(desktop)]
 fn log_startup_error(app: &tauri::AppHandle, message: &str) {
@@ -26,7 +28,20 @@ pub fn run() {
         }
     }));
 
-    let builder = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(
+        |app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        },
+    ));
+
+    let builder = builder
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(services::downloads_service::DownloadManager::default())
@@ -102,6 +117,12 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder
         .setup(|app| {
+            if let Err(error) = app.deep_link().register_all() {
+                log_startup_error(
+                    app.handle(),
+                    &format!("Could not register deep-link schemes: {error}"),
+                );
+            }
             if let Err(error) = services::library_service::initialize(app.handle()) {
                 log_startup_error(
                     app.handle(),

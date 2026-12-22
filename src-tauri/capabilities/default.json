@@ -15,6 +15,7 @@
       "allow": [{ "url": "magnet:*" }]
     },
     "opener:allow-default-urls",
-    "dialog:allow-open"
+    "dialog:allow-open",
+    "deep-link:default"
   ]
 }

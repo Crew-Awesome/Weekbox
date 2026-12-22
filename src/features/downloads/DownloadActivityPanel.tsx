@@ -1,13 +1,16 @@
 import { memo, useMemo } from "react";
 import type { DownloadItem } from "core/native/downloads/downloadService";
+import { useIsMobile } from "features/display/useIsMobile";
 import { formatBytes, formatSpeed } from "features/downloads/downloadFormat";
 
 const ActivityGraph = memo(function ActivityGraph({
   network,
   disk,
+  showLegend,
 }: {
   network: number[];
   disk: number[];
+  showLegend: boolean;
 }) {
   const maxNetwork = useMemo(() => Math.max(1, ...network), [network]);
   const maxDisk = useMemo(() => Math.max(1, ...disk), [disk]);
@@ -25,18 +28,20 @@ const ActivityGraph = memo(function ActivityGraph({
 
   return (
     <div className="min-w-0">
-      <div className="mb-[0.25rem] flex flex-wrap items-center justify-end gap-x-[0.75rem] text-[0.6875rem] uppercase tracking-[0.04em] text-[var(--wb-text-muted)]">
-        <span className="flex items-center gap-[0.75rem]">
-          <span>
-            <i className="mr-[0.25rem] inline-block h-[0.375rem] w-[0.375rem] rounded-full bg-[var(--wb-accent)]" />
-            Network
+      {showLegend && (
+        <div className="mb-[0.25rem] flex flex-wrap items-center justify-end gap-x-[0.75rem] text-[0.6875rem] uppercase tracking-[0.04em] text-[var(--wb-text-muted)]">
+          <span className="flex items-center gap-[0.75rem]">
+            <span>
+              <i className="mr-[0.25rem] inline-block h-[0.375rem] w-[0.375rem] rounded-full bg-[var(--wb-accent)]" />
+              Network
+            </span>
+            <span>
+              <i className="mr-[0.25rem] inline-block h-[0.375rem] w-[0.375rem] rounded-full bg-[var(--wb-accent-muted)]" />
+              Disk
+            </span>
           </span>
-          <span>
-            <i className="mr-[0.25rem] inline-block h-[0.375rem] w-[0.375rem] rounded-full bg-[var(--wb-accent-muted)]" />
-            Disk
-          </span>
-        </span>
-      </div>
+        </div>
+      )}
       <svg
         viewBox="0 0 280 60"
         preserveAspectRatio="none"
@@ -84,12 +89,14 @@ export function ActivityPanel({
   peakSpeed: number;
   diskSpeed: number;
 }) {
+  const isMobile = useIsMobile();
+
   return (
     <header
       className="relative isolate overflow-hidden rounded-t-[0.5rem] bg-[var(--wb-bg-stage)] text-[var(--wb-text-primary)]"
       aria-label="Download activity"
     >
-      {active?.artwork && (
+      {!isMobile && active?.artwork && (
         <img
           src={active.artwork}
           alt=""
@@ -100,7 +107,11 @@ export function ActivityPanel({
       <div className="relative grid min-h-[10.5rem] gap-[1rem] p-[clamp(1rem,2.4vw,1.75rem)] md:grid-cols-[minmax(0,1fr)_minmax(22rem,0.9fr)] md:items-center">
         <div className="min-w-0 self-end" aria-hidden="true" />
         <div className="min-w-0">
-          <ActivityGraph network={networkSamples} disk={diskSamples} />
+          <ActivityGraph
+            network={networkSamples}
+            disk={diskSamples}
+            showLegend={!isMobile}
+          />
           <dl className="mt-[0.75rem] grid grid-cols-2 gap-x-[1rem] gap-y-[0.625rem] sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
             <div>
               <dt className="text-[0.6875rem] uppercase tracking-[0.04em] text-[var(--wb-text-muted)]">
@@ -128,7 +139,7 @@ export function ActivityPanel({
             </div>
             <div>
               <dt className="text-[0.6875rem] uppercase tracking-[0.04em] text-[var(--wb-text-muted)]">
-                Disk throughput
+                {isMobile ? "Storage throughput" : "Disk throughput"}
               </dt>
               <dd className="mt-[0.125rem] whitespace-nowrap font-[var(--wb-font-mono)] text-[1.125rem] tabular-nums leading-tight">
                 {formatSpeed(diskSpeed)}

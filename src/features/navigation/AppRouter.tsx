@@ -1,15 +1,21 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import type { NavSubItemId } from "core/types/navigation";
-import { BrowseMobileToolbar } from "features/browse/BrowseMobileToolbar";
-import { DiscoveryView } from "features/browse/DiscoveryView";
+import {
+  DiscoveryView,
+  extractGameBananaModId,
+} from "features/browse/DiscoveryView";
+import type { ModDetailsTab } from "features/browse/mod-details/ModDetailsTabs";
 import { useBrowseState } from "features/browse/useBrowseState";
 import { useIsMobile } from "features/display/useIsMobile";
 import { useDownloadSounds } from "features/downloads/useDownloadSounds";
+import type { LibraryTab } from "features/library/mods/ModsView";
+import { MobileTopbarContent } from "features/navigation/MobileTopbarContent";
 import {
   ROUTE_PATHS,
   useAppNavigation,
 } from "features/navigation/useAppNavigation";
+import { useDeepLinks } from "features/navigation/useDeepLinks";
 import { AppShell } from "components/templates/AppShell";
 
 const BrowseView = lazy(() =>
@@ -75,15 +81,26 @@ function RouteFallback() {
 }
 
 function ModDetailsRoute({
+  activeTab,
+  onTabChange,
   onSelectMod,
 }: {
+  activeTab: ModDetailsTab;
+  onTabChange: (tab: ModDetailsTab) => void;
   onSelectMod: (modId: number) => void;
 }) {
   const { modId } = useAppNavigation();
   if (!modId) {
     return <Navigate to={ROUTE_PATHS.BROWSE} replace />;
   }
-  return <ModDetailsView modId={modId} onSelectMod={onSelectMod} />;
+  return (
+    <ModDetailsView
+      modId={modId}
+      activeTab={activeTab}
+      onTabChange={onTabChange}
+      onSelectMod={onSelectMod}
+    />
+  );
 }
 
 export function AppRouter() {
@@ -100,6 +117,15 @@ export function AppRouter() {
     goForward,
   } = useAppNavigation();
   const browseState = useBrowseState();
+  const [homeQuery, setHomeQuery] = useState("");
+  const [engineSearch, setEngineSearch] = useState("");
+  const [modsTab, setModsTab] = useState<LibraryTab>("Mods");
+  const [modsHasFavorites, setModsHasFavorites] = useState(false);
+  const [modDetailsTab, setModDetailsTab] =
+    useState<ModDetailsTab>("overview");
+  const [downloadArtwork, setDownloadArtwork] = useState<string | undefined>(
+    undefined,
+  );
   const [visited, setVisited] = useState<Set<NavSubItemId>>(() =>
     KEEP_ALIVE_ROUTES.has(route as NavSubItemId)
       ? new Set([route as NavSubItemId])
@@ -125,17 +151,44 @@ export function AppRouter() {
     [navigate],
   );
 
-  const mobileToolbar =
-    isMobile && route === "BROWSE" ? (
-      <BrowseMobileToolbar
-        query={browseState.query}
-        selectedFilter={browseState.selectedFilter}
-        sort={browseState.sort}
-        onQueryChange={browseState.setQuery}
-        onSelectFilter={browseState.setSelectedFilter}
-        onSortChange={browseState.setSort}
-      />
-    ) : undefined;
+  useDeepLinks(openModDetails);
+
+  const handleHomeSearchChange = useCallback(
+    (value: string) => {
+      const linkedModId = extractGameBananaModId(value);
+      if (linkedModId) {
+        setHomeQuery("");
+        openModDetails(linkedModId);
+        return;
+      }
+      setHomeQuery(value);
+    },
+    [openModDetails],
+  );
+
+  const mobileToolbar = isMobile ? (
+    <MobileTopbarContent
+      route={route}
+      homeQuery={homeQuery}
+      onHomeQueryChange={handleHomeSearchChange}
+      browseQuery={browseState.query}
+      browseFilter={browseState.selectedFilter}
+      browseSort={browseState.sort}
+      onBrowseQueryChange={browseState.setQuery}
+      onBrowseFilterChange={browseState.setSelectedFilter}
+      onBrowseSortChange={browseState.setSort}
+      modsTab={modsTab}
+      modsHasFavorites={modsHasFavorites}
+      onModsTabChange={setModsTab}
+      engineSearch={engineSearch}
+      onEngineSearchChange={setEngineSearch}
+      modDetailsTab={modDetailsTab}
+      onModDetailsTabChange={setModDetailsTab}
+    />
+  ) : undefined;
+
+  const mobileBackgroundImage =
+    isMobile && route === "DOWNLOADS" ? downloadArtwork : undefined;
 
   const paneClass = (id: NavSubItemId) =>
     route === id ? "flex min-h-0 flex-1 flex-col" : "hidden";
@@ -145,6 +198,7 @@ export function AppRouter() {
       activePage={activePage}
       activeSubItem={activeSubItem}
       mobileToolbar={mobileToolbar}
+      mobileBackgroundImage={mobileBackgroundImage}
       onNavigate={navigate}
       canGoBack={canGoBack}
       canGoForward={canGoForward}
@@ -155,6 +209,8 @@ export function AppRouter() {
         {visited.has("HOME") && (
           <div className={paneClass("HOME")} aria-hidden={route !== "HOME"}>
             <DiscoveryView
+              query={homeQuery}
+              onQueryChange={setHomeQuery}
               onNavigateBrowse={(categoryId) => {
                 browseState.setSelectedFilter(
                   categoryId !== undefined ? String(categoryId) : null,
@@ -181,6 +237,9 @@ export function AppRouter() {
         {visited.has("MODS") && (
           <div className={paneClass("MODS")} aria-hidden={route !== "MODS"}>
             <ModsView
+              activeTab={modsTab}
+              onTabChange={setModsTab}
+              onHasFavoritesChange={setModsHasFavorites}
               onOpenEngines={() => navigate("ENGINES")}
               onOpenDiscover={() => navigate("HOME")}
               onSelectMod={openModDetails}
@@ -189,12 +248,15 @@ export function AppRouter() {
         )}
         {visited.has("ENGINES") && (
           <div className={paneClass("ENGINES")} aria-hidden={route !== "ENGINES"}>
-            <EnginesView />
+            <EnginesView
+              search={engineSearch}
+              onSearchChange={setEngineSearch}
+            />
           </div>
         )}
         {visited.has("DOWNLOADS") && (
           <div className={paneClass("DOWNLOADS")} aria-hidden={route !== "DOWNLOADS"}>
-            <DownloadsView />
+            <DownloadsView onActiveArtworkChange={setDownloadArtwork} />
           </div>
         )}
         {visited.has("NEWS") && (
@@ -210,7 +272,13 @@ export function AppRouter() {
         <Routes>
           <Route
             path={ROUTE_PATHS.MOD_DETAILS}
-            element={<ModDetailsRoute onSelectMod={openModDetails} />}
+            element={
+              <ModDetailsRoute
+                activeTab={modDetailsTab}
+                onTabChange={setModDetailsTab}
+                onSelectMod={openModDetails}
+              />
+            }
           />
           <Route path={ROUTE_PATHS.HOME} element={null} />
           <Route path={ROUTE_PATHS.BROWSE} element={null} />

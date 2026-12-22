@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import {
   cancelDownload,
   clearDownloadHistory,
@@ -17,7 +17,11 @@ import {
 } from "features/downloads/DownloadRows";
 import { useDownloads } from "features/downloads/useDownloads";
 
-export function DownloadsView() {
+export function DownloadsView({
+  onActiveArtworkChange,
+}: {
+  onActiveArtworkChange?: (artwork?: string) => void;
+} = {}) {
   const { snapshot, networkSamples, diskSamples, error, setError } =
     useDownloads();
 
@@ -53,6 +57,10 @@ export function DownloadsView() {
       failed: nextFailed,
     };
   }, [snapshot.items]);
+
+  useEffect(() => {
+    onActiveArtworkChange?.(active?.artwork);
+  }, [active?.artwork, onActiveArtworkChange]);
 
   const run = useCallback(
     async (action: () => Promise<unknown>) => {

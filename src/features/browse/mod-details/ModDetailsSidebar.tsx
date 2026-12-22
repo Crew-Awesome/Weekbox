@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from "react";
+import { playUiSound } from "core/audio/uiSound";
 import type { GameBananaModProfile } from "core/native/gamebanana/modProfile";
 import type { LibraryMod } from "core/native/library/libraryService";
 import { formatUpdated } from "features/browse/mod-details/modDetailsUtils";
@@ -11,7 +13,11 @@ interface ModDetailsSidebarProps {
 }
 
 function formatCategoryLabel(category: string): string {
-  if (category.trim().toLowerCase() === "originals / full mods (base)") {
+  const normalized = category.trim().toLowerCase();
+  if (
+    normalized === "originals / full mods (base)" ||
+    normalized === "base game mod folders"
+  ) {
     return "Base Game";
   }
   return category;
@@ -37,6 +43,42 @@ export function ModDetailsSidebar({
   onOpenFilePicker,
   onPlayMod,
 }: ModDetailsSidebarProps) {
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyShareLink = async () => {
+    const shareUrl = `weekbox://mod/${profile.id}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = shareUrl;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+    }
+    playUiSound("toggleOn");
+    setCopied(true);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopied(false);
+      copyTimerRef.current = null;
+    }, 1500);
+  };
+
   const details = [
     ["Version", profile.version || "Not specified"],
     ["Category", formatCategoryLabel(profile.category)],
@@ -49,7 +91,7 @@ export function ModDetailsSidebar({
   ];
 
   return (
-    <aside className="min-w-0 lg:sticky lg:top-[1rem]">
+    <aside className="min-w-0 lg:sticky lg:top-[1rem] lg:mt-[3.625rem]">
       {profile.cover && (
         <div className="mb-[0.875rem] aspect-video overflow-hidden rounded-[0.5rem] bg-[var(--wb-bg-surface)]">
           <img
@@ -60,37 +102,70 @@ export function ModDetailsSidebar({
         </div>
       )}
 
-      {installedMod ? (
+      <div className="flex w-full items-center gap-[0.5rem]">
+        {installedMod ? (
+          <button
+            type="button"
+            onClick={onPlayMod}
+            className="flex h-[2.875rem] flex-1 min-w-0 items-center justify-center gap-[0.625rem] rounded-[0.375rem] border-0 bg-[var(--wb-accent)] px-[1rem] text-[0.9375rem] text-[#0e141b] transition-opacity hover:opacity-85"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              className="h-[1.125rem] w-[1.125rem] fill-current"
+            >
+              <path d="M5.5 3.75 16 10 5.5 16.25V3.75Z" />
+            </svg>
+            Play Mod
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenFilePicker}
+            className="flex h-[2.875rem] flex-1 min-w-0 items-center justify-center gap-[0.625rem] rounded-[0.375rem] border-0 bg-[var(--wb-accent)] px-[1rem] text-[0.9375rem] text-[#0e141b] transition-opacity hover:opacity-85"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              className="h-[1.125rem] w-[1.125rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]"
+            >
+              <path d="M10 2.75v9m0 0 3.25-3.25M10 11.75 6.75 8.5M3.5 12.75v3.5h13v-3.5" />
+            </svg>
+            Get Mod
+          </button>
+        )}
         <button
           type="button"
-          onClick={onPlayMod}
-          className="flex h-[2.875rem] w-full items-center justify-center gap-[0.625rem] rounded-[0.375rem] border-0 bg-[var(--wb-accent)] px-[1rem] text-[0.9375rem] text-[#0e141b] transition-opacity hover:opacity-85"
+          onClick={() => void handleCopyShareLink()}
+          aria-label={copied ? "Link copied" : "Copy share link"}
+          className={`grid h-[2.875rem] w-[2.875rem] flex-none place-items-center rounded-[0.375rem] border-0 bg-[var(--wb-bg-control)] transition-colors cursor-pointer ${
+            copied
+              ? "text-[var(--wb-accent)]"
+              : "text-[var(--wb-text-topbar)] hover:bg-[var(--wb-bg-control-hover)] hover:text-[var(--wb-accent)]"
+          }`}
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 20 20"
-            className="h-[1.125rem] w-[1.125rem] fill-current"
-          >
-            <path d="M5.5 3.75 16 10 5.5 16.25V3.75Z" />
-          </svg>
-          Play Mod
+          {copied ? (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              className="h-[1.125rem] w-[1.125rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.8px]"
+            >
+              <path d="M4.5 10.5 8.25 14.25 15.5 6.25" />
+            </svg>
+          ) : (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              className="h-[1.125rem] w-[1.125rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]"
+            >
+              <circle cx="14.5" cy="4.75" r="2.25" />
+              <circle cx="5.5" cy="10" r="2.25" />
+              <circle cx="14.5" cy="15.25" r="2.25" />
+              <path d="m7.5 8.85 5-2.95M7.5 11.15l5 2.95" />
+            </svg>
+          )}
         </button>
-      ) : (
-        <button
-          type="button"
-          onClick={onOpenFilePicker}
-          className="flex h-[2.875rem] w-full items-center justify-center gap-[0.625rem] rounded-[0.375rem] border-0 bg-[var(--wb-accent)] px-[1rem] text-[0.9375rem] text-[#0e141b] transition-opacity hover:opacity-85"
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 20 20"
-            className="h-[1.125rem] w-[1.125rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.7px]"
-          >
-            <path d="M10 2.75v9m0 0 3.25-3.25M10 11.75 6.75 8.5M3.5 12.75v3.5h13v-3.5" />
-          </svg>
-          Get Mod
-        </button>
-      )}
+      </div>
 
       {launchError && (
         <p className="mt-[0.5rem] text-center text-[0.75rem] text-red-400">

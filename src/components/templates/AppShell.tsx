@@ -16,6 +16,7 @@ interface AppShellProps {
   activePage: NavPageId;
   activeSubItem: NavSubItemId | null;
   mobileToolbar?: ReactNode;
+  mobileBackgroundImage?: string;
   onNavigate: (route: AppRouteId) => void;
   canGoBack: boolean;
   canGoForward: boolean;
@@ -28,6 +29,7 @@ export function AppShell({
   activePage,
   activeSubItem,
   mobileToolbar,
+  mobileBackgroundImage,
   onNavigate,
   canGoBack,
   canGoForward,
@@ -62,6 +64,7 @@ export function AppShell({
         characterStyle={characterStyle}
         sidebarOpen={sidebarOpen}
         mobileToolbar={mobileToolbar}
+        mobileBackgroundImage={mobileBackgroundImage}
         onOpenSidebar={() => {
           playUiSound("open");
           setSidebarOpen(true);

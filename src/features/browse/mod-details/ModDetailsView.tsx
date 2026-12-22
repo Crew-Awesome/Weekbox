@@ -12,25 +12,43 @@ import {
 import { FilePicker } from "features/browse/mod-details/FilePicker";
 import { FormattedDescription } from "features/browse/mod-details/FormattedDescription";
 import { ModDetailsSidebar } from "features/browse/mod-details/ModDetailsSidebar";
+import {
+  ModDetailsTabs,
+  type ModDetailsTab,
+} from "features/browse/mod-details/ModDetailsTabs";
 import { ModMediaGallery } from "features/browse/mod-details/ModMediaGallery";
 import {
   inferEngineFamilyId,
   type GalleryItem,
 } from "features/browse/mod-details/modDetailsUtils";
+import { useIsMobile } from "features/display/useIsMobile";
 import { CustomScrollArea } from "components/atoms/CustomScrollArea";
+
+export type { ModDetailsTab };
 
 interface ModDetailsViewProps {
   modId: number;
+  activeTab?: ModDetailsTab;
+  onTabChange?: (tab: ModDetailsTab) => void;
   onSelectMod: (modId: number) => void;
 }
 
-export function ModDetailsView({ modId, onSelectMod }: ModDetailsViewProps) {
+export function ModDetailsView({
+  modId,
+  activeTab: controlledTab,
+  onTabChange,
+  onSelectMod,
+}: ModDetailsViewProps) {
+  const isMobile = useIsMobile();
   const [profile, setProfile] = useState<GameBananaModProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [installedMod, setInstalledMod] = useState<LibraryMod | null>(null);
   const [filePickerOpen, setFilePickerOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"overview" | "credits">("overview");
+  const [localActiveTab, setLocalActiveTab] =
+    useState<ModDetailsTab>("overview");
+  const activeTab = controlledTab ?? localActiveTab;
+  const setActiveTab = onTabChange ?? setLocalActiveTab;
 
   useEffect(() => {
     let cancelled = false;
@@ -81,7 +99,7 @@ export function ModDetailsView({ modId, onSelectMod }: ModDetailsViewProps) {
     return () => {
       cancelled = true;
     };
-  }, [modId]);
+  }, [modId, setActiveTab]);
 
   const gallery = useMemo<GalleryItem[]>(
     () =>
@@ -140,24 +158,12 @@ export function ModDetailsView({ modId, onSelectMod }: ModDetailsViewProps) {
 
               <div className="grid grid-cols-1 items-start gap-[1.5rem] lg:grid-cols-[minmax(0,7fr)_minmax(17rem,3fr)]">
                 <div className="min-w-0">
-                    <div
-                      className="mb-[0.875rem] flex h-[2.75rem] items-stretch gap-[1.25rem]"
-                      role="tablist"
-                      aria-label="Mod details sections"
-                    >
-                      {(["overview", "credits"] as const).map((tab) => (
-                        <button
-                          key={tab}
-                          type="button"
-                          role="tab"
-                          aria-selected={activeTab === tab}
-                          onClick={() => setActiveTab(tab)}
-                          className={`border-0 border-b-2 bg-transparent px-[0.25rem] text-[0.8125rem] uppercase tracking-[0.05em] transition-colors ${activeTab === tab ? "border-[var(--wb-accent)] text-[var(--wb-accent)]" : "border-transparent text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"}`}
-                        >
-                          {tab}
-                        </button>
-                      ))}
-                    </div>
+                    {!isMobile && (
+                      <ModDetailsTabs
+                        activeTab={activeTab}
+                        onTabChange={setActiveTab}
+                      />
+                    )}
 
                     {activeTab === "overview" ? (
                       <>

@@ -32,6 +32,8 @@ import { EngineInstanceContextMenu } from "features/library/engines/EngineInstan
 import { ImportEngineDialog } from "features/library/engines/ImportEngineDialog";
 import { engineIcon } from "features/library/engines/engineIcons";
 import { EngineIcon, buttonClass } from "features/library/engines/engineUi";
+import { useIsMobile } from "features/display/useIsMobile";
+import { BoxedSearchBar } from "components/molecules/BoxedSearchBar";
 
 type Workflow = "add" | "import" | null;
 
@@ -43,11 +45,20 @@ function sameStringArray(a: string[], b: string[]): boolean {
   return true;
 }
 
-export function EnginesView() {
+export function EnginesView({
+  search: controlledSearch,
+  onSearchChange,
+}: {
+  search?: string;
+  onSearchChange?: (search: string) => void;
+} = {}) {
+  const isMobile = useIsMobile();
   const [families, setFamilies] = useState<EngineFamily[]>([]);
   const [instances, setInstances] = useState<EngineInstance[]>([]);
   const [runningIds, setRunningIds] = useState<string[]>([]);
-  const [search, setSearch] = useState("");
+  const [localSearch, setLocalSearch] = useState("");
+  const search = controlledSearch ?? localSearch;
+  const setSearch = onSearchChange ?? setLocalSearch;
   const [workflow, setWorkflow] = useState<Workflow>(null);
   const [contextId, setContextId] = useState<string | null>(null);
   const [selectedFamily, setSelectedFamily] = useState<string | null>(null);
@@ -241,26 +252,14 @@ export function EnginesView() {
       aria-label="Engines"
     >
       <header className="flex flex-wrap items-center gap-[0.75rem]">
-        <label className="mr-auto flex w-full max-w-[17rem] items-center gap-[0.5rem] rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.625rem] py-[0.45rem] text-[0.75rem] text-[var(--wb-text-muted)] sm:w-[17rem]">
-          <svg
-            className="h-4 w-4 flex-none"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            aria-hidden="true"
-          >
-            <circle cx="7" cy="7" r="4.5" />
-            <path d="m10.5 10.5 3 3" />
-          </svg>
-          <input
-            aria-label="Search installed engines"
+        {!isMobile && (
+          <BoxedSearchBar
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
             placeholder="Search engines"
-            className="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-[var(--wb-text-primary)] outline-none placeholder:text-[var(--wb-text-muted)]"
+            className="mr-auto w-full max-w-[20rem]"
+            onChange={setSearch}
           />
-        </label>
+        )}
         <div className="flex gap-[0.375rem]">
           <button
             type="button"
