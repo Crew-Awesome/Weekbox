@@ -48,12 +48,16 @@ export function LibraryModCard({
     anchorRef: menuAnchorRef,
     menuRef,
     align: "end",
+    mode: "dropdown",
+    gap: 0,
   });
   const submenuStyle = useAnchoredMenu({
     open: menuOpen && collectionsOpen,
     anchorRef: submenuAnchorRef,
     menuRef: submenuRef,
     side: "left",
+    mode: "submenu",
+    gap: 0,
   });
 
   useEffect(() => {
@@ -87,7 +91,7 @@ export function LibraryModCard({
   };
 
   const menuItemClass =
-    "flex w-full items-center justify-between rounded-[0.375rem] bg-transparent px-[0.625rem] py-[0.5rem] text-left text-[0.8125rem] leading-[1.125rem] text-[var(--wb-text-dropdown)] transition-colors duration-150 hover:text-[var(--wb-accent)] focus-visible:text-[var(--wb-accent)]";
+    "flex w-full items-center justify-between bg-transparent px-[0.875rem] py-[0.5rem] text-left text-[0.8125rem] leading-[1.125rem] text-[var(--wb-text-dropdown)] transition-colors duration-150 hover:text-[var(--wb-accent)] focus-visible:text-[var(--wb-accent)]";
 
   return (
     <div
@@ -177,7 +181,7 @@ export function LibraryModCard({
           aria-label={`${item.title} options`}
           ref={menuRef}
           style={menuStyle}
-          className="z-20 flex w-[12rem] flex-col gap-[0.125rem] overflow-y-auto rounded-[0.5rem] bg-[var(--wb-bg-titlebar)] p-[0.375rem]"
+          className="z-20 flex w-[12rem] flex-col gap-[0.125rem] overflow-y-auto rounded-[0.5rem] bg-[var(--wb-bg-titlebar)] py-[0.375rem]"
         >
           <button
             type="button"
@@ -229,7 +233,7 @@ export function LibraryModCard({
                 aria-label="Collections"
                 ref={submenuRef}
                 style={submenuStyle}
-                className="z-30 flex w-[11.5rem] flex-col gap-[0.125rem] overflow-y-auto rounded-l-[0.5rem] rounded-br-[0.5rem] rounded-tr-none bg-[var(--wb-bg-titlebar)] p-[0.375rem]"
+                className="z-30 flex w-[11.5rem] flex-col gap-[0.125rem] overflow-y-auto rounded-l-[0.5rem] rounded-br-[0.5rem] rounded-tr-none bg-[var(--wb-bg-titlebar)] py-[0.375rem]"
               >
                 {collections.map((collection) => (
                   <button

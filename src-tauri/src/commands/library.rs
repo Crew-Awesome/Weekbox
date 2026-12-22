@@ -213,3 +213,13 @@ pub async fn recover_storage_transfer(app: AppHandle, action: String) -> Result<
         .await
         .map_err(|error| error.to_string())?
 }
+
+#[tauri::command]
+pub fn get_hide_on_launch(app: AppHandle) -> bool {
+    library_service::get_hide_on_launch(&app)
+}
+
+#[tauri::command]
+pub fn set_hide_on_launch(app: AppHandle, enabled: bool) -> Result<(), String> {
+    library_service::set_hide_on_launch(&app, enabled)
+}

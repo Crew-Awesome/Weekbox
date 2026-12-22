@@ -17,6 +17,7 @@ import {
 import { ImportLibraryDialog } from "features/settings/ImportLibraryDialog";
 import { SettingsAppearanceSection } from "features/settings/SettingsAppearanceSection";
 import { SettingsAudioSection } from "features/settings/SettingsAudioSection";
+import { SettingsBehaviorSection } from "features/settings/SettingsBehaviorSection";
 import { SettingsStorageSection } from "features/settings/SettingsStorageSection";
 import type { Character } from "features/theme/useCharacterTheme";
 import { UiIcon } from "components/atoms/UiIcon";
@@ -27,17 +28,19 @@ interface SettingsDialogProps {
   soundsMuted: boolean;
   soundVolume: number;
   christmasThemeEnabled: boolean;
+  hideOnLaunch: boolean;
   onChangeCharacter: () => void;
   onToggleKeepTheme: (enabled: boolean) => void;
   onToggleSoundsMuted: (muted: boolean) => void;
   onChangeSoundVolume: (volume: number) => void;
   onToggleChristmasTheme: (enabled: boolean) => void;
+  onToggleHideOnLaunch: (enabled: boolean) => void;
   onClose: () => void;
 }
 
-type Category = "Appearance" | "Audio" | "Storage";
+type Category = "Appearance" | "Audio" | "Behavior" | "Storage";
 
-const CATEGORIES: Category[] = ["Appearance", "Audio", "Storage"];
+const CATEGORIES: Category[] = ["Appearance", "Audio", "Behavior", "Storage"];
 
 export function SettingsDialog({
   character,
@@ -45,10 +48,12 @@ export function SettingsDialog({
   soundsMuted,
   soundVolume,
   christmasThemeEnabled,
+  hideOnLaunch,
   onToggleKeepTheme,
   onToggleSoundsMuted,
   onChangeSoundVolume,
   onToggleChristmasTheme,
+  onToggleHideOnLaunch,
   onClose,
 }: SettingsDialogProps) {
   const [category, setCategory] = useState<Category>("Appearance");
@@ -219,6 +224,13 @@ export function SettingsDialog({
                 christmasThemeEnabled={christmasThemeEnabled}
                 onToggleKeepTheme={onToggleKeepTheme}
                 onToggleChristmasTheme={onToggleChristmasTheme}
+              />
+            )}
+
+            {category === "Behavior" && (
+              <SettingsBehaviorSection
+                hideOnLaunch={hideOnLaunch}
+                onToggleHideOnLaunch={onToggleHideOnLaunch}
               />
             )}
 

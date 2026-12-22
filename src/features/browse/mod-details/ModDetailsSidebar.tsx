@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { playUiSound } from "core/audio/uiSound";
 import type { GameBananaModProfile } from "core/native/gamebanana/modProfile";
 import type { LibraryMod } from "core/native/library/libraryService";
-import { formatUpdated } from "features/browse/mod-details/modDetailsUtils";
+import {
+  formatUpdated,
+  isExecutableMod,
+} from "features/browse/mod-details/modDetailsUtils";
+import { useIsMobile } from "features/display/useIsMobile";
 
 interface ModDetailsSidebarProps {
   profile: GameBananaModProfile;
@@ -43,8 +47,11 @@ export function ModDetailsSidebar({
   onOpenFilePicker,
   onPlayMod,
 }: ModDetailsSidebarProps) {
+  const isMobile = useIsMobile();
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
+  const mobileExecutableBlocked =
+    isMobile && !installedMod && isExecutableMod(profile);
 
   useEffect(() => {
     return () => {
@@ -121,8 +128,13 @@ export function ModDetailsSidebar({
         ) : (
           <button
             type="button"
+            disabled={mobileExecutableBlocked}
             onClick={onOpenFilePicker}
-            className="flex h-[2.875rem] flex-1 min-w-0 items-center justify-center gap-[0.625rem] rounded-[0.375rem] border-0 bg-[var(--wb-accent)] px-[1rem] text-[0.9375rem] text-[#0e141b] transition-opacity hover:opacity-85"
+            className={`flex h-[2.875rem] flex-1 min-w-0 items-center justify-center gap-[0.625rem] rounded-[0.375rem] border-0 bg-[var(--wb-accent)] px-[1rem] text-[0.9375rem] text-[#0e141b] transition-opacity ${
+              mobileExecutableBlocked
+                ? "cursor-not-allowed opacity-45"
+                : "hover:opacity-85"
+            }`}
           >
             <svg
               aria-hidden="true"
@@ -166,6 +178,12 @@ export function ModDetailsSidebar({
           )}
         </button>
       </div>
+
+      {mobileExecutableBlocked && (
+        <p className="mt-[0.5rem] text-center text-[0.75rem] text-[var(--wb-text-muted)]">
+          Executable mods are not available on mobile.
+        </p>
+      )}
 
       {launchError && (
         <p className="mt-[0.5rem] text-center text-[0.75rem] text-red-400">

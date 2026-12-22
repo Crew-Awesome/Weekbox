@@ -83,6 +83,8 @@ pub fn run() {
             commands::library::repair_library_engine,
             commands::library::get_storage_transfer_recovery,
             commands::library::recover_storage_transfer,
+            commands::library::get_hide_on_launch,
+            commands::library::set_hide_on_launch,
             commands::engines::get_engine_families,
             commands::engines::get_engine_releases,
             commands::engines::get_engine_instances,
@@ -138,6 +140,7 @@ pub fn run() {
                     &format!("Could not restore the saved download queue: {error}"),
                 );
             }
+            services::library_service::load_hide_on_launch(app.handle());
             services::window_state_service::restore_window(app.handle());
             Ok(())
         })

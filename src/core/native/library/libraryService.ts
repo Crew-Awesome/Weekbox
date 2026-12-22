@@ -245,3 +245,13 @@ export function changeLibraryLocation(selectedParent: string): Promise<string> {
 export function repairLibraryMod(id: string, path: string): Promise<void> {
   return invoke("repair_library_mod", { id, path });
 }
+
+export function getHideOnLaunch(): Promise<boolean> {
+  return isTauri() ? invoke("get_hide_on_launch") : Promise.resolve(false);
+}
+
+export function setHideOnLaunch(enabled: boolean): Promise<void> {
+  return isTauri()
+    ? invoke("set_hide_on_launch", { enabled })
+    : Promise.resolve();
+}

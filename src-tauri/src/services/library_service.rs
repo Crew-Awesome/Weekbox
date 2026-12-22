@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -17,8 +17,44 @@ use crate::models::library::{
 };
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+static HIDE_WINDOW_ON_LAUNCH: AtomicBool = AtomicBool::new(false);
+static HIDDEN_BY_MOD_LAUNCH: AtomicBool = AtomicBool::new(false);
 const DB_VERSION: i32 = 7;
 const LIBRARY_CHANGED_EVENT: &str = "library-changed";
+const LAUNCHER_SETTINGS_FILE: &str = "launcher-settings.json";
+
+fn launcher_settings_path(app: &AppHandle) -> Option<PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|dir| dir.join(LAUNCHER_SETTINGS_FILE))
+}
+
+pub fn load_hide_on_launch(app: &AppHandle) -> bool {
+    let enabled = launcher_settings_path(app)
+        .and_then(|path| fs::read_to_string(path).ok())
+        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+        .and_then(|value| value.get("hideWindowOnLaunch").and_then(Value::as_bool))
+        .unwrap_or(false);
+    HIDE_WINDOW_ON_LAUNCH.store(enabled, Ordering::Relaxed);
+    enabled
+}
+
+pub fn get_hide_on_launch(app: &AppHandle) -> bool {
+    load_hide_on_launch(app)
+}
+
+pub fn set_hide_on_launch(app: &AppHandle, enabled: bool) -> Result<(), String> {
+    HIDE_WINDOW_ON_LAUNCH.store(enabled, Ordering::Relaxed);
+    let path = launcher_settings_path(app)
+        .ok_or_else(|| "Could not resolve settings directory.".to_string())?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    let json = serde_json::to_string(&json!({ "hideWindowOnLaunch": enabled }))
+        .map_err(|error| error.to_string())?;
+    fs::write(path, json).map_err(|error| error.to_string())
+}
 
 #[derive(Default)]
 struct OperationState {
@@ -4141,6 +4177,13 @@ pub fn engine_started_for_mod(
 }
 
 fn monitor_mod_process(app: &AppHandle, mod_id: &str) {
+    #[cfg(desktop)]
+    if HIDE_WINDOW_ON_LAUNCH.load(Ordering::Relaxed) {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.hide();
+            HIDDEN_BY_MOD_LAUNCH.store(true, Ordering::Relaxed);
+        }
+    }
     let monitor_app = app.clone();
     let monitor_mod_id = mod_id.to_string();
     std::thread::spawn(move || loop {
@@ -4152,6 +4195,20 @@ fn monitor_mod_process(app: &AppHandle, mod_id: &str) {
         if !active {
             let _ = refresh_runtime(&monitor_app);
             notify_library_changed(&monitor_app);
+            #[cfg(desktop)]
+            {
+                let any_still_running = running_mods()
+                    .lock()
+                    .map(|sessions| !sessions.is_empty())
+                    .unwrap_or(false);
+                if !any_still_running && HIDDEN_BY_MOD_LAUNCH.swap(false, Ordering::Relaxed) {
+                    if let Some(window) = monitor_app.get_webview_window("main") {
+                        let _ = window.show();
+                        let _ = window.unminimize();
+                        let _ = window.set_focus();
+                    }
+                }
+            }
             break;
         }
         std::thread::sleep(std::time::Duration::from_secs(1));

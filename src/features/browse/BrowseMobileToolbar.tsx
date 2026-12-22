@@ -20,7 +20,7 @@ export function BrowseMobileToolbar({
   onSelectFilter,
   onSortChange,
 }: BrowseMobileToolbarProps) {
-  const browseFilterOptions = buildBrowseFilterOptions(sort);
+  const browseFilterOptions = buildBrowseFilterOptions(sort, true);
 
   return (
     <div className="flex w-full min-w-0 items-center gap-[0.5rem]">

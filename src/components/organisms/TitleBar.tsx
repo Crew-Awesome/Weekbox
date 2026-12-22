@@ -11,6 +11,7 @@ import type {
 import { useIsMobile } from "features/display/useIsMobile";
 import type { Character } from "features/theme/useCharacterTheme";
 import { useChristmasThemeSetting } from "features/theme/useChristmasThemeSetting";
+import { useHideOnLaunchSetting } from "features/settings/useHideOnLaunchSetting";
 import {
   useSoundSetting,
   useSoundVolumeSetting,
@@ -67,6 +68,7 @@ export function TitleBar({
     useChristmasThemeSetting();
   const [soundsMuted, setSoundsMuted] = useSoundSetting();
   const [soundVolume, setSoundVolume] = useSoundVolumeSetting();
+  const [hideOnLaunch, setHideOnLaunch] = useHideOnLaunchSetting();
   const [openDropdown, setOpenDropdown] = useState<NavPageId | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -192,11 +194,13 @@ export function TitleBar({
           soundsMuted={soundsMuted}
           soundVolume={soundVolume}
           christmasThemeEnabled={christmasThemeEnabled}
+          hideOnLaunch={hideOnLaunch}
           onChangeCharacter={onChangeCharacter}
           onToggleKeepTheme={onToggleKeepTheme}
           onToggleSoundsMuted={setSoundsMuted}
           onChangeSoundVolume={setSoundVolume}
           onToggleChristmasTheme={setChristmasThemeEnabled}
+          onToggleHideOnLaunch={setHideOnLaunch}
           onClose={() => {
             playUiSound("close");
             setSettingsOpen(false);

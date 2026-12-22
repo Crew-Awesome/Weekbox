@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import type { GameBananaModProfile } from "core/native/gamebanana/modProfile";
 
 export type GalleryItem =
   | { kind: "video"; url: string; thumbnailUrl?: string }
@@ -126,6 +127,22 @@ export function formatUpdated(timestamp?: number): string {
   return Number.isNaN(date.getTime())
     ? "Unknown"
     : new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
+}
+
+const EXECUTABLE_CATEGORY_ID = 3827;
+const EXECUTABLE_FILE_PATTERN =
+  /\.(exe|msi|bat|cmd|com|appimage|dmg|deb|rpm)$/i;
+
+export function isExecutableMod(profile: GameBananaModProfile): boolean {
+  if (
+    profile.categoryId === EXECUTABLE_CATEGORY_ID ||
+    profile.category.trim().toLowerCase().includes("executable")
+  ) {
+    return true;
+  }
+  return profile.files.some((file) =>
+    EXECUTABLE_FILE_PATTERN.test(file.name.trim()),
+  );
 }
 
 export function inferEngineFamilyId(categoryName: string): string | undefined {
