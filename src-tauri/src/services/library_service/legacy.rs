@@ -796,6 +796,10 @@ pub fn import_legacy_library(
                     value
                 }
             });
+        let requires_wine = executable
+            .as_deref()
+            .and_then(|relative| super::paths::safe_executable(&path, relative))
+            .is_some_and(|path| crate::services::platform::requires_wine(&path));
         let item = LibraryMod {
             id,
             name: name.into(),
@@ -825,7 +829,7 @@ pub fn import_legacy_library(
             engine_instance_id: chosen_engine.clone(),
             engine_instance_ids: associated_engines.clone(),
             injection_paths: std::collections::HashMap::new(),
-            requires_wine: false,
+            requires_wine,
             missing: !path.is_dir(),
             running: false,
             metadata: metadata.clone(),

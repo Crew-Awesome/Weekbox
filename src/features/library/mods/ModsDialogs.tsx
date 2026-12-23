@@ -1,6 +1,7 @@
 import type { CarouselCardItem } from "core/types/carousel";
 import type { LibraryCollection } from "core/native/library/libraryService";
 import gamebananaServiceIcon from "assets/icons/services/gamebanana.webp";
+import { UiIcon } from "components/atoms/UiIcon";
 
 export function ModDetailsModal({
   item,
@@ -41,13 +42,7 @@ export function ModDetailsModal({
             className="rounded-[0.375rem] border-0 bg-transparent px-[0.5rem] py-[0.25rem] text-[1.25rem] text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
             onClick={onClose}
           >
-            <svg
-              viewBox="0 0 16 16"
-              className="mx-auto h-4 w-4 fill-none stroke-current"
-              aria-hidden="true"
-            >
-              <path d="m4 4 8 8M12 4l-8 8" strokeWidth="1.5" />
-            </svg>
+            <UiIcon name="close" className="mx-auto h-4 w-4" />
           </button>
         </div>
       </section>
@@ -175,13 +170,7 @@ export function ModImportSourceDialog({
             onClick={onLocal}
             className="flex min-h-[6rem] flex-col items-center justify-center gap-[0.625rem] rounded-[0.5rem] border-0 bg-[var(--wb-bg-control)] p-[1.25rem] text-[0.875rem] text-[var(--wb-text-primary)] transition-colors hover:bg-[var(--wb-bg-control-hover)] hover:text-[var(--wb-accent)]"
           >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-[2rem] w-[2rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.6px]"
-              aria-hidden="true"
-            >
-              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
-            </svg>
+            <UiIcon name="folder" className="h-[2rem] w-[2rem]" />
             Local mod
           </button>
         </div>

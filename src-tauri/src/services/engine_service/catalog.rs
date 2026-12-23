@@ -212,6 +212,12 @@ async fn fetch_releases(
                 has_more: false,
             });
         }
+        if cfg!(target_arch = "aarch64") {
+            return Ok(EngineReleasePage {
+                items: Vec::new(),
+                has_more: false,
+            });
+        }
         if cfg!(target_os = "linux") && !cfg!(target_arch = "x86_64") {
             return Ok(EngineReleasePage {
                 items: Vec::new(),
@@ -435,7 +441,7 @@ fn architecture_matches(name: &str) -> bool {
     if cfg!(target_arch = "x86_64") {
         !arm64 && !x86
     } else if cfg!(target_arch = "aarch64") {
-        !x64 && !x86
+        arm64 || (cfg!(target_os = "macos") && name.contains("universal") && !x64 && !x86)
     } else {
         false
     }

@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { isTauri } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { windowService } from "core/native/window/windowService";
+import { UiIcon } from "components/atoms/UiIcon";
 import type { CSSProperties } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
@@ -186,7 +190,7 @@ export function SettingsDialog({
             className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
             onClick={onClose}
           >
-            ×
+            <UiIcon name="close" className="h-[0.75rem] w-[0.75rem]" />
           </button>
         </header>
 
@@ -256,6 +260,29 @@ export function SettingsDialog({
             )}
           </main>
         </div>
+
+        <footer className="mt-[1rem] flex items-center justify-end gap-[1rem] border-t border-[var(--wb-border-subtle)] pt-[0.75rem] text-[0.8125rem]">
+          <a
+            href="https://github.com/Crew-Awesome/Weekbox/issues"
+            target="_blank"
+            rel="noreferrer"
+            onClick={(event) => {
+              if (!isTauri()) return;
+              event.preventDefault();
+              void openUrl(event.currentTarget.href).catch(() => undefined);
+            }}
+            className="text-[var(--wb-text-muted)] hover:text-[var(--wb-accent)]"
+          >
+            Give feedback
+          </a>
+          <button
+            type="button"
+            onClick={() => void windowService.runAction("close")}
+            className="border-0 bg-transparent p-0 text-[var(--wb-text-muted)] hover:text-[var(--wb-danger)]"
+          >
+            Exit WeekBox
+          </button>
+        </footer>
 
         {importOpen && (
           <ImportLibraryDialog

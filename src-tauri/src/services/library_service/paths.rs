@@ -237,7 +237,7 @@ pub(super) fn mod_executable_in_folder(root: &Path) -> Option<String> {
                 .extension()
                 .is_some_and(|extension| extension.eq_ignore_ascii_case("app"))
         {
-            if let Some(executable) = mac_app_executable(root, &path) {
+            if let Some(executable) = mac_app_executable(&path) {
                 candidates.push(executable);
             }
         } else if entry.file_type().ok()?.is_file() && is_runnable_mod_file(&path) {
@@ -254,14 +254,34 @@ pub(super) fn mod_executable_in_folder(root: &Path) -> Option<String> {
         .map(|value| value.to_string_lossy().replace('\\', "/"))
 }
 
-fn mac_app_executable(root: &Path, bundle: &Path) -> Option<PathBuf> {
+fn mac_app_executable(bundle: &Path) -> Option<PathBuf> {
     let macos_dir = bundle.join("Contents").join("MacOS");
+    let info_plist = bundle.join("Contents").join("Info.plist");
+    let configured_executable = std::process::Command::new("/usr/libexec/PlistBuddy")
+        .args(["-c", "Print :CFBundleExecutable"])
+        .arg(info_plist)
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .and_then(|output| String::from_utf8(output.stdout).ok())
+        .map(|value| value.trim().to_string())
+        .filter(|value| {
+            !value.is_empty()
+                && Path::new(value)
+                    .components()
+                    .all(|component| matches!(component, std::path::Component::Normal(_)))
+        });
+    if let Some(name) = configured_executable {
+        let path = macos_dir.join(name);
+        if path.is_file() && crate::services::platform::is_supported_executable(&path) {
+            return Some(path);
+        }
+    }
     fs::read_dir(macos_dir)
         .ok()?
         .flatten()
         .map(|entry| entry.path())
         .find(|path| path.is_file() && crate::services::platform::is_supported_executable(path))
-        .and_then(|path| path.strip_prefix(root).ok().map(Path::to_path_buf))
 }
 
 #[cfg(windows)]
@@ -269,6 +289,7 @@ fn is_runnable_mod_file(path: &Path) -> bool {
     path.extension()
         .and_then(|value| value.to_str())
         .is_some_and(|value| value.eq_ignore_ascii_case("exe"))
+        && crate::services::platform::is_supported_executable(path)
 }
 
 #[cfg(unix)]

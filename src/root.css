@@ -399,14 +399,6 @@
   margin-inline: auto;
 }
 
-.wb-reading-content {
-  font-family: var(--wb-font-secondary);
-  font-size: clamp(16px, 1rem, 17px);
-  font-weight: 400;
-  line-height: 1.7;
-  max-width: 75ch;
-}
-
 .wb-news-prose > :first-child {
   margin-top: 0;
 }

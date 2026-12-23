@@ -1,3 +1,5 @@
+import { UiIcon } from "components/atoms/UiIcon";
+
 interface ModImportChoiceModalProps {
   onImportFolder: () => void;
   onImportArchive: () => void;
@@ -34,7 +36,7 @@ export function ModImportChoiceModal({
             onClick={onClose}
             className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] border-0 bg-transparent text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
           >
-            ×
+            <UiIcon name="close" className="h-[0.75rem] w-[0.75rem]" />
           </button>
         </header>
         <div className="grid grid-cols-2 gap-[0.75rem]">
@@ -46,13 +48,7 @@ export function ModImportChoiceModal({
             }}
             className="flex flex-col items-center justify-center gap-[0.625rem] rounded-[0.5rem] border-0 bg-[var(--wb-bg-control)] p-[1.25rem] text-[var(--wb-text-primary)] transition-colors hover:bg-[var(--wb-bg-control-hover)] hover:text-[var(--wb-accent)] cursor-pointer"
           >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-[2rem] w-[2rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.6px]"
-              aria-hidden="true"
-            >
-              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
-            </svg>
+            <UiIcon name="folder" className="h-[2rem] w-[2rem]" />
             <span className="text-[0.875rem]">Import Folder</span>
           </button>
           <button

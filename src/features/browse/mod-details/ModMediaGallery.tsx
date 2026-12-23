@@ -12,6 +12,7 @@ interface ModMediaGalleryProps {
   modName: string;
   gallery: GalleryItem[];
   preserveAspectRatio?: boolean;
+  loadVideo?: (url: string) => Promise<string>;
 }
 
 export function ModMediaGallery({
@@ -19,11 +20,15 @@ export function ModMediaGallery({
   modName,
   gallery,
   preserveAspectRatio = false,
+  loadVideo,
 }: ModMediaGalleryProps) {
   const [virtualIndex, setVirtualIndex] = useState(0);
   const [galleryPaused, setGalleryPaused] = useState(false);
   const [videoPlaybackStarted, setVideoPlaybackStarted] = useState(false);
   const [rotationVersion, setRotationVersion] = useState(0);
+  const [cachedVideoUrl, setCachedVideoUrl] = useState<string | null>(null);
+  const [videoLoading, setVideoLoading] = useState(false);
+  const [videoError, setVideoError] = useState(false);
   const galleryStripRef = useRef<HTMLDivElement | null>(null);
   const thumbnailRefs = useRef(new Map<string, HTMLButtonElement>());
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
@@ -42,6 +47,11 @@ export function ModMediaGallery({
   const selectedMediaKey = selectedMedia
     ? `${selectedMedia.kind}:${selectedMedia.url}`
     : null;
+  useEffect(() => {
+    setCachedVideoUrl(null);
+    setVideoLoading(false);
+    setVideoError(false);
+  }, [selectedMediaKey]);
   const youtubeId =
     selectedMedia?.kind === "video"
       ? youtubeVideoId(selectedMedia.url)
@@ -170,6 +180,46 @@ export function ModMediaGallery({
                 allowFullScreen
                 onLoad={() => setVideoPlaybackStarted(true)}
               />
+            ) : selectedMedia.kind === "video" &&
+              directVideo &&
+              loadVideo &&
+              !cachedVideoUrl ? (
+              <div
+                className="relative grid w-full place-items-center bg-black"
+                style={{
+                  aspectRatio:
+                    selectedMedia.width && selectedMedia.height
+                      ? `${selectedMedia.width} / ${selectedMedia.height}`
+                      : "16 / 9",
+                }}
+              >
+                {selectedMedia.thumbnailUrl && (
+                  <img
+                    src={selectedMedia.thumbnailUrl}
+                    alt=""
+                    className="absolute inset-0 h-full w-full object-contain"
+                  />
+                )}
+                <button
+                  type="button"
+                  data-cursor="pointer"
+                  disabled={videoLoading}
+                  onClick={() => {
+                    setVideoLoading(true);
+                    void loadVideo(selectedMedia.url)
+                      .then(setCachedVideoUrl)
+                      .catch(() => setVideoError(true))
+                      .finally(() => setVideoLoading(false));
+                  }}
+                  className="relative z-10 rounded-[0.375rem] bg-black/70 px-[1rem] py-[0.625rem] text-white disabled:opacity-60 cursor-pointer"
+                >
+                  {videoLoading
+                    ? "Loading video…"
+                    : videoError
+                      ? "Retry video"
+                      : "Play video"}
+                </button>
+              </div>
             ) : selectedMedia.kind === "video" && directVideo ? (
               <video
                 poster={selectedMedia.thumbnailUrl}
@@ -178,7 +228,7 @@ export function ModMediaGallery({
                 muted={selectedMedia.loop}
                 loop={selectedMedia.loop}
                 playsInline
-                preload="metadata"
+                preload={loadVideo ? "none" : "metadata"}
                 onPlay={() => setVideoPlaybackStarted(true)}
                 style={{
                   aspectRatio:
@@ -190,13 +240,13 @@ export function ModMediaGallery({
                 }}
                 className={
                   preserveAspectRatio
-                    ? "block h-auto max-h-[70vh] w-full bg-transparent object-contain"
+                    ? "block h-auto w-full bg-transparent object-contain"
                     : "h-full w-full bg-black object-contain"
                 }
               >
                 <source
-                  src={selectedMedia.url}
-                  type={selectedMedia.mimeType ?? "video/mp4"}
+                  src={cachedVideoUrl ?? selectedMedia.url}
+                  type={selectedMedia.mimeType}
                 />
               </video>
             ) : selectedMedia.kind === "video" && embedUrl ? (
@@ -222,7 +272,7 @@ export function ModMediaGallery({
                 }}
                 className={
                   preserveAspectRatio
-                    ? "block h-auto max-h-[70vh] w-full object-contain"
+                    ? "block h-auto w-full object-contain"
                     : "block h-full w-full object-contain"
                 }
               />

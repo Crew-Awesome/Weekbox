@@ -8,6 +8,7 @@ import type {
 } from "core/types/navigation";
 import type { Character } from "features/theme/useCharacterTheme";
 import { SidebarNavGroup } from "components/molecules/SidebarNavGroup";
+import { UiIcon } from "components/atoms/UiIcon";
 
 interface MobileSidebarProps {
   open: boolean;
@@ -113,13 +114,7 @@ export function MobileSidebar({
             onClick={onClose}
             className="grid flex-none w-[2rem] h-[2rem] place-items-center rounded-[0.375rem] border-0 bg-transparent text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)] hover:bg-[var(--wb-bg-control)] cursor-pointer transition-colors duration-150"
           >
-            <svg
-              className="block w-[1rem] h-[1rem] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.8px]"
-              viewBox="0 0 16 16"
-              aria-hidden="true"
-            >
-              <path d="m3 3 10 10M13 3 3 13" />
-            </svg>
+            <UiIcon name="close" className="h-[1rem] w-[1rem]" />
           </button>
         </div>
 

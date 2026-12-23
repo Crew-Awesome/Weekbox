@@ -104,6 +104,7 @@ pub fn run() {
             commands::events::get_public_events,
             commands::events::get_public_event_mods,
             commands::news::fetch_news_html,
+            commands::news::cache_twitter_media,
             commands::gamebanana::get_featured_mods,
             commands::gamebanana::get_popular_jams,
             commands::gamebanana::get_popular_jams_page,

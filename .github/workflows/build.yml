@@ -35,7 +35,6 @@ jobs:
       - name: Generate app icons
         run: |
           npx tauri icon src/assets/icons/weekbox-logo.png
-          Copy-Item "src\assets\icons\launcher-icon.ico" "src-tauri\icons\icon.ico" -Force
 
       - run: npx tauri build --bundles nsis
 

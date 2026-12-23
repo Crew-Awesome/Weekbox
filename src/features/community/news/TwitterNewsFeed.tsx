@@ -1,8 +1,10 @@
 ﻿import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
-import { isTauri } from "@tauri-apps/api/core";
-import { openUrl } from "@tauri-apps/plugin-opener";
-import type { GalleryItem } from "features/browse/mod-details/modDetailsUtils";
+import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
+import {
+  openExternalLink,
+  type GalleryItem,
+} from "features/browse/mod-details/modDetailsUtils";
 import { ModMediaGallery } from "features/browse/mod-details/ModMediaGallery";
 import {
   APPROVED_TWITTER_ACCOUNTS,
@@ -15,12 +17,6 @@ import {
   NewsSourceTabs,
   type NewsSource,
 } from "features/community/news/NewsSourceTabs";
-
-function openExternal(event: React.MouseEvent<HTMLAnchorElement>, url: string) {
-  if (!isTauri()) return;
-  event.preventDefault();
-  void openUrl(url).catch(() => undefined);
-}
 
 function linkedText(text: string) {
   const tokens = text.split(/(https?:\/\/[^\s]+)/g);
@@ -43,7 +39,7 @@ function linkedText(text: string) {
           target="_blank"
           rel="noopener noreferrer"
           data-cursor="pointer"
-          onClick={(event) => openExternal(event, url)}
+          onClick={(event) => openExternalLink(event, url)}
           className="text-[var(--wb-accent)] underline decoration-[var(--wb-accent-muted)] underline-offset-2 hover:decoration-[var(--wb-accent)]"
         >
           {url}
@@ -127,6 +123,11 @@ function TwitterMedia({ post }: { post: TwitterNewsPost }) {
         modName={post.displayName}
         gallery={gallery}
         preserveAspectRatio
+        loadVideo={async (url) => {
+          if (!isTauri()) return url;
+          const path = await invoke<string>("cache_twitter_media", { url });
+          return convertFileSrc(path);
+        }}
       />
     </div>
   );
@@ -182,7 +183,7 @@ function TweetCard({ post }: { post: TwitterNewsPost }) {
           target="_blank"
           rel="noopener noreferrer"
           data-cursor="pointer"
-          onClick={(event) => openExternal(event, post.url)}
+          onClick={(event) => openExternalLink(event, post.url)}
           className="inline-flex items-center gap-[0.375rem] font-[family-name:var(--wb-font-secondary)] text-[0.75rem] text-[var(--wb-text-muted)] hover:text-[var(--wb-accent)]"
         >
           <ExternalLink

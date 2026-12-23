@@ -5,7 +5,6 @@ const CACHE_PREFIX = "weekbox:official-blog:";
 const MAX_CACHED_ARTICLES = 7;
 const THUMBNAIL_CACHE_PREFIX = `${CACHE_PREFIX}thumbnail:`;
 const BLOG_STALE_AFTER_MS = 30 * 60 * 1000;
-const THUMBNAIL_STALE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 
 const documentRequests = new Map<string, Promise<string>>();
 
@@ -63,7 +62,10 @@ export function readCachedBlogDocument(url: string): CachedBlogDocument | null {
     const value = localStorage.getItem(cacheKey(url));
     if (!value) return null;
     const parsed = JSON.parse(value) as CachedBlogDocument;
-    return typeof parsed.html === "string" ? parsed : null;
+    return typeof parsed.html === "string" &&
+      validBlogDocument(parsed.html, url)
+      ? parsed
+      : null;
   } catch {
     return null;
   }
@@ -71,34 +73,80 @@ export function readCachedBlogDocument(url: string): CachedBlogDocument | null {
 
 function saveCachedBlogDocument(url: string, value: CachedBlogDocument): void {
   try {
-    localStorage.setItem(cacheKey(url), JSON.stringify(value));
-    if (url === NEWS_BLOG_URL) return;
-
-    const articleEntries: Array<{ key: string; updatedAt: number }> = [];
-    for (let index = 0; index < localStorage.length; index += 1) {
-      const key = localStorage.key(index);
-      if (
-        !key?.startsWith(CACHE_PREFIX) ||
-        key.startsWith(THUMBNAIL_CACHE_PREFIX) ||
-        key === cacheKey(NEWS_BLOG_URL)
-      )
-        continue;
-      try {
-        const entry = JSON.parse(
-          localStorage.getItem(key) ?? "null",
-        ) as CachedBlogDocument | null;
-        if (entry && typeof entry.html === "string") {
-          articleEntries.push({ key, updatedAt: entry.updatedAt ?? 0 });
+    if (!validBlogDocument(value.html, url)) return;
+    const targetKey = cacheKey(url);
+    if (url !== NEWS_BLOG_URL) {
+      const articleEntries: Array<{ key: string; updatedAt: number }> = [];
+      for (let index = 0; index < localStorage.length; index += 1) {
+        const key = localStorage.key(index);
+        if (
+          !key?.startsWith(CACHE_PREFIX) ||
+          key.startsWith(THUMBNAIL_CACHE_PREFIX) ||
+          key === cacheKey(NEWS_BLOG_URL)
+        )
+          continue;
+        try {
+          const entry = JSON.parse(
+            localStorage.getItem(key) ?? "null",
+          ) as CachedBlogDocument | null;
+          if (entry && typeof entry.html === "string") {
+            articleEntries.push({ key, updatedAt: entry.updatedAt ?? 0 });
+          }
+        } catch {
+          localStorage.removeItem(key);
         }
-      } catch {
-        localStorage.removeItem(key);
+      }
+      articleEntries.sort((a, b) => a.updatedAt - b.updatedAt);
+      while (articleEntries.length >= MAX_CACHED_ARTICLES) {
+        const oldest = articleEntries.shift();
+        if (oldest && oldest.key !== targetKey)
+          localStorage.removeItem(oldest.key);
+        if (oldest?.key === targetKey) break;
       }
     }
-    articleEntries.sort((a, b) => b.updatedAt - a.updatedAt);
-    articleEntries.slice(MAX_CACHED_ARTICLES).forEach(({ key }) => {
-      localStorage.removeItem(key);
-    });
+    const serialized = JSON.stringify(value);
+    while (true) {
+      try {
+        localStorage.setItem(targetKey, serialized);
+        return;
+      } catch {
+        const candidates: Array<{ key: string; updatedAt: number }> = [];
+        for (let index = 0; index < localStorage.length; index += 1) {
+          const key = localStorage.key(index);
+          if (
+            !key?.startsWith(CACHE_PREFIX) ||
+            key === targetKey ||
+            key.startsWith(THUMBNAIL_CACHE_PREFIX)
+          )
+            continue;
+          try {
+            const entry = JSON.parse(
+              localStorage.getItem(key) ?? "null",
+            ) as CachedBlogDocument | null;
+            if (entry && typeof entry.html === "string")
+              candidates.push({ key, updatedAt: entry.updatedAt ?? 0 });
+          } catch {
+            localStorage.removeItem(key);
+          }
+        }
+        candidates.sort((a, b) => a.updatedAt - b.updatedAt);
+        const oldest = candidates[0];
+        if (!oldest) return;
+        localStorage.removeItem(oldest.key);
+      }
+    }
   } catch {}
+}
+
+function validBlogDocument(html: string, url: string): boolean {
+  if (!html.trim()) return false;
+  try {
+    if (url === NEWS_BLOG_URL) return parseBlogListing(html).length > 0;
+    parseBlogArticle(html, url);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function requestBlogDocument(
@@ -158,6 +206,9 @@ async function fetchAndCacheBlogDocument(url: string): Promise<string> {
   }
   if (typeof response.html !== "string") {
     throw new Error("The official blog returned an empty response.");
+  }
+  if (!validBlogDocument(response.html, url)) {
+    throw new Error("The official blog returned an invalid or empty page.");
   }
   saveCachedBlogDocument(url, {
     html: response.html,
@@ -255,6 +306,19 @@ export interface ParsedBlogArticle extends BlogArticleSummary {
   contentHtml: string;
 }
 
+function safeArticleMediaUrl(
+  value: string | null,
+  baseUrl: string,
+): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value, baseUrl);
+    return url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function parseBlogArticle(
   html: string,
   requestedUrl: string,
@@ -299,114 +363,6 @@ export function parseBlogArticle(
   };
 }
 
-function safeArticleMediaUrl(
-  value: string | null,
-  baseUrl: string,
-): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value, baseUrl);
-    return url.protocol === "https:" ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
-function youtubeThumbnailUrl(value: string, baseUrl: string): string | null {
-  try {
-    const url = new URL(value, baseUrl);
-    let videoId: string | null = null;
-    const parts = url.pathname.split("/").filter(Boolean);
-    if (url.hostname === "youtu.be") {
-      videoId = parts[0] ?? null;
-    } else if (
-      [
-        "youtube.com",
-        "www.youtube.com",
-        "m.youtube.com",
-        "youtube-nocookie.com",
-        "www.youtube-nocookie.com",
-      ].includes(url.hostname)
-    ) {
-      videoId =
-        url.searchParams.get("v") ??
-        (parts[0] === "embed" || parts[0] === "shorts" ? parts[1] : null);
-    }
-    if (!videoId || !/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return null;
-    return `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`;
-  } catch {
-    return null;
-  }
-}
-
-function mediaSourceCandidates(media: Element, articleUrl: string): string[] {
-  const candidates: string[] = [];
-  const add = (value: string | null) => {
-    const url = safeArticleMediaUrl(value, articleUrl);
-    if (url && !candidates.includes(url)) candidates.push(url);
-  };
-
-  if (media.tagName === "IMG") {
-    for (const attribute of [
-      "src",
-      "data-src",
-      "data-original",
-      "data-lazy-src",
-    ]) {
-      add(media.getAttribute(attribute));
-    }
-    const srcset =
-      media.getAttribute("srcset") ?? media.getAttribute("data-srcset");
-    if (srcset) {
-      for (const candidate of srcset.split(",")) {
-        add(candidate.trim().split(/\s+/)[0] ?? null);
-      }
-    }
-  } else if (media.tagName === "VIDEO") {
-    add(media.getAttribute("poster"));
-  } else if (media.tagName === "IFRAME") {
-    add(youtubeThumbnailUrl(media.getAttribute("src") ?? "", articleUrl));
-  }
-  return candidates;
-}
-
-export function extractArticleThumbnails(
-  html: string,
-  articleUrl: string,
-): string[] {
-  const document = new DOMParser().parseFromString(html, "text/html");
-  const article = document.querySelector("article");
-  if (!article) return [];
-  const candidates: string[] = [];
-  for (const media of article.querySelectorAll("img, video, iframe")) {
-    if (media.closest(".toc")) continue;
-    if (media.tagName === "IMG") {
-      const width = Number(media.getAttribute("width"));
-      const height = Number(media.getAttribute("height"));
-      if (width > 0 && height > 0 && (width < 96 || height < 54)) continue;
-      const sources = mediaSourceCandidates(media, articleUrl).filter(
-        (source) => {
-          const fileName = new URL(source).pathname
-            .split("/")
-            .pop()
-            ?.toLowerCase();
-          return (
-            !fileName?.startsWith("avatar") && !fileName?.startsWith("favicon")
-          );
-        },
-      );
-      for (const source of sources) {
-        if (!candidates.includes(source)) candidates.push(source);
-      }
-      continue;
-    }
-    for (const source of mediaSourceCandidates(media, articleUrl)) {
-      if (!candidates.includes(source)) candidates.push(source);
-    }
-  }
-  return candidates;
-}
-
 export function readCachedBlogThumbnail(
   articleUrl: string,
 ): CachedBlogThumbnail | null {
@@ -428,40 +384,4 @@ export function readCachedBlogThumbnail(
   } catch {
     return null;
   }
-}
-
-function saveCachedBlogThumbnail(
-  articleUrl: string,
-  thumbnail: CachedBlogThumbnail,
-): void {
-  try {
-    localStorage.setItem(
-      thumbnailCacheKey(articleUrl),
-      JSON.stringify(thumbnail),
-    );
-  } catch {}
-}
-
-export async function getBlogArticleThumbnails(
-  articleUrl: string,
-): Promise<string[]> {
-  const cachedThumbnail = readCachedBlogThumbnail(articleUrl);
-  if (
-    cachedThumbnail &&
-    Date.now() - cachedThumbnail.updatedAt < THUMBNAIL_STALE_AFTER_MS
-  ) {
-    return (
-      cachedThumbnail.urls ?? (cachedThumbnail.url ? [cachedThumbnail.url] : [])
-    );
-  }
-
-  const cachedDocument = readCachedBlogDocument(articleUrl);
-  const html = cachedDocument?.html ?? (await refreshBlogDocument(articleUrl));
-  const urls = extractArticleThumbnails(html, articleUrl);
-  saveCachedBlogThumbnail(articleUrl, {
-    url: urls[0] ?? null,
-    urls,
-    updatedAt: Date.now(),
-  });
-  return urls;
 }

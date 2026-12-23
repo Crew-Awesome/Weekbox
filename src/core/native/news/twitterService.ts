@@ -42,6 +42,7 @@ export interface TwitterNewsPost {
 interface TwitterNewsCache {
   posts: TwitterNewsPost[];
   cursors: Partial<Record<ApprovedHandle, string>>;
+  updatedAtByHandle: Partial<Record<ApprovedHandle, number>>;
   updatedAt: number;
 }
 
@@ -56,6 +57,20 @@ export interface TwitterNewsRefreshResult {
   cache: TwitterNewsCache;
   unavailableAccounts: ApprovedHandle[];
   errors: string[];
+}
+
+const retryState = new Map<
+  ApprovedHandle,
+  { failures: number; retryAt: number }
+>();
+
+class TwitterApiError extends Error {
+  constructor(
+    message: string,
+    readonly retryable: boolean,
+  ) {
+    super(message);
+  }
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -99,7 +114,11 @@ function safeMp4Url(value: unknown): string | null {
   const url = safeHttpsUrl(value);
   if (!url) return null;
   try {
-    return /\.mp4$/i.test(new URL(url).pathname) ? url : null;
+    const parsed = new URL(url);
+    return parsed.hostname === "video.twimg.com" &&
+      /\.mp4$/i.test(parsed.pathname)
+      ? url
+      : null;
   } catch {
     return null;
   }
@@ -155,7 +174,6 @@ function mediaFromStatus(status: Record<string, unknown>): TwitterNewsMedia[] {
         return detail ? { ...value, ...detail } : value;
       })
     : [...(Array.isArray(media.photos) ? media.photos : []), ...videos];
-  if (isRecord(media.external)) values.push(media.external);
   const output: TwitterNewsMedia[] = [];
   for (const item of values) {
     if (!isRecord(item)) continue;
@@ -170,14 +188,13 @@ function mediaFromStatus(status: Record<string, unknown>): TwitterNewsMedia[] {
     const url =
       kind === "video" || kind === "gif"
         ? compatibleVideoUrl(item)
-        : safeHttpsUrl(item.url);
+        : twitterPhotoUrl(item.url);
     if (!kind || !url) continue;
-    const thumbnailUrl = safeHttpsUrl(item.thumbnail_url);
     output.push({
       kind,
       url,
       mimeType: kind === "video" || kind === "gif" ? "video/mp4" : null,
-      thumbnailUrl,
+      thumbnailUrl: twitterPhotoUrl(item.thumbnail_url),
       width: typeof item.width === "number" ? item.width : 0,
       height: typeof item.height === "number" ? item.height : 0,
       altText: typeof item.altText === "string" ? item.altText : "",
@@ -186,57 +203,14 @@ function mediaFromStatus(status: Record<string, unknown>): TwitterNewsMedia[] {
   return output;
 }
 
-function cachedPostAsStatus(value: unknown): unknown {
-  if (
-    !isRecord(value) ||
-    value.type !== undefined ||
-    typeof value.handle !== "string"
-  ) {
-    return value;
+function twitterPhotoUrl(value: unknown): string | null {
+  const url = safeHttpsUrl(value);
+  if (!url) return null;
+  try {
+    return new URL(url).hostname === "pbs.twimg.com" ? url : null;
+  } catch {
+    return null;
   }
-  const media = Array.isArray(value.media)
-    ? value.media.flatMap((item) => {
-        if (!isRecord(item)) return [];
-        const type =
-          item.kind === "image"
-            ? "photo"
-            : item.kind === "video"
-              ? "video"
-              : item.kind === "gif"
-                ? "gif"
-                : null;
-        return type
-          ? [
-              {
-                type,
-                url: item.url,
-                mimeType: item.mimeType,
-                thumbnail_url: item.thumbnailUrl,
-                width: item.width,
-                height: item.height,
-                altText: item.altText,
-              },
-            ]
-          : [];
-      })
-    : [];
-  return {
-    type: "status",
-    id: value.id,
-    url: value.url,
-    text: value.text,
-    created_timestamp: value.createdTimestamp,
-    author: {
-      id: value.authorId,
-      screen_name: value.handle,
-      name: value.displayName,
-      avatar_url: value.avatarUrl,
-    },
-    replying_to: value.replying_to,
-    reposted_by: value.reposted_by,
-    quote: value.quote,
-    media: { all: media },
-  };
 }
 
 export function parseStandaloneTwitterPost(
@@ -301,14 +275,84 @@ export function parseStandaloneTwitterPost(
       typeof author.name === "string" && author.name.trim()
         ? author.name.trim()
         : account.label,
-    avatarUrl: safeHttpsUrl(author.avatar_url),
+    avatarUrl: twitterPhotoUrl(author.avatar_url),
     media: mediaFromStatus(value),
   };
 }
 
-function validatedPosts(values: unknown[]): TwitterNewsPost[] {
+function cachedPost(value: unknown): TwitterNewsPost | null {
+  if (!isRecord(value) || typeof value.handle !== "string") return null;
+  const account = APPROVED_TWITTER_ACCOUNTS.find(
+    (item) => item.handle === value.handle,
+  );
+  if (
+    !account ||
+    typeof value.id !== "string" ||
+    !/^\d+$/.test(value.id) ||
+    typeof value.text !== "string" ||
+    typeof value.createdTimestamp !== "number" ||
+    !Number.isFinite(value.createdTimestamp) ||
+    value.createdTimestamp <= 0 ||
+    value.authorId !== account.id ||
+    typeof value.displayName !== "string"
+  )
+    return null;
+  const url = safeHttpsUrl(value.url);
+  if (!url || !Array.isArray(value.media)) return null;
+  try {
+    const parsed = new URL(url);
+    if (
+      !["x.com", "www.x.com", "twitter.com", "www.twitter.com"].includes(
+        parsed.hostname,
+      ) ||
+      !new RegExp(`^/${account.handle}/status/${value.id}(?:/|$)`, "i").test(
+        parsed.pathname,
+      )
+    )
+      return null;
+  } catch {
+    return null;
+  }
+  const media = value.media.flatMap((item): TwitterNewsMedia[] => {
+    if (
+      !isRecord(item) ||
+      !["image", "video", "gif"].includes(String(item.kind))
+    )
+      return [];
+    const kind = item.kind as TwitterNewsMedia["kind"];
+    const source =
+      kind === "image" ? twitterPhotoUrl(item.url) : safeMp4Url(item.url);
+    if (!source) return [];
+    return [
+      {
+        kind,
+        url: source,
+        mimeType: kind === "image" ? null : "video/mp4",
+        thumbnailUrl: twitterPhotoUrl(item.thumbnailUrl),
+        width: typeof item.width === "number" ? item.width : 0,
+        height: typeof item.height === "number" ? item.height : 0,
+        altText: typeof item.altText === "string" ? item.altText : "",
+      },
+    ];
+  });
+  return {
+    id: value.id,
+    url,
+    text: value.text,
+    createdTimestamp: value.createdTimestamp,
+    authorId: account.id,
+    handle: account.handle,
+    displayName: value.displayName,
+    avatarUrl: twitterPhotoUrl(value.avatarUrl),
+    media,
+  };
+}
+
+function validatedPosts(values: unknown[], cached = false): TwitterNewsPost[] {
   const posts = values
-    .map((value) => parseStandaloneTwitterPost(cachedPostAsStatus(value)))
+    .map((value) =>
+      cached ? cachedPost(value) : parseStandaloneTwitterPost(value),
+    )
     .filter((post): post is TwitterNewsPost => post !== null);
   return [...new Map(posts.map((post) => [post.id, post])).values()].sort(
     (a, b) => b.createdTimestamp - a.createdTimestamp,
@@ -317,7 +361,7 @@ function validatedPosts(values: unknown[]): TwitterNewsPost[] {
 
 function readCacheValue(value: unknown): TwitterNewsCache | null {
   if (!isRecord(value) || !Array.isArray(value.posts)) return null;
-  const posts = validatedPosts(value.posts);
+  const posts = validatedPosts(value.posts, true);
   const cursors: TwitterNewsCache["cursors"] = {};
   if (isRecord(value.cursors)) {
     for (const account of APPROVED_TWITTER_ACCOUNTS) {
@@ -332,7 +376,20 @@ function readCacheValue(value: unknown): TwitterNewsCache | null {
     }
   }
   const updatedAt = typeof value.updatedAt === "number" ? value.updatedAt : 0;
-  return { posts, cursors, updatedAt };
+  const updatedAtByHandle: TwitterNewsCache["updatedAtByHandle"] = {};
+  if (isRecord(value.updatedAtByHandle)) {
+    for (const account of APPROVED_TWITTER_ACCOUNTS) {
+      const timestamp = value.updatedAtByHandle[account.handle];
+      if (
+        typeof timestamp === "number" &&
+        Number.isFinite(timestamp) &&
+        timestamp > 0
+      ) {
+        updatedAtByHandle[account.handle] = timestamp;
+      }
+    }
+  }
+  return { posts, cursors, updatedAtByHandle, updatedAt };
 }
 
 export function readCachedTwitterNews(): TwitterNewsCache | null {
@@ -353,8 +410,13 @@ function writeCache(cache: TwitterNewsCache): void {
 export function isTwitterNewsStale(cache: TwitterNewsCache | null): boolean {
   return (
     !cache ||
-    !Number.isFinite(cache.updatedAt) ||
-    Date.now() - cache.updatedAt >= TWITTER_NEWS_STALE_AFTER_MS
+    APPROVED_TWITTER_ACCOUNTS.some((account) => {
+      const updatedAt = cache.updatedAtByHandle[account.handle] ?? 0;
+      return (
+        !Number.isFinite(updatedAt) ||
+        Date.now() - updatedAt >= TWITTER_NEWS_STALE_AFTER_MS
+      );
+    })
   );
 }
 
@@ -367,7 +429,13 @@ async function readJsonResponse(response: Response): Promise<unknown> {
         message = errorPayload.message;
       }
     } catch {}
-    throw new Error(`FxTwitter HTTP error (${response.status}): ${message}`);
+    throw new TwitterApiError(
+      `FxTwitter HTTP error (${response.status}): ${message}`,
+      response.status === 408 ||
+        response.status === 425 ||
+        response.status === 429 ||
+        response.status >= 500,
+    );
   }
   let payload: unknown;
   try {
@@ -382,7 +450,13 @@ async function readJsonResponse(response: Response): Promise<unknown> {
   ) {
     const message =
       typeof payload.message === "string" ? payload.message : "API error";
-    throw new Error(`FxTwitter JSON API error (${payload.code}): ${message}`);
+    throw new TwitterApiError(
+      `FxTwitter JSON API error (${payload.code}): ${message}`,
+      payload.code === 408 ||
+        payload.code === 425 ||
+        payload.code === 429 ||
+        payload.code >= 500,
+    );
   }
   return payload;
 }
@@ -393,63 +467,96 @@ async function fetchTimeline(
   cursor: string | null = null,
 ): Promise<TimelinePage> {
   const { handle } = account;
-  const query = new URLSearchParams({ count: "30" });
-  query.set("with_replies", "1");
-  if (since !== null && cursor === null) query.set("since", String(since));
-  if (cursor) query.set("cursor", cursor);
-  try {
-    const response = await fetch(
-      `${API_ROOT}/profile/${encodeURIComponent(`id:${account.id}`)}/statuses?${query}`,
-      {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(12000),
-      },
-    );
-    if (response.status === 204) {
-      return { handle, posts: [], cursorBottom: null, error: null };
-    }
-    const payload = await readJsonResponse(response);
-    if (!isRecord(payload) || !Array.isArray(payload.results)) {
-      throw new Error("FxTwitter returned an unexpected timeline response.");
-    }
-    if (typeof payload.code === "number" && payload.code !== 200) {
-      throw new Error(`FxTwitter JSON API error (${payload.code}).`);
-    }
-    const cursorValue = isRecord(payload.cursor) ? payload.cursor.bottom : null;
-    const cursorBottom =
-      typeof cursorValue === "string" &&
-      cursorValue.trim() &&
-      cursorValue.length <= 2048
-        ? cursorValue.trim()
-        : null;
-    return {
-      handle,
-      posts: validatedPosts(payload.results),
-      cursorBottom,
-      error: null,
-    };
-  } catch (error) {
+  const retry = retryState.get(handle);
+  if (retry && Date.now() < retry.retryAt) {
     return {
       handle,
       posts: [],
       cursorBottom: null,
-      error:
-        error instanceof Error ? error.message : "Timeline request failed.",
+      error: `retry available in ${Math.ceil((retry.retryAt - Date.now()) / 1000)}s`,
     };
   }
+  const query = new URLSearchParams({ count: "30" });
+  query.set("with_replies", "1");
+  if (since !== null && cursor === null) query.set("since", String(since));
+  if (cursor) query.set("cursor", cursor);
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt += 1)
+    try {
+      const response = await fetch(
+        `${API_ROOT}/profile/${encodeURIComponent(`id:${account.id}`)}/statuses?${query}`,
+        {
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(12000),
+        },
+      );
+      if (response.status === 204) {
+        retryState.delete(handle);
+        return { handle, posts: [], cursorBottom: null, error: null };
+      }
+      const payload = await readJsonResponse(response);
+      if (!isRecord(payload) || !Array.isArray(payload.results)) {
+        throw new Error("FxTwitter returned an unexpected timeline response.");
+      }
+      if (typeof payload.code === "number" && payload.code !== 200) {
+        throw new Error(`FxTwitter JSON API error (${payload.code}).`);
+      }
+      const cursorValue = isRecord(payload.cursor)
+        ? payload.cursor.bottom
+        : null;
+      const cursorBottom =
+        typeof cursorValue === "string" &&
+        cursorValue.trim() &&
+        cursorValue.length <= 2048
+          ? cursorValue.trim()
+          : null;
+      retryState.delete(handle);
+      return {
+        handle,
+        posts: validatedPosts(payload.results),
+        cursorBottom,
+        error: null,
+      };
+    } catch (error) {
+      lastError = error;
+      if (
+        attempt < 2 &&
+        (!(error instanceof TwitterApiError) || error.retryable)
+      )
+        await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
+      else break;
+    }
+  const failures = (retryState.get(handle)?.failures ?? 0) + 1;
+  const retryAt =
+    Date.now() + Math.min(15 * 60_000, 15_000 * 2 ** Math.min(failures - 1, 6));
+  retryState.set(handle, { failures, retryAt });
+  return {
+    handle,
+    posts: [],
+    cursorBottom: null,
+    error:
+      lastError instanceof Error
+        ? lastError.message
+        : "Timeline request failed.",
+  };
 }
 
 function mergePosts(...groups: TwitterNewsPost[][]): TwitterNewsPost[] {
-  return [...new Map(groups.flat().map((post) => [post.id, post])).values()]
-    .sort((a, b) => b.createdTimestamp - a.createdTimestamp)
-    .slice(0, 240);
+  return [
+    ...new Map(groups.flat().map((post) => [post.id, post])).values(),
+  ].sort((a, b) => b.createdTimestamp - a.createdTimestamp);
 }
 
 export async function refreshTwitterNews(
   cached: TwitterNewsCache | null,
   older = false,
 ): Promise<TwitterNewsRefreshResult> {
-  const base = cached ?? { posts: [], cursors: {}, updatedAt: 0 };
+  const base = cached ?? {
+    posts: [],
+    cursors: {},
+    updatedAtByHandle: {},
+    updatedAt: 0,
+  };
   const newestByHandle = new Map<ApprovedHandle, number>();
   for (const post of base.posts) {
     newestByHandle.set(
@@ -458,7 +565,9 @@ export async function refreshTwitterNews(
     );
   }
   const timelinePages = await Promise.all(
-    APPROVED_TWITTER_ACCOUNTS.map((account) =>
+    APPROVED_TWITTER_ACCOUNTS.filter(
+      (account) => !older || Boolean(base.cursors[account.handle]),
+    ).map((account) =>
       fetchTimeline(
         account,
         older
@@ -466,7 +575,7 @@ export async function refreshTwitterNews(
           : newestByHandle.has(account.handle)
             ? Math.max(0, (newestByHandle.get(account.handle) ?? 0) - 1)
             : null,
-        older ? (base.cursors[account.handle] ?? null) : null,
+        older ? (base.cursors[account.handle] ?? "") || null : null,
       ),
     ),
   );
@@ -478,9 +587,11 @@ export async function refreshTwitterNews(
   );
 
   const cursors = { ...base.cursors };
+  const updatedAtByHandle = { ...base.updatedAtByHandle };
   for (const page of timelinePages) {
     if (page.error) continue;
-    if (page.cursorBottom) {
+    if (!older) updatedAtByHandle[page.handle] = Date.now();
+    if (page.cursorBottom && (older || !cursors[page.handle])) {
       cursors[page.handle] = page.cursorBottom;
     } else if (older) {
       delete cursors[page.handle];
@@ -489,8 +600,19 @@ export async function refreshTwitterNews(
   const nextCache = readCacheValue({
     posts: mergePosts(base.posts, ...timelinePages.map((page) => page.posts)),
     cursors,
-    updatedAt: Date.now(),
-  }) ?? { posts: [], cursors: {}, updatedAt: Date.now() };
+    updatedAtByHandle,
+    updatedAt: Math.max(
+      0,
+      ...Object.values(updatedAtByHandle).filter(
+        (time): time is number => typeof time === "number",
+      ),
+    ),
+  }) ?? {
+    posts: base.posts,
+    cursors,
+    updatedAtByHandle,
+    updatedAt: base.updatedAt,
+  };
   writeCache(nextCache);
   return { cache: nextCache, unavailableAccounts: failedHandles, errors };
 }

@@ -10,7 +10,7 @@ use crate::models::library::{LibraryMod, ModInstallMetadata};
 
 use super::operations::{begin_path_operation, begin_resource_operation};
 use super::db::{connection, new_id, notify_library_changed, now};
-use super::paths::{ensure_library_available, has_reparse_ancestor, is_reparse_point, library_root, mod_executable_in_folder, path_is_within, path_key, relative_path, same_lexical_path};
+use super::paths::{ensure_library_available, has_reparse_ancestor, is_reparse_point, library_root, mod_executable_in_folder, path_is_within, path_key, relative_path, safe_executable, same_lexical_path};
 use super::engines::list_engine_instances;
 use super::storage::{copy_tree_into_reserved, verify_tree_copy};
 use super::links::{create_mod_link, inject_mod, injection_destination, mod_link_targets, recorded_injection_destination, remove_mod_link, validate_recorded_injection};
@@ -378,6 +378,10 @@ pub fn register_downloaded_mod(
     }
     let metadata_json = metadata_value.to_string();
     let is_executable = executable.is_some();
+    let requires_wine = executable
+        .as_deref()
+        .and_then(|relative| safe_executable(&path, relative))
+        .is_some_and(|path| crate::services::platform::requires_wine(&path));
     let item = LibraryMod {
         id: id.to_string(),
         name: name.into(),
@@ -401,7 +405,7 @@ pub fn register_downloaded_mod(
         engine_instance_id: None,
         engine_instance_ids: Vec::new(),
         injection_paths: std::collections::HashMap::new(),
-        requires_wine: false,
+        requires_wine,
         missing: false,
         running: false,
         metadata: serde_json::from_str(&metadata_json).unwrap_or(Value::Null),
@@ -485,6 +489,10 @@ pub fn import_mod_folder(
     };
     let executable = mod_executable_in_folder(&destination);
     let is_executable = executable.is_some();
+    let requires_wine = executable
+        .as_deref()
+        .and_then(|relative| safe_executable(&destination, relative))
+        .is_some_and(|path| crate::services::platform::requires_wine(&path));
     let metadata = request.metadata.as_ref();
     let metadata_value = json!({
         "importedInPlace": !copied,
@@ -525,7 +533,7 @@ pub fn import_mod_folder(
         engine_instance_id: None,
         engine_instance_ids: Vec::new(),
         injection_paths: std::collections::HashMap::new(),
-        requires_wine: false,
+        requires_wine,
         missing: false,
         running: false,
         metadata: metadata_value,

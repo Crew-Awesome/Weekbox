@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Clock3, ExternalLink } from "lucide-react";
-import { isTauri } from "@tauri-apps/api/core";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   isBlogDocumentStale,
   NEWS_BLOG_URL,
@@ -15,6 +13,7 @@ import {
 import { BlogArticleBody } from "features/community/news/BlogArticleBody";
 import { NewsTimeline } from "features/community/news/NewsTimeline";
 import { TwitterNewsFeed } from "features/community/news/TwitterNewsFeed";
+import { openExternalLink } from "features/browse/mod-details/modDetailsUtils";
 import type { NewsSource } from "features/community/news/NewsSourceTabs";
 
 function formatDate(value: string): string {
@@ -46,12 +45,6 @@ function ArticleMeta({
       )}
     </div>
   );
-}
-
-function openOriginal(event: React.MouseEvent<HTMLAnchorElement>, url: string) {
-  if (!isTauri()) return;
-  event.preventDefault();
-  void openUrl(url).catch(() => undefined);
 }
 
 export function NewsView() {
@@ -150,19 +143,8 @@ export function NewsView() {
   }, [selected]);
 
   const openArticle = (article: BlogArticleSummary) => {
-    const cached = readCachedBlogDocument(article.id);
-    let hasUsableCache = false;
-    if (cached) {
-      try {
-        setArticleContent(parseBlogArticle(cached.html, article.id));
-        hasUsableCache = true;
-      } catch {
-        setArticleContent(null);
-      }
-    } else {
-      setArticleContent(null);
-    }
-    setArticleLoading(!hasUsableCache);
+    setArticleContent(null);
+    setArticleLoading(true);
     setError(null);
     setSelected(article);
   };
@@ -208,7 +190,7 @@ export function NewsView() {
               target="_blank"
               rel="noopener noreferrer"
               data-cursor="pointer"
-              onClick={(event) => openOriginal(event, canonicalUrl)}
+              onClick={(event) => openExternalLink(event, canonicalUrl)}
               className="inline-flex items-center gap-[0.5rem] rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.75rem] py-[0.5rem] text-[0.8125rem] text-[var(--wb-text-topbar)] transition-colors hover:bg-[var(--wb-bg-control-hover)] hover:text-[var(--wb-accent)]"
             >
               <ExternalLink

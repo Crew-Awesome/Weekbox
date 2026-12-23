@@ -1,5 +1,5 @@
 use std::fs::File;
-use std::io::Read;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 use std::process::Command;
 
@@ -115,112 +115,242 @@ fn pe_architecture_supported(path: &Path) -> bool {
 }
 
 fn elf_architecture_supported(path: &Path) -> bool {
-    let Some(bytes) = read_header(path) else {
+    let Ok(mut file) = File::open(path) else {
         return false;
     };
-    let Some(machine) = bytes.get(18..20) else {
+    let Ok(length) = file.metadata().map(|metadata| metadata.len()) else {
         return false;
     };
-    let Some(file_type) = bytes.get(16..18) else {
-        return false;
-    };
-    if u16::from_le_bytes([file_type[0], file_type[1]]) != 2
-        && u16::from_be_bytes([file_type[0], file_type[1]]) != 2
-        || path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| {
-                let name = name.to_ascii_lowercase();
-                name.contains(".so") || name.ends_with(".dll")
-            })
-    {
+    let mut header = [0; 64];
+    if file.read_exact(&mut header).is_err() || &header[..4] != b"\x7fELF" {
         return false;
     }
-    let machine = if bytes.get(5) == Some(&2) {
-        u16::from_be_bytes([machine[0], machine[1]])
-    } else {
-        u16::from_le_bytes([machine[0], machine[1]])
+    let little_endian = match header[5] {
+        1 => true,
+        2 => false,
+        _ => return false,
     };
-    match std::env::consts::ARCH {
+    let read_u16 = |bytes: [u8; 2]| {
+        if little_endian {
+            u16::from_le_bytes(bytes)
+        } else {
+            u16::from_be_bytes(bytes)
+        }
+    };
+    let read_u32 = |bytes: [u8; 4]| {
+        if little_endian {
+            u32::from_le_bytes(bytes)
+        } else {
+            u32::from_be_bytes(bytes)
+        }
+    };
+    let read_u64 = |bytes: [u8; 8]| {
+        if little_endian {
+            u64::from_le_bytes(bytes)
+        } else {
+            u64::from_be_bytes(bytes)
+        }
+    };
+    let file_type = read_u16([header[16], header[17]]);
+    let machine = read_u16([header[18], header[19]]);
+    let class = header[4];
+    let (entry_point, program_offset, entry_size, entry_count) = match class {
+        1 => (
+            u64::from(read_u32([header[24], header[25], header[26], header[27]])),
+            u64::from(read_u32([header[28], header[29], header[30], header[31]])),
+            u64::from(read_u16([header[42], header[43]])),
+            u64::from(read_u16([header[44], header[45]])),
+        ),
+        2 => (
+            read_u64([
+                header[24], header[25], header[26], header[27], header[28], header[29], header[30],
+                header[31],
+            ]),
+            read_u64([
+                header[32], header[33], header[34], header[35], header[36], header[37], header[38],
+                header[39],
+            ]),
+            u64::from(read_u16([header[54], header[55]])),
+            u64::from(read_u16([header[56], header[57]])),
+        ),
+        _ => return false,
+    };
+    if file_type != 2 && file_type != 3 {
+        return false;
+    }
+    let architecture_matches = match std::env::consts::ARCH {
         "x86_64" => machine == 62,
         "aarch64" => machine == 183,
         "x86" => machine == 3,
         _ => false,
+    };
+    if !architecture_matches || file_type == 2 {
+        return architecture_matches;
     }
+
+    let expected_entry_size = match class {
+        1 => 32,
+        2 => 56,
+        _ => return false,
+    };
+    if entry_size < expected_entry_size || entry_count > 4096 {
+        return false;
+    }
+    let Some(program_table_end) =
+        program_offset.checked_add(entry_size.saturating_mul(entry_count))
+    else {
+        return false;
+    };
+    if program_table_end > length {
+        return false;
+    }
+    for index in 0..entry_count {
+        let Some(offset) = program_offset.checked_add(index.saturating_mul(entry_size)) else {
+            return false;
+        };
+        if file.seek(SeekFrom::Start(offset)).is_err() {
+            return false;
+        }
+        let mut kind = [0; 4];
+        if file.read_exact(&mut kind).is_err() {
+            return false;
+        }
+        if read_u32(kind) == 3 {
+            return true;
+        }
+    }
+    entry_point != 0
 }
 
 fn mach_executable_supported(path: &Path) -> bool {
-    let Some(bytes) = read_header(path) else {
+    let Ok(mut file) = File::open(path) else {
         return false;
     };
-    if bytes.starts_with(&[0xca, 0xfe, 0xba, 0xbe]) || bytes.starts_with(&[0xbe, 0xba, 0xfe, 0xca])
-    {
-        let little_endian = bytes.starts_with(&[0xbe, 0xba, 0xfe, 0xca]);
-        let Some(count) = bytes.get(4..8) else {
-            return false;
-        };
-        let count = if little_endian {
-            u32::from_le_bytes([count[0], count[1], count[2], count[3]])
-        } else {
-            u32::from_be_bytes([count[0], count[1], count[2], count[3]])
-        } as usize;
-        return (0..count).any(|index| {
-            let offset = 8 + index * 20;
-            let Some(arch) = bytes.get(offset..offset + 16) else {
-                return false;
-            };
-            let cpu = if little_endian {
-                u32::from_le_bytes([arch[0], arch[1], arch[2], arch[3]])
+    let Ok(length) = file.metadata().map(|metadata| metadata.len()) else {
+        return false;
+    };
+    let mut magic = [0; 4];
+    if file.read_exact(&mut magic).is_err() {
+        return false;
+    }
+    let fat = match magic {
+        [0xca, 0xfe, 0xba, 0xbe] => Some((false, false)),
+        [0xbe, 0xba, 0xfe, 0xca] => Some((true, false)),
+        [0xca, 0xfe, 0xba, 0xbf] => Some((false, true)),
+        [0xbf, 0xba, 0xfe, 0xca] => Some((true, true)),
+        _ => None,
+    };
+    if let Some((little_endian, wide_offsets)) = fat {
+        let read_u32 = |bytes: [u8; 4]| {
+            if little_endian {
+                u32::from_le_bytes(bytes)
             } else {
-                u32::from_be_bytes([arch[0], arch[1], arch[2], arch[3]])
-            };
-            let supported_cpu = match std::env::consts::ARCH {
-                "x86_64" => 0x01000007,
-                "aarch64" => 0x0100000c,
-                _ => return false,
-            };
-            if cpu != supported_cpu {
+                u32::from_be_bytes(bytes)
+            }
+        };
+        let read_u64 = |bytes: [u8; 8]| {
+            if little_endian {
+                u64::from_le_bytes(bytes)
+            } else {
+                u64::from_be_bytes(bytes)
+            }
+        };
+        let mut count_bytes = [0; 4];
+        if file.read_exact(&mut count_bytes).is_err() {
+            return false;
+        }
+        let count = u64::from(read_u32(count_bytes));
+        let entry_size = if wide_offsets { 32 } else { 20 };
+        if count > 64 || 8 + count * entry_size > length {
+            return false;
+        }
+        let supported_cpu = match std::env::consts::ARCH {
+            "x86_64" => 0x01000007,
+            "aarch64" => 0x0100000c,
+            _ => return false,
+        };
+        for _ in 0..count {
+            let mut entry = [0; 32];
+            if file.read_exact(&mut entry[..entry_size as usize]).is_err() {
                 return false;
             }
-            let slice_offset = if little_endian {
-                u32::from_le_bytes([arch[8], arch[9], arch[10], arch[11]])
+            let cpu = read_u32([entry[0], entry[1], entry[2], entry[3]]);
+            if cpu != supported_cpu {
+                continue;
+            }
+            let (slice_offset, slice_size) = if wide_offsets {
+                (
+                    read_u64([
+                        entry[8], entry[9], entry[10], entry[11], entry[12], entry[13], entry[14],
+                        entry[15],
+                    ]),
+                    read_u64([
+                        entry[16], entry[17], entry[18], entry[19], entry[20], entry[21],
+                        entry[22], entry[23],
+                    ]),
+                )
             } else {
-                u32::from_be_bytes([arch[8], arch[9], arch[10], arch[11]])
-            } as usize;
-            mach_file_type(&bytes, slice_offset) == Some(2)
-        });
-    }
-    let Some(header) = bytes.get(0..16) else {
+                (
+                    u64::from(read_u32([entry[8], entry[9], entry[10], entry[11]])),
+                    u64::from(read_u32([entry[12], entry[13], entry[14], entry[15]])),
+                )
+            };
+            let Some(slice_end) = slice_offset.checked_add(slice_size) else {
+                return false;
+            };
+            if slice_end > length || slice_size < 16 {
+                continue;
+            }
+            if mach_file_type_at(&mut file, slice_offset) == Some(2) {
+                return true;
+            }
+        }
         return false;
-    };
-    let cpu = match header[..4] {
-        [0xfe, 0xed, 0xfa, 0xce] | [0xfe, 0xed, 0xfa, 0xcf] => {
-            u32::from_be_bytes([header[4], header[5], header[6], header[7]])
-        }
-        [0xce, 0xfa, 0xed, 0xfe] | [0xcf, 0xfa, 0xed, 0xfe] => {
-            u32::from_le_bytes([header[4], header[5], header[6], header[7]])
-        }
-        _ => return false,
-    };
+    }
+
+    if file.seek(SeekFrom::Start(0)).is_err() {
+        return false;
+    }
     let supported_cpu = match std::env::consts::ARCH {
         "x86_64" => 0x01000007,
         "aarch64" => 0x0100000c,
         _ => return false,
     };
-    cpu == supported_cpu && mach_file_type(&bytes, 0) == Some(2)
+    mach_header_matches(&mut file, supported_cpu) == Some(2)
 }
 
-fn mach_file_type(bytes: &[u8], offset: usize) -> Option<u32> {
-    let header = bytes.get(offset..offset + 16)?;
-    let big_endian = matches!(
-        &header[..4],
-        [0xfe, 0xed, 0xfa, 0xce] | [0xfe, 0xed, 0xfa, 0xcf]
-    );
-    let file_type = &header[12..16];
-    Some(if big_endian {
-        u32::from_be_bytes([file_type[0], file_type[1], file_type[2], file_type[3]])
+fn mach_file_type_at(file: &mut File, offset: u64) -> Option<u32> {
+    file.seek(SeekFrom::Start(offset)).ok()?;
+    mach_header_matches(
+        file,
+        match std::env::consts::ARCH {
+            "x86_64" => 0x01000007,
+            "aarch64" => 0x0100000c,
+            _ => return None,
+        },
+    )
+}
+
+fn mach_header_matches(file: &mut File, supported_cpu: u32) -> Option<u32> {
+    let mut header = [0; 16];
+    file.read_exact(&mut header).ok()?;
+    let little_endian = match header[..4] {
+        [0xfe, 0xed, 0xfa, 0xce] | [0xfe, 0xed, 0xfa, 0xcf] => false,
+        [0xce, 0xfa, 0xed, 0xfe] | [0xcf, 0xfa, 0xed, 0xfe] => true,
+        _ => return None,
+    };
+    let cpu = if little_endian {
+        u32::from_le_bytes([header[4], header[5], header[6], header[7]])
     } else {
-        u32::from_le_bytes([file_type[0], file_type[1], file_type[2], file_type[3]])
+        u32::from_be_bytes([header[4], header[5], header[6], header[7]])
+    };
+    if cpu != supported_cpu {
+        return None;
+    }
+    Some(if little_endian {
+        u32::from_le_bytes([header[12], header[13], header[14], header[15]])
+    } else {
+        u32::from_be_bytes([header[12], header[13], header[14], header[15]])
     })
 }
 
@@ -304,6 +434,47 @@ pub(crate) fn terminate_process_tree(child: &mut std::process::Child) -> Result<
         if !output.status.success() && child.try_wait().ok().flatten().is_none() {
             return Err("The operating system could not stop the process group.".into());
         }
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        loop {
+            let exited = child
+                .try_wait()
+                .map_err(|error| format!("Could not inspect the process: {error}"))?
+                .is_some();
+            if exited {
+                let group_alive = Command::new("kill")
+                    .args(["-0", &group])
+                    .status()
+                    .is_ok_and(|status| status.success());
+                if group_alive {
+                    Command::new("kill")
+                        .args(["-KILL", &group])
+                        .status()
+                        .map_err(|error| {
+                            format!("Could not stop remaining child processes: {error}")
+                        })?;
+                }
+                return Ok(());
+            }
+            if std::time::Instant::now() >= deadline {
+                Command::new("kill")
+                    .args(["-KILL", &group])
+                    .status()
+                    .map_err(|error| format!("Could not force-stop the process group: {error}"))?;
+                let kill_deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+                while std::time::Instant::now() < kill_deadline {
+                    if child
+                        .try_wait()
+                        .map_err(|error| format!("Could not inspect the process: {error}"))?
+                        .is_some()
+                    {
+                        return Ok(());
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(25));
+                }
+                return Err("The process group did not exit after forced termination.".into());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
     }
     Ok(())
 }
@@ -312,17 +483,16 @@ pub(crate) fn wine_available() -> bool {
     if !cfg!(unix) {
         return false;
     }
-    static WINE_AVAILABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *WINE_AVAILABLE.get_or_init(|| {
-        Command::new("wine")
-            .arg("--version")
-            .output()
-            .is_ok_and(|output| output.status.success())
-    })
+    Command::new("wine")
+        .arg("--version")
+        .output()
+        .is_ok_and(|output| output.status.success())
 }
 
 pub(crate) fn requires_wine(path: &Path) -> bool {
-    cfg!(unix) && executable_format(path) == ExecutableFormat::Windows && wine_available()
+    cfg!(unix)
+        && executable_format(path) == ExecutableFormat::Windows
+        && pe_architecture_supported(path)
 }
 
 pub(crate) fn working_directory(executable: &Path) -> Option<std::path::PathBuf> {

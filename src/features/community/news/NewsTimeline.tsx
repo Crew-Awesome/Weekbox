@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import {
-  getBlogArticleThumbnails,
   readCachedBlogThumbnail,
   type BlogArticleSummary,
 } from "core/native/news/newsService";
@@ -21,21 +20,27 @@ function displayTitle(title: string): string {
 
 function groupArticlesByYear(
   articles: BlogArticleSummary[],
-): Array<[number, BlogArticleSummary[]]> {
-  const groups = new Map<number, BlogArticleSummary[]>();
+): Array<[string, BlogArticleSummary[]]> {
+  const groups = new Map<string, BlogArticleSummary[]>();
   for (const article of articles) {
-    const year = new Date(article.publishedAt).getUTCFullYear();
-    if (!Number.isFinite(year)) continue;
+    const parsed = new Date(article.publishedAt);
+    const year = Number.isFinite(parsed.getTime())
+      ? String(parsed.getUTCFullYear())
+      : "undated";
     groups.set(year, [...(groups.get(year) ?? []), article]);
   }
-  return [...groups.entries()].sort(([a], [b]) => b - a);
+  return [...groups.entries()].sort(([a], [b]) =>
+    a === "undated" ? 1 : b === "undated" ? -1 : Number(b) - Number(a),
+  );
 }
 
 function TimelineDate({ article }: { article: BlogArticleSummary }) {
   const date = new Date(article.publishedAt);
   return (
     <time
-      dateTime={article.publishedAt}
+      dateTime={
+        Number.isFinite(date.getTime()) ? article.publishedAt : undefined
+      }
       className="relative z-[1] flex w-full flex-col items-center bg-[var(--wb-bg-stage)] leading-none"
     >
       <span className="font-[var(--wb-font-primary)] text-[1.625rem] font-semibold text-[var(--wb-text-primary)]">
@@ -48,7 +53,7 @@ function TimelineDate({ article }: { article: BlogArticleSummary }) {
       </span>
       <span className="mt-[0.25rem] text-[0.6875rem] font-medium uppercase tracking-[0.04em] text-[var(--wb-text-muted)]">
         {Number.isNaN(date.getTime())
-          ? ""
+          ? "Date unavailable"
           : new Intl.DateTimeFormat(undefined, {
               month: "short",
               timeZone: "UTC",
@@ -69,7 +74,6 @@ function TimelineArticle({
   allowThumbnail: boolean;
   onSelect: (article: BlogArticleSummary) => void;
 }) {
-  const articleRef = useRef<HTMLButtonElement>(null);
   const [thumbnailUrls, setThumbnailUrls] = useState<string[]>(() => {
     if (!allowThumbnail) return [];
     const cached = readCachedBlogThumbnail(article.id);
@@ -85,64 +89,19 @@ function TimelineArticle({
       return;
     }
     const cached = readCachedBlogThumbnail(article.id);
-    if (cached) {
-      const cachedUrls = cached.urls ?? (cached.url ? [cached.url] : []);
-      setThumbnailUrls(
-        article.thumbnailUrl && !cachedUrls.includes(article.thumbnailUrl)
-          ? [article.thumbnailUrl, ...cachedUrls]
-          : cachedUrls,
-      );
-    } else if (article.thumbnailUrl) {
-      setThumbnailUrls([article.thumbnailUrl]);
-    }
-    let active = true;
-    let requested = false;
-    const discover = () => {
-      if (requested) return;
-      requested = true;
-      void getBlogArticleThumbnails(article.id)
-        .then((urls) => {
-          if (active) {
-            const candidates = article.thumbnailUrl
-              ? [
-                  article.thumbnailUrl,
-                  ...urls.filter((url) => url !== article.thumbnailUrl),
-                ]
-              : urls;
-            setThumbnailUrls(candidates);
-            setThumbnailIndex(0);
-          }
-        })
-        .catch(() => undefined);
-    };
-    const target = articleRef.current;
-    if (!target || typeof IntersectionObserver === "undefined") {
-      discover();
-    } else {
-      const observer = new IntersectionObserver(
-        ([entry]) => {
-          if (!entry.isIntersecting) return;
-          observer.disconnect();
-          discover();
-        },
-        { rootMargin: "240px 0px" },
-      );
-      observer.observe(target);
-      return () => {
-        active = false;
-        observer.disconnect();
-      };
-    }
-    return () => {
-      active = false;
-    };
+    const cachedUrls = cached?.urls ?? (cached?.url ? [cached.url] : []);
+    setThumbnailUrls(
+      article.thumbnailUrl && !cachedUrls.includes(article.thumbnailUrl)
+        ? [article.thumbnailUrl, ...cachedUrls]
+        : cachedUrls,
+    );
+    setThumbnailIndex(0);
   }, [allowThumbnail, article.id, article.thumbnailUrl]);
 
   const thumbnailUrl = thumbnailUrls[thumbnailIndex] ?? null;
 
   return (
     <button
-      ref={articleRef}
       type="button"
       data-cursor="pointer"
       aria-label={`Open ${displayTitle(article.title)}`}
@@ -260,7 +219,7 @@ export function NewsTimeline({
                 id={`news-year-${year}`}
                 className="mb-[0.75rem] font-[var(--wb-font-primary)] text-[1rem] font-semibold text-[var(--wb-text-muted)]"
               >
-                {year}
+                {year === "undated" ? "Date unavailable" : year}
               </h2>
               <div className="relative flex flex-col gap-[0.625rem] before:absolute before:bottom-[0.75rem] before:left-[4rem] before:top-[0.75rem] before:w-px before:bg-[var(--wb-border-subtle)] before:content-['']">
                 {yearArticles.map((article) => (

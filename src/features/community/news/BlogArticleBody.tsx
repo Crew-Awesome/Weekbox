@@ -1,7 +1,6 @@
 import { createElement, type ReactNode } from "react";
-import { isTauri } from "@tauri-apps/api/core";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import {
+  openExternalLink,
   videoEmbedUrl,
   youtubeVideoId,
 } from "features/browse/mod-details/modDetailsUtils";
@@ -55,13 +54,12 @@ const CONTENT_TAGS = new Set([
 ]);
 
 function safeUrl(value: string, baseUrl: string): string | null {
+  if (value.startsWith("#")) return value;
   try {
     const url = new URL(value, baseUrl);
     if (["https:", "http:"].includes(url.protocol)) return url.href;
     if (url.protocol === "mailto:") return url.href;
-  } catch {
-    if (value.startsWith("#")) return value;
-  }
+  } catch {}
   return null;
 }
 
@@ -261,14 +259,28 @@ function renderNode(node: Node, key: string, baseUrl: string): ReactNode {
       return createElement("span", { key }, ...children);
     }
     props.href = href;
-    if (!href.startsWith("#")) {
+    if (href.startsWith("#")) {
+      props.onClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+        event.preventDefault();
+        let id: string;
+        try {
+          id = decodeURIComponent(href.slice(1));
+        } catch {
+          return;
+        }
+        const content = event.currentTarget.closest(".wb-news-prose");
+        const target =
+          content &&
+          Array.from(content.querySelectorAll("[id]")).find(
+            (element) => element.id === id,
+          );
+        target?.scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+    } else {
       props.target = "_blank";
       props.rel = "noopener noreferrer";
-      props.onClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
-        if (!isTauri()) return;
-        event.preventDefault();
-        void openUrl(href).catch(() => undefined);
-      };
+      props.onClick = (event: React.MouseEvent<HTMLAnchorElement>) =>
+        openExternalLink(event, href);
     }
   }
   if (tag === "th" || tag === "td") {

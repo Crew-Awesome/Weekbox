@@ -25,7 +25,7 @@
       "csp": null,
       "assetProtocol": {
         "enable": true,
-          "scope": ["$APPDATA/engines/icons/**", "$APPDATA/library/artwork/**"]
+          "scope": ["$APPDATA/engines/icons/**", "$APPDATA/library/artwork/**", "$APPCACHE/twitter-media/**"]
       }
     }
   },
