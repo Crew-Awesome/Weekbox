@@ -1,4 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes } from "react-router-dom";
 import type { NavSubItemId } from "core/types/navigation";
 import {
@@ -18,6 +20,8 @@ import {
 } from "features/navigation/useAppNavigation";
 import { useDeepLinks } from "features/navigation/useDeepLinks";
 import { AppShell } from "components/templates/AppShell";
+import { FirstRunSetup } from "features/setup/FirstRunSetup";
+import { UpdateNotification } from "features/updates/UpdateNotification";
 
 const BrowseView = lazy(() =>
   import("features/browse/BrowseView").then((module) => ({
@@ -27,11 +31,6 @@ const BrowseView = lazy(() =>
 const ModDetailsView = lazy(() =>
   import("features/browse/mod-details/ModDetailsView").then((module) => ({
     default: module.ModDetailsView,
-  })),
-);
-const EventsView = lazy(() =>
-  import("features/community/events/EventsView").then((module) => ({
-    default: module.EventsView,
   })),
 );
 const NewsView = lazy(() =>
@@ -62,7 +61,6 @@ const KEEP_ALIVE_ROUTES: ReadonlySet<NavSubItemId> = new Set([
   "ENGINES",
   "DOWNLOADS",
   "NEWS",
-  "EVENTS",
 ]);
 
 function RouteFallback() {
@@ -100,6 +98,27 @@ function ModDetailsRoute({
 }
 
 export function AppRouter() {
+  const { t } = useTranslation();
+  const [setupState, setSetupState] = useState<"checking" | "setup" | "ready">(
+    "checking",
+  );
+  useEffect(() => {
+    if (!isTauri()) {
+      setSetupState("ready");
+      return;
+    }
+    let active = true;
+    void invoke<boolean>("get_setup_is_fresh")
+      .then((fresh) => {
+        if (active) setSetupState(fresh ? "setup" : "ready");
+      })
+      .catch(() => {
+        if (active) setSetupState("ready");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   useDownloadSounds();
   const isMobile = useIsMobile();
   const {
@@ -122,6 +141,13 @@ export function AppRouter() {
     undefined,
   );
   const [carouselAutoPlay, setCarouselAutoPlay] = useCarouselAutoPlaySetting();
+  const completeSetup = useCallback(
+    (carouselEnabled: boolean) => {
+      setCarouselAutoPlay(carouselEnabled);
+      setSetupState("ready");
+    },
+    [setCarouselAutoPlay],
+  );
   const [visited, setVisited] = useState<Set<NavSubItemId>>(() =>
     KEEP_ALIVE_ROUTES.has(route as NavSubItemId)
       ? new Set([route as NavSubItemId])
@@ -188,6 +214,19 @@ export function AppRouter() {
 
   const paneClass = (id: NavSubItemId) =>
     route === id ? "flex min-h-0 flex-1 flex-col" : "hidden";
+
+  if (setupState === "checking") {
+    return (
+      <div
+        className="grid h-full place-items-center text-sm text-[var(--wb-text-muted)]"
+        role="status"
+      >
+        {t("common.loading")}
+      </div>
+    );
+  }
+  if (setupState === "setup")
+    return <FirstRunSetup onComplete={completeSetup} />;
 
   return (
     <AppShell
@@ -269,11 +308,6 @@ export function AppRouter() {
             <NewsView />
           </div>
         )}
-        {visited.has("EVENTS") && (
-          <div className={paneClass("EVENTS")} aria-hidden={route !== "EVENTS"}>
-            <EventsView onSelectMod={openModDetails} />
-          </div>
-        )}
         <Routes>
           <Route
             path={ROUTE_PATHS.MOD_DETAILS}
@@ -291,13 +325,17 @@ export function AppRouter() {
           <Route path={ROUTE_PATHS.ENGINES} element={null} />
           <Route path={ROUTE_PATHS.DOWNLOADS} element={null} />
           <Route path={ROUTE_PATHS.NEWS} element={null} />
-          <Route path={ROUTE_PATHS.EVENTS} element={null} />
+          <Route
+            path={ROUTE_PATHS.EVENTS}
+            element={<Navigate to={ROUTE_PATHS.HOME} replace />}
+          />
           <Route
             path="*"
             element={<Navigate to={ROUTE_PATHS.HOME} replace />}
           />
         </Routes>
       </Suspense>
+      <UpdateNotification />
     </AppShell>
   );
 }

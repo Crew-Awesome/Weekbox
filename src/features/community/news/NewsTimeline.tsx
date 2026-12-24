@@ -1,13 +1,10 @@
 import { useEffect, useState } from "react";
+import { formatLocalizedDate } from "core/i18n";
 import { RefreshCw } from "lucide-react";
 import {
   readCachedBlogThumbnail,
   type BlogArticleSummary,
 } from "core/native/news/newsService";
-import {
-  NewsSourceTabs,
-  type NewsSource,
-} from "features/community/news/NewsSourceTabs";
 
 function displayTitle(title: string): string {
   return title
@@ -46,18 +43,18 @@ function TimelineDate({ article }: { article: BlogArticleSummary }) {
       <span className="font-[var(--wb-font-primary)] text-[1.625rem] font-semibold text-[var(--wb-text-primary)]">
         {Number.isNaN(date.getTime())
           ? "--"
-          : new Intl.DateTimeFormat(undefined, {
+          : formatLocalizedDate(date, {
               day: "2-digit",
               timeZone: "UTC",
-            }).format(date)}
+            })}
       </span>
       <span className="mt-[0.25rem] text-[0.6875rem] font-medium uppercase tracking-[0.04em] text-[var(--wb-text-muted)]">
         {Number.isNaN(date.getTime())
           ? "Date unavailable"
-          : new Intl.DateTimeFormat(undefined, {
+          : formatLocalizedDate(date, {
               month: "short",
               timeZone: "UTC",
-            }).format(date)}
+            })}
       </span>
     </time>
   );
@@ -164,7 +161,6 @@ export function NewsTimeline({
   error,
   onRefresh,
   onSelect,
-  onSourceChange,
 }: {
   articles: BlogArticleSummary[];
   listLoading: boolean;
@@ -172,7 +168,6 @@ export function NewsTimeline({
   error: string | null;
   onRefresh: () => void;
   onSelect: (article: BlogArticleSummary) => void;
-  onSourceChange: (source: NewsSource) => void;
 }) {
   const yearGroups = groupArticlesByYear(articles);
   const latestId = articles[0]?.id;
@@ -184,7 +179,6 @@ export function NewsTimeline({
     >
       <div className="mx-auto flex w-full max-w-[72rem] flex-col gap-[1rem]">
         <div className="flex flex-wrap items-center justify-between gap-[0.5rem]">
-          <NewsSourceTabs source="blog" onChange={onSourceChange} />
           <button
             type="button"
             data-cursor="pointer"

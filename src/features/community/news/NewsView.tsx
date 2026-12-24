@@ -12,19 +12,18 @@ import {
 } from "core/native/news/newsService";
 import { BlogArticleBody } from "features/community/news/BlogArticleBody";
 import { NewsTimeline } from "features/community/news/NewsTimeline";
-import { TwitterNewsFeed } from "features/community/news/TwitterNewsFeed";
 import { openExternalLink } from "features/browse/mod-details/modDetailsUtils";
-import type { NewsSource } from "features/community/news/NewsSourceTabs";
+import { formatLocalizedDate } from "core/i18n";
 
 function formatDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Date unavailable";
-  return new Intl.DateTimeFormat(undefined, {
+  return formatLocalizedDate(date, {
     year: "numeric",
     month: "long",
     day: "numeric",
     timeZone: "UTC",
-  }).format(date);
+  });
 }
 
 function ArticleMeta({
@@ -48,7 +47,6 @@ function ArticleMeta({
 }
 
 export function NewsView() {
-  const [source, setSource] = useState<NewsSource>("blog");
   const [initialArticles] = useState<BlogArticleSummary[] | null>(() => {
     const cached = readCachedBlogDocument(NEWS_BLOG_URL);
     if (!cached) return null;
@@ -237,10 +235,6 @@ export function NewsView() {
     );
   }
 
-  if (source === "twitter") {
-    return <TwitterNewsFeed onSourceChange={setSource} />;
-  }
-
   return (
     <NewsTimeline
       articles={articles}
@@ -249,7 +243,6 @@ export function NewsView() {
       error={error}
       onRefresh={() => void refreshListing()}
       onSelect={openArticle}
-      onSourceChange={setSource}
     />
   );
 }

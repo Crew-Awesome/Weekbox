@@ -20,7 +20,6 @@ export const NAV_PAGES: NavPageSpec[] = [
     label: "COMMUNITY",
     items: [
       { id: "NEWS", label: "NEWS" },
-      { id: "EVENTS", label: "EVENTS" },
     ],
   },
 ];
