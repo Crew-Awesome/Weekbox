@@ -6,13 +6,14 @@ import {
   type GalleryItem,
 } from "features/browse/mod-details/modDetailsUtils";
 import { EdgeArrowButton } from "components/atoms/EdgeArrowButton";
+import { useTranslation } from "react-i18next";
 
 interface ModMediaGalleryProps {
   modId: number;
   modName: string;
   gallery: GalleryItem[];
   preserveAspectRatio?: boolean;
-  loadVideo?: (url: string) => Promise<string>;
+  loadVideo?: (url: string, forceRefresh?: boolean) => Promise<string>;
 }
 
 export function ModMediaGallery({
@@ -22,13 +23,21 @@ export function ModMediaGallery({
   preserveAspectRatio = false,
   loadVideo,
 }: ModMediaGalleryProps) {
+  const { t } = useTranslation();
   const [virtualIndex, setVirtualIndex] = useState(0);
   const [galleryPaused, setGalleryPaused] = useState(false);
   const [videoPlaybackStarted, setVideoPlaybackStarted] = useState(false);
   const [rotationVersion, setRotationVersion] = useState(0);
-  const [cachedVideoUrl, setCachedVideoUrl] = useState<string | null>(null);
-  const [videoLoading, setVideoLoading] = useState(false);
-  const [videoError, setVideoError] = useState(false);
+  const [cachedVideo, setCachedVideo] = useState<{
+    key: string;
+    url: string;
+  } | null>(null);
+  const [videoLoadingKey, setVideoLoadingKey] = useState<string | null>(null);
+  const [videoErrorKey, setVideoErrorKey] = useState<string | null>(null);
+  const [videoRefreshVersion, setVideoRefreshVersion] = useState(0);
+  const [retryingVideo, setRetryingVideo] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const selectedKeyRef = useRef<string | null>(null);
   const galleryStripRef = useRef<HTMLDivElement | null>(null);
   const thumbnailRefs = useRef(new Map<string, HTMLButtonElement>());
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
@@ -47,11 +56,26 @@ export function ModMediaGallery({
   const selectedMediaKey = selectedMedia
     ? `${selectedMedia.kind}:${selectedMedia.url}`
     : null;
+  selectedKeyRef.current = selectedMediaKey;
   useEffect(() => {
-    setCachedVideoUrl(null);
-    setVideoLoading(false);
-    setVideoError(false);
+    setVideoErrorKey(null);
+    setRetryingVideo(false);
   }, [selectedMediaKey]);
+  const cachedVideoUrl =
+    cachedVideo?.key === selectedMediaKey ? cachedVideo.url : null;
+  const videoLoading = videoLoadingKey === selectedMediaKey;
+  const videoError = videoErrorKey === selectedMediaKey;
+
+  useEffect(() => {
+    if (!cachedVideoUrl || !videoRef.current) return;
+    void videoRef.current
+      .play()
+      .then(() => {
+        setVideoPlaybackStarted(true);
+        setVideoErrorKey(null);
+      })
+      .catch(() => setVideoErrorKey(selectedMediaKey));
+  }, [cachedVideoUrl, selectedMediaKey, videoRefreshVersion]);
   const youtubeId =
     selectedMedia?.kind === "video"
       ? youtubeVideoId(selectedMedia.url)
@@ -80,7 +104,13 @@ export function ModMediaGallery({
   };
 
   useEffect(() => {
-    if (gallery.length <= 1 || galleryPaused || videoPlaybackStarted) return;
+    if (
+      gallery.length <= 1 ||
+      galleryPaused ||
+      videoPlaybackStarted ||
+      videoLoading
+    )
+      return;
     const timeout = window.setTimeout(() => {
       setVirtualIndex((prev) => prev + 1);
     }, 6000);
@@ -89,6 +119,7 @@ export function ModMediaGallery({
     gallery.length,
     galleryPaused,
     videoPlaybackStarted,
+    videoLoading,
     rotationVersion,
     virtualIndex,
   ]);
@@ -205,11 +236,24 @@ export function ModMediaGallery({
                   data-cursor="pointer"
                   disabled={videoLoading}
                   onClick={() => {
-                    setVideoLoading(true);
+                    const key = selectedMediaKey;
+                    if (!key || videoLoadingKey === key) return;
+                    setVideoLoadingKey(key);
+                    setVideoErrorKey(null);
                     void loadVideo(selectedMedia.url)
-                      .then(setCachedVideoUrl)
-                      .catch(() => setVideoError(true))
-                      .finally(() => setVideoLoading(false));
+                      .then((url) => {
+                        if (selectedKeyRef.current === key)
+                          setCachedVideo({ key, url });
+                      })
+                      .catch(() => {
+                        if (selectedKeyRef.current === key)
+                          setVideoErrorKey(key);
+                      })
+                      .finally(() =>
+                        setVideoLoadingKey((current) =>
+                          current === key ? null : current,
+                        ),
+                      );
                   }}
                   className="relative z-10 rounded-[0.375rem] bg-black/70 px-[1rem] py-[0.625rem] text-white disabled:opacity-60 cursor-pointer"
                 >
@@ -221,34 +265,70 @@ export function ModMediaGallery({
                 </button>
               </div>
             ) : selectedMedia.kind === "video" && directVideo ? (
-              <video
-                poster={selectedMedia.thumbnailUrl}
-                controls
-                autoPlay={selectedMedia.loop}
-                muted={selectedMedia.loop}
-                loop={selectedMedia.loop}
-                playsInline
-                preload={loadVideo ? "none" : "metadata"}
-                onPlay={() => setVideoPlaybackStarted(true)}
-                style={{
-                  aspectRatio:
-                    preserveAspectRatio &&
-                    selectedMedia.width &&
-                    selectedMedia.height
-                      ? `${selectedMedia.width} / ${selectedMedia.height}`
-                      : undefined,
-                }}
-                className={
-                  preserveAspectRatio
-                    ? "block h-auto w-full bg-transparent object-contain"
-                    : "h-full w-full bg-black object-contain"
-                }
-              >
-                <source
-                  src={cachedVideoUrl ?? selectedMedia.url}
-                  type={selectedMedia.mimeType}
-                />
-              </video>
+              <div className="relative h-full w-full">
+                <video
+                  key={videoRefreshVersion}
+                  poster={selectedMedia.thumbnailUrl}
+                  controls
+                  autoPlay={selectedMedia.loop}
+                  muted={selectedMedia.loop}
+                  loop={selectedMedia.loop}
+                  playsInline
+                  preload={loadVideo ? "none" : "metadata"}
+                  onPlay={() => {
+                    setVideoPlaybackStarted(true);
+                    setVideoErrorKey(null);
+                  }}
+                  onError={() => setVideoErrorKey(selectedMediaKey)}
+                  ref={videoRef}
+                  style={{
+                    aspectRatio:
+                      preserveAspectRatio &&
+                      selectedMedia.width &&
+                      selectedMedia.height
+                        ? `${selectedMedia.width} / ${selectedMedia.height}`
+                        : undefined,
+                  }}
+                  className={
+                    preserveAspectRatio
+                      ? "block h-auto w-full bg-transparent object-contain"
+                      : "h-full w-full bg-black object-contain"
+                  }
+                >
+                  <source
+                    src={cachedVideoUrl ?? selectedMedia.url}
+                    type={selectedMedia.mimeType}
+                  />
+                </video>
+                {videoError && cachedVideoUrl && (
+                  <button
+                    type="button"
+                    data-cursor="pointer"
+                    onClick={() => {
+                      if (!loadVideo || retryingVideo) return;
+                      const key = selectedMediaKey;
+                      if (!key) return;
+                      setRetryingVideo(true);
+                      setVideoErrorKey(null);
+                      void loadVideo(selectedMedia.url, true)
+                        .then((url) => {
+                          if (selectedKeyRef.current !== key) return;
+                          setCachedVideo({ key, url });
+                          setVideoRefreshVersion((version) => version + 1);
+                        })
+                        .catch(() => {
+                          if (selectedKeyRef.current === key) setVideoErrorKey(key);
+                        })
+                        .finally(() => {
+                          if (selectedKeyRef.current === key) setRetryingVideo(false);
+                        });
+                    }}
+                    className="absolute inset-0 m-auto h-fit rounded-[0.375rem] bg-black/75 px-[1rem] py-[0.625rem] text-white"
+                  >
+                    {retryingVideo ? t("common.loading") : t("common.retry")}
+                  </button>
+                )}
+              </div>
             ) : selectedMedia.kind === "video" && embedUrl ? (
               <iframe
                 title={`${modName} video`}

@@ -41,10 +41,15 @@ export interface TwitterNewsPost {
 
 interface TwitterNewsCache {
   posts: TwitterNewsPost[];
-  cursors: Partial<Record<ApprovedHandle, string>>;
+  cursors: Partial<Record<ApprovedHandle, PaginationCursor>>;
   updatedAtByHandle: Partial<Record<ApprovedHandle, number>>;
   updatedAt: number;
 }
+
+type PaginationCursor =
+  | { state: "uninitialized" }
+  | { state: "available"; value: string }
+  | { state: "exhausted" };
 
 interface TimelinePage {
   handle: ApprovedHandle;
@@ -63,11 +68,14 @@ const retryState = new Map<
   ApprovedHandle,
   { failures: number; retryAt: number }
 >();
+const refreshRequests = new Map<boolean, Promise<TwitterNewsRefreshResult>>();
+let refreshQueue: Promise<void> = Promise.resolve();
 
 class TwitterApiError extends Error {
   constructor(
     message: string,
     readonly retryable: boolean,
+    readonly retryAfterMs: number | null = null,
   ) {
     super(message);
   }
@@ -371,7 +379,22 @@ function readCacheValue(value: unknown): TwitterNewsCache | null {
         cursor.trim() &&
         cursor.length <= 2048
       ) {
-        cursors[account.handle] = cursor.trim();
+        cursors[account.handle] = { state: "available", value: cursor.trim() };
+      } else if (
+        isRecord(cursor) &&
+        cursor.state === "available" &&
+        typeof cursor.value === "string" &&
+        cursor.value.trim() &&
+        cursor.value.length <= 2048
+      ) {
+        cursors[account.handle] = {
+          state: "available",
+          value: cursor.value.trim(),
+        };
+      } else if (isRecord(cursor) && cursor.state === "exhausted") {
+        cursors[account.handle] = { state: "exhausted" };
+      } else if (isRecord(cursor) && cursor.state === "uninitialized") {
+        cursors[account.handle] = { state: "uninitialized" };
       }
     }
   }
@@ -429,12 +452,23 @@ async function readJsonResponse(response: Response): Promise<unknown> {
         message = errorPayload.message;
       }
     } catch {}
+    const retryAfter = response.headers.get("retry-after");
+    let retryAfterMs: number | null = null;
+    if (retryAfter) {
+      const seconds = Number(retryAfter);
+      const date = Date.parse(retryAfter);
+      if (Number.isFinite(seconds) && seconds >= 0)
+        retryAfterMs = seconds * 1000;
+      else if (Number.isFinite(date))
+        retryAfterMs = Math.max(0, date - Date.now());
+    }
     throw new TwitterApiError(
       `FxTwitter HTTP error (${response.status}): ${message}`,
       response.status === 408 ||
         response.status === 425 ||
         response.status === 429 ||
         response.status >= 500,
+      retryAfterMs,
     );
   }
   let payload: unknown;
@@ -519,6 +553,13 @@ async function fetchTimeline(
       };
     } catch (error) {
       lastError = error;
+      if (error instanceof TwitterApiError && error.retryAfterMs !== null) {
+        retryState.set(handle, {
+          failures: (retryState.get(handle)?.failures ?? 0) + 1,
+          retryAt: Date.now() + error.retryAfterMs,
+        });
+        break;
+      }
       if (
         attempt < 2 &&
         (!(error instanceof TwitterApiError) || error.retryable)
@@ -547,7 +588,7 @@ function mergePosts(...groups: TwitterNewsPost[][]): TwitterNewsPost[] {
   ].sort((a, b) => b.createdTimestamp - a.createdTimestamp);
 }
 
-export async function refreshTwitterNews(
+async function refreshTwitterNewsInner(
   cached: TwitterNewsCache | null,
   older = false,
 ): Promise<TwitterNewsRefreshResult> {
@@ -566,18 +607,20 @@ export async function refreshTwitterNews(
   }
   const timelinePages = await Promise.all(
     APPROVED_TWITTER_ACCOUNTS.filter(
-      (account) => !older || Boolean(base.cursors[account.handle]),
-    ).map((account) =>
-      fetchTimeline(
+      (account) =>
+        !older || base.cursors[account.handle]?.state === "available",
+    ).map((account) => {
+      const pagination = base.cursors[account.handle];
+      return fetchTimeline(
         account,
         older
           ? null
           : newestByHandle.has(account.handle)
             ? Math.max(0, (newestByHandle.get(account.handle) ?? 0) - 1)
             : null,
-        older ? (base.cursors[account.handle] ?? "") || null : null,
-      ),
-    ),
+        older && pagination?.state === "available" ? pagination.value : null,
+      );
+    }),
   );
   const failedHandles = timelinePages
     .filter((page) => page.error)
@@ -591,10 +634,14 @@ export async function refreshTwitterNews(
   for (const page of timelinePages) {
     if (page.error) continue;
     if (!older) updatedAtByHandle[page.handle] = Date.now();
-    if (page.cursorBottom && (older || !cursors[page.handle])) {
-      cursors[page.handle] = page.cursorBottom;
-    } else if (older) {
-      delete cursors[page.handle];
+    if (older) {
+      cursors[page.handle] = page.cursorBottom
+        ? { state: "available", value: page.cursorBottom }
+        : { state: "exhausted" };
+    } else if (!cursors[page.handle]) {
+      cursors[page.handle] = page.cursorBottom
+        ? { state: "available", value: page.cursorBottom }
+        : { state: "exhausted" };
     }
   }
   const nextCache = readCacheValue({
@@ -615,4 +662,25 @@ export async function refreshTwitterNews(
   };
   writeCache(nextCache);
   return { cache: nextCache, unavailableAccounts: failedHandles, errors };
+}
+
+export function refreshTwitterNews(
+  cached: TwitterNewsCache | null,
+  older = false,
+): Promise<TwitterNewsRefreshResult> {
+  const existing = refreshRequests.get(older);
+  if (existing) return existing;
+  const request = refreshQueue
+    .then(() =>
+      refreshTwitterNewsInner(readCachedTwitterNews() ?? cached, older),
+    )
+    .finally(() => {
+      if (refreshRequests.get(older) === request) refreshRequests.delete(older);
+    });
+  refreshQueue = request.then(
+    () => undefined,
+    () => undefined,
+  );
+  refreshRequests.set(older, request);
+  return request;
 }

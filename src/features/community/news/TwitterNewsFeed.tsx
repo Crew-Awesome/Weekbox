@@ -6,6 +6,7 @@ import {
   type GalleryItem,
 } from "features/browse/mod-details/modDetailsUtils";
 import { ModMediaGallery } from "features/browse/mod-details/ModMediaGallery";
+import { formatLocalizedDate } from "core/i18n";
 import {
   APPROVED_TWITTER_ACCOUNTS,
   isTwitterNewsStale,
@@ -123,9 +124,12 @@ function TwitterMedia({ post }: { post: TwitterNewsPost }) {
         modName={post.displayName}
         gallery={gallery}
         preserveAspectRatio
-        loadVideo={async (url) => {
+        loadVideo={async (url, forceRefresh = false) => {
           if (!isTauri()) return url;
-          const path = await invoke<string>("cache_twitter_media", { url });
+          const path = await invoke<string>("cache_twitter_media", {
+            url,
+            forceRefresh,
+          });
           return convertFileSrc(path);
         }}
       />
@@ -166,11 +170,11 @@ function TweetCard({ post }: { post: TwitterNewsPost }) {
           dateTime={date.toISOString()}
           className="flex-none font-[family-name:var(--wb-font-secondary)] text-[0.75rem] text-[var(--wb-text-muted)]"
         >
-          {new Intl.DateTimeFormat(undefined, {
+          {formatLocalizedDate(date, {
             month: "short",
             day: "numeric",
             year: "numeric",
-          }).format(date)}
+          })}
         </time>
       </header>
 
@@ -266,7 +270,7 @@ export function TwitterNewsFeed({
     cache &&
     APPROVED_TWITTER_ACCOUNTS.some((account) => {
       const cursor = cache.cursors[account.handle];
-      return typeof cursor === "string" && Boolean(cursor.trim());
+      return cursor?.state === "available";
     }),
   );
   const selectedAccountUnavailable = unavailableAccounts.some(
