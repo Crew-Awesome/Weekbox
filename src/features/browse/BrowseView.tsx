@@ -7,6 +7,7 @@ import { CustomScrollArea } from "components/atoms/CustomScrollArea";
 import { MediaCard } from "components/atoms/MediaCard";
 import { SearchBar } from "components/molecules/SearchBar";
 import { FilterDropdown } from "components/organisms/FilterDropdown";
+import { useTranslation } from "react-i18next";
 
 interface BrowseViewProps {
   query: string;
@@ -27,6 +28,7 @@ export function BrowseView({
   onSortChange,
   onSelectMod,
 }: BrowseViewProps) {
+  const { t } = useTranslation();
   const isMobile = useIsMobile();
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -66,7 +68,7 @@ export function BrowseView({
   return (
     <section
       className="flex min-h-0 w-full flex-1"
-      aria-label="Browse all mods"
+      aria-label={t("browse.title")}
     >
       <CustomScrollArea onViewportReady={setScrollRoot}>
         <div className="mx-auto flex min-h-full w-full max-w-[100rem] flex-col items-center gap-[1.5rem] p-[clamp(1rem,2.5vw,1.75rem)] text-center">
@@ -74,7 +76,7 @@ export function BrowseView({
             <div className="flex w-full flex-wrap items-center justify-between gap-[0.75rem] sm:flex-nowrap">
               <SearchBar
                 value={query}
-                placeholder="Search mods, engines, weeks..."
+                placeholder={t("search.modsEnginesWeeks")}
                 onChange={onQueryChange}
               />
               <FilterDropdown
@@ -96,11 +98,11 @@ export function BrowseView({
 
           {loading ? (
             <p className="py-[2rem] text-[0.9375rem] text-[var(--wb-text-muted)]">
-              Loading mods...
+              {t("browse.loading")}
             </p>
           ) : error && items.length === 0 ? (
             <p className="py-[2rem] text-[0.9375rem] text-[var(--wb-text-muted)]">
-              Could not load mods from GameBanana. {error}
+              {t("browse.loadFailed", { error })}
             </p>
           ) : items.length > 0 ? (
             <>
@@ -117,35 +119,35 @@ export function BrowseView({
                 </div>
               ) : (
                 <p className="py-[2rem] text-[0.9375rem] text-[var(--wb-text-muted)]">
-                  No mods found.
+                  {t("browse.noMods")}
                 </p>
               )}
               {error ? (
                 <div className="flex flex-col items-center gap-[0.5rem] py-[1rem] text-[0.875rem] text-[var(--wb-text-muted)]">
-                  <span>Could not load more mods. {error}</span>
+                  <span>{t("browse.loadMoreFailed", { error })}</span>
                   <button
                     type="button"
                     className="rounded-[0.375rem] border-0 bg-[var(--wb-bg-control)] px-[0.875rem] py-[0.5rem] text-[var(--wb-text-topbar)] transition-colors hover:text-[var(--wb-accent)]"
                     onClick={loadMore}
                   >
-                    Retry
+                    {t("common.retry")}
                   </button>
                 </div>
               ) : hasMore ? (
                 <div ref={sentinelRef} className="min-h-[1rem] w-full">
                   <span className="sr-only" role="status" aria-live="polite">
-                    {loadingMore ? "Loading more mods..." : ""}
+                    {loadingMore ? t("browse.loadingMore") : ""}
                   </span>
                 </div>
               ) : null}
             </>
           ) : error ? (
             <p className="py-[2rem] text-[0.9375rem] text-[var(--wb-text-muted)]">
-              Could not load more mods from GameBanana. {error}
+              {t("browse.loadMoreFailed", { error })}
             </p>
           ) : (
             <p className="py-[2rem] text-[0.9375rem] text-[var(--wb-text-muted)]">
-              No mods found.
+              {t("browse.noMods")}
             </p>
           )}
         </div>

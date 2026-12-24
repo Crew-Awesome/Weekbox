@@ -12,6 +12,7 @@ export default defineConfig(async () => ({
       assets: fileURLToPath(new URL("./src/assets", import.meta.url)),
       components: fileURLToPath(new URL("./src/components", import.meta.url)),
       core: fileURLToPath(new URL("./src/core", import.meta.url)),
+      shared: fileURLToPath(new URL("./shared", import.meta.url)),
       features: fileURLToPath(new URL("./src/features", import.meta.url)),
     },
   },

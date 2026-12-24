@@ -1,6 +1,7 @@
 import { playUiSound } from "core/audio/uiSound";
 import { SETTINGS_PANEL_CLASS } from "features/settings/settingsUtils";
 import { ToggleSwitch } from "components/atoms/ToggleSwitch";
+import { useTranslation } from "react-i18next";
 
 interface SettingsBehaviorSectionProps {
   hideOnLaunch: boolean;
@@ -15,16 +16,17 @@ export function SettingsBehaviorSection({
   onToggleHideOnLaunch,
   onToggleCarouselAutoPlay,
 }: SettingsBehaviorSectionProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-[0.625rem]">
       <div
         className={`${SETTINGS_PANEL_CLASS} flex items-center justify-between gap-[1rem]`}
       >
         <div className="min-w-0">
-          <p className="text-[0.9375rem]">Hide WeekBox while playing</p>
+          <p className="text-[0.9375rem]">{t("settings.hideWhilePlaying")}</p>
         </div>
         <ToggleSwitch
-          label="Hide WeekBox while playing"
+          label={t("settings.hideWhilePlaying")}
           checked={hideOnLaunch}
           onChange={(value) => {
             playUiSound(value ? "toggleOn" : "toggleOff");
@@ -36,10 +38,10 @@ export function SettingsBehaviorSection({
         className={`${SETTINGS_PANEL_CLASS} flex items-center justify-between gap-[1rem]`}
       >
         <div className="min-w-0">
-          <p className="text-[0.9375rem]">Auto-play featured carousel</p>
+          <p className="text-[0.9375rem]">{t("settings.carouselAutoPlay")}</p>
         </div>
         <ToggleSwitch
-          label="Auto-play featured carousel"
+          label={t("settings.carouselAutoPlay")}
           checked={carouselAutoPlay}
           onChange={(value) => {
             playUiSound(value ? "toggleOn" : "toggleOff");

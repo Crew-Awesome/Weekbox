@@ -9,6 +9,7 @@ import type {
 import type { Character } from "features/theme/useCharacterTheme";
 import { SidebarNavGroup } from "components/molecules/SidebarNavGroup";
 import { UiIcon } from "components/atoms/UiIcon";
+import { useTranslation } from "react-i18next";
 
 interface MobileSidebarProps {
   open: boolean;
@@ -33,6 +34,7 @@ export function MobileSidebar({
   onClose,
   onNavigate,
 }: MobileSidebarProps) {
+  const { t } = useTranslation();
   const [mounted, setMounted] = useState(open);
   const [shown, setShown] = useState(false);
   const [expandedGroup, setExpandedGroup] = useState<NavPageId | null>(
@@ -83,14 +85,14 @@ export function MobileSidebar({
       />
       <aside
         className={`relative z-[130] flex flex-col w-[min(18rem,82vw)] h-full pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] bg-[var(--wb-bg-titlebar)] text-[var(--wb-text-topbar)] transition-[transform,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${shown ? "translate-x-0" : "-translate-x-full"}`}
-        aria-label="WeekBox navigation sidebar"
+        aria-label={t("nav.sidebar")}
       >
         <div className="flex items-center justify-between gap-[0.75rem] px-[1rem] h-[3.75rem]">
           <div className="flex items-center gap-[0.625rem] min-w-0">
             <button
               type="button"
               onClick={onChangeCharacter}
-              aria-label={`Change character (currently ${character.name})`}
+              aria-label={`${t("nav.changeCharacter")} (${character.name})`}
               className="grid flex-none w-[2.25rem] h-[2.25rem] place-items-center rounded-full border-0 bg-transparent p-0 cursor-pointer"
             >
               <img
@@ -110,7 +112,7 @@ export function MobileSidebar({
 
           <button
             type="button"
-            aria-label="Close navigation menu"
+            aria-label={t("nav.closeNavigation")}
             onClick={onClose}
             className="grid flex-none w-[2rem] h-[2rem] place-items-center rounded-[0.375rem] border-0 bg-transparent text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)] hover:bg-[var(--wb-bg-control)] cursor-pointer transition-colors duration-150"
           >
@@ -120,7 +122,7 @@ export function MobileSidebar({
 
         <nav
           className="wb-mobile-hide-y-scrollbar flex flex-col flex-1 gap-[0.375rem] p-[0.75rem] overflow-y-auto"
-          aria-label="Mobile navigation"
+          aria-label={t("nav.mobileNavigation")}
         >
           {NAV_PAGES.map((page) => (
             <SidebarNavGroup

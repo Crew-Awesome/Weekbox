@@ -11,6 +11,7 @@ import { MediaCard } from "components/atoms/MediaCard";
 import { BoxedSearchBar } from "components/molecules/BoxedSearchBar";
 import { FilterDropdown } from "components/organisms/FilterDropdown";
 import { SquareCarousel } from "components/organisms/SquareCarousel";
+import { useTranslation } from "react-i18next";
 
 const GAMEBANANA_MOD_URL_PATTERN =
   /(?:https?:\/\/)?(?:www\.|m\.)?gamebanana\.com\/mods\/(?:download\/)?(\d+)/i;
@@ -36,6 +37,7 @@ export function DiscoveryView({
   onSelectMod,
   carouselAutoPlay = true,
 }: DiscoveryViewProps) {
+  const { t } = useTranslation();
   const isMobile = useIsMobile();
   const seasonal = useBrowseSeasonalBackground();
   const featuredItems = useFeaturedMods();
@@ -98,7 +100,7 @@ export function DiscoveryView({
         seasonal ? { backgroundColor: seasonal.backgroundColor } : undefined
       }
       className="relative flex flex-1 w-full min-h-0"
-      aria-label="Home"
+      aria-label={t("nav.home")}
     >
       {seasonal && (
         <div
@@ -131,7 +133,7 @@ export function DiscoveryView({
               {!isMobile && (
                 <BoxedSearchBar
                   value={query}
-                  placeholder="Search mods, paste a link for GameBanana"
+                  placeholder={t("search.modsAndLink")}
                   className="mx-auto w-full md:w-1/2 max-w-[40rem]"
                   onChange={handleSearchChange}
                 />
@@ -165,11 +167,11 @@ export function DiscoveryView({
 
             {loading ? (
               <p className="py-[2rem] text-[0.9375rem] text-[var(--wb-text-muted)]">
-                Loading mods...
+                {t("browse.loading")}
               </p>
             ) : error && items.length === 0 ? (
               <p className="py-[2rem] text-[0.9375rem] text-[var(--wb-text-muted)]">
-                Could not load mods from GameBanana. {error}
+                {t("browse.loadFailed", { error })}
               </p>
             ) : items.length > 0 ? (
               <>
@@ -186,31 +188,31 @@ export function DiscoveryView({
                   </div>
                 ) : (
                   <p className="py-[2rem] text-[0.9375rem] text-[var(--wb-text-muted)]">
-                    No mods found.
+                    {t("browse.noMods")}
                   </p>
                 )}
                 {error ? (
                   <div className="flex flex-col items-center gap-[0.5rem] py-[1rem] text-[0.875rem] text-[var(--wb-text-muted)]">
-                    <span>Could not load more mods. {error}</span>
+                    <span>{t("browse.loadMoreFailed", { error })}</span>
                     <button
                       type="button"
                       className="rounded-[0.375rem] border-0 bg-[var(--wb-bg-control)] px-[0.875rem] py-[0.5rem] text-[var(--wb-text-topbar)] transition-colors hover:text-[var(--wb-accent)]"
                       onClick={loadMore}
                     >
-                      Retry
+                      {t("common.retry")}
                     </button>
                   </div>
                 ) : hasMore ? (
                   <div ref={sentinelRef} className="min-h-[1rem] w-full">
                     <span className="sr-only" role="status" aria-live="polite">
-                      {loadingMore ? "Loading more mods..." : ""}
+                      {loadingMore ? t("browse.loadingMore") : ""}
                     </span>
                   </div>
                 ) : null}
               </>
             ) : (
               <p className="py-[2rem] text-[0.9375rem] text-[var(--wb-text-muted)]">
-                No mods found.
+                {t("browse.noMods")}
               </p>
             )}
           </div>

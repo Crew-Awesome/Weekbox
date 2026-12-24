@@ -114,7 +114,7 @@ export function ModDetailsSidebar({
           <button
             type="button"
             onClick={onPlayMod}
-            className="flex h-[2.875rem] flex-1 min-w-0 items-center justify-center gap-[0.625rem] rounded-[0.375rem] border-0 bg-[var(--wb-accent)] px-[1rem] text-[0.9375rem] text-[#0e141b] transition-opacity hover:opacity-85"
+            className="flex h-[2.875rem] flex-1 min-w-0 items-center justify-center gap-[0.625rem] rounded-[0.375rem] border-0 bg-[var(--wb-accent)] px-[1rem] text-[0.9375rem] text-[var(--wb-bg-app)] transition-opacity hover:opacity-85"
           >
             <svg
               aria-hidden="true"
@@ -130,7 +130,7 @@ export function ModDetailsSidebar({
             type="button"
             disabled={mobileExecutableBlocked}
             onClick={onOpenFilePicker}
-            className={`flex h-[2.875rem] flex-1 min-w-0 items-center justify-center gap-[0.625rem] rounded-[0.375rem] border-0 bg-[var(--wb-accent)] px-[1rem] text-[0.9375rem] text-[#0e141b] transition-opacity ${
+            className={`flex h-[2.875rem] flex-1 min-w-0 items-center justify-center gap-[0.625rem] rounded-[0.375rem] border-0 bg-[var(--wb-accent)] px-[1rem] text-[0.9375rem] text-[var(--wb-bg-app)] transition-opacity ${
               mobileExecutableBlocked
                 ? "cursor-not-allowed opacity-45"
                 : "hover:opacity-85"

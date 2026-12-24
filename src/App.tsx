@@ -4,6 +4,7 @@ import "./root.css";
 import { debugService } from "core/native/debug/debugService";
 import { useDpiScale } from "features/display/useDpiScale";
 import { AppRouter } from "features/navigation/AppRouter";
+import "core/i18n";
 
 export function App() {
   useDpiScale();

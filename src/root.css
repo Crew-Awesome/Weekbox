@@ -112,7 +112,9 @@
 :root {
   --wb-dpi: 1;
   --wb-font-primary:
-    "Funkin Options", Inter, system-ui, -apple-system, sans-serif;
+    "Funkin Options", "Noto Sans CJK SC", "Noto Sans CJK TC",
+    "Microsoft YaHei UI", "Microsoft JhengHei UI", "PingFang SC",
+    "PingFang TC", Inter, system-ui, -apple-system, sans-serif;
   --wb-font-mono: Consolas, "Courier New", monospace;
   --wb-font-inconsolata: "Inconsolata", Consolas, "Courier New", monospace;
   --wb-font-secondary: "Rubik", Inter, system-ui, -apple-system, sans-serif;
@@ -261,7 +263,18 @@
 }
 
 .wb-gallery-media-enter {
-  animation: wb-gallery-media-enter 500ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: wb-gallery-media-enter 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @keyframes wb-gallery-media-enter {

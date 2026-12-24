@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { playUiSound } from "core/audio/uiSound";
 import { SETTINGS_PANEL_CLASS } from "features/settings/settingsUtils";
 import { ToggleSwitch } from "components/atoms/ToggleSwitch";
+import { useTranslation } from "react-i18next";
 
 interface SettingsAudioSectionProps {
   soundsMuted: boolean;
@@ -16,13 +17,14 @@ export function SettingsAudioSection({
   onToggleSoundsMuted,
   onChangeSoundVolume,
 }: SettingsAudioSectionProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-[0.625rem]">
       <div className={SETTINGS_PANEL_CLASS}>
         <div className="flex items-center justify-between gap-[1rem]">
-          <span className="text-[0.9375rem]">Mute sound effects</span>
+          <span className="text-[0.9375rem]">{t("settings.muteSounds")}</span>
           <ToggleSwitch
-            label="Mute sound effects"
+            label={t("settings.muteSounds")}
             checked={soundsMuted}
             onChange={(value) => {
               if (value) playUiSound("toggleOff");
@@ -35,7 +37,7 @@ export function SettingsAudioSection({
 
       <label className={`${SETTINGS_PANEL_CLASS} flex flex-col gap-[0.625rem]`}>
         <span className="flex items-center justify-between text-[0.9375rem]">
-          <span>Sound effects volume</span>
+          <span>{t("settings.soundEffectsVolume")}</span>
           <span className="text-[0.8125rem] text-[var(--wb-text-muted)]">
             {soundVolume}%
           </span>
@@ -46,7 +48,7 @@ export function SettingsAudioSection({
           max="100"
           step="1"
           value={soundVolume}
-          aria-label="Sound effects volume"
+          aria-label={t("settings.soundEffectsVolume")}
           data-cursor={soundsMuted ? "cross" : "pointer"}
           disabled={soundsMuted}
           style={{ "--wb-volume-progress": `${soundVolume}%` } as CSSProperties}

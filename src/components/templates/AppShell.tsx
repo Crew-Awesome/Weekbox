@@ -11,6 +11,7 @@ import { useCharacterTheme } from "features/theme/useCharacterTheme";
 import { CustomCursor } from "components/atoms/CustomCursor";
 import { MobileSidebar } from "components/organisms/MobileSidebar";
 import { TitleBar } from "components/organisms/TitleBar";
+import { useTranslation } from "react-i18next";
 
 interface AppShellProps {
   activePage: NavPageId;
@@ -42,6 +43,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const isMobile = useIsMobile();
+  const { t } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const {
     character,
@@ -86,7 +88,7 @@ export function AppShell({
       />
       <main
         className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--wb-bg-stage)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]"
-        aria-label="WeekBox workspace"
+        aria-label={t("nav.workspace")}
       >
         {children}
       </main>

@@ -8,6 +8,7 @@ import {
 import type { LibraryTab } from "features/library/mods/ModsView";
 import { UiIcon } from "components/atoms/UiIcon";
 import { BoxedSearchBar } from "components/molecules/BoxedSearchBar";
+import { useTranslation } from "react-i18next";
 
 interface MobileTopbarContentProps {
   route: AppRouteId;
@@ -46,11 +47,12 @@ export function MobileTopbarContent({
   modDetailsTab,
   onModDetailsTabChange,
 }: MobileTopbarContentProps) {
+  const { t } = useTranslation();
   if (route === "HOME") {
     return (
       <BoxedSearchBar
         value={homeQuery}
-        placeholder="Search mods, paste a link for GameBanana"
+        placeholder={t("search.modsAndLink")}
         className="w-full"
         onChange={onHomeQueryChange}
       />
@@ -79,7 +81,7 @@ export function MobileTopbarContent({
       <div
         className="flex min-w-0 flex-1 items-center justify-end gap-[0.25rem]"
         role="tablist"
-        aria-label="Library sections"
+        aria-label={t("nav.librarySections")}
       >
         {visibleTabs.map((tab) => {
           const selected = modsTab === tab;
@@ -100,7 +102,7 @@ export function MobileTopbarContent({
                 name={tab.toLowerCase() as "mods" | "favorites" | "collections"}
                 className="h-[0.875rem] w-[0.875rem]"
               />
-              {tab}
+              {t(`library.${tab.toLowerCase()}Tab`)}
             </button>
           );
         })}
@@ -112,7 +114,7 @@ export function MobileTopbarContent({
     return (
       <BoxedSearchBar
         value={engineSearch}
-        placeholder="Search engines"
+        placeholder={t("search.engines")}
         className="w-full"
         onChange={onEngineSearchChange}
       />

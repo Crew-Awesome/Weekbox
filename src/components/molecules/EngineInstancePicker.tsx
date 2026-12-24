@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useAnchoredMenu } from "components/molecules/useAnchoredMenu";
+import { useTranslation } from "react-i18next";
 
 export interface EngineInstancePickerOption {
   id: string;
@@ -23,6 +24,7 @@ export function EngineInstancePicker({
   onAddEngine?: () => void;
   onChange: (ids: string[]) => void;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const anchorRef = useRef<HTMLButtonElement>(null);
@@ -61,8 +63,8 @@ export function EngineInstancePicker({
       <div className="flex items-center justify-between gap-[0.75rem] rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.75rem] py-[0.625rem] text-[0.75rem]">
         <span className="text-[var(--wb-text-muted)]">
           {selectedIds.length === 0
-            ? "Unassigned · No compatible engines installed"
-            : `${selectedIds.length} existing engine${selectedIds.length === 1 ? "" : "s"} assigned`}
+            ? t("enginePicker.noCompatible")
+            : t("enginePicker.existingAssigned", { count: selectedIds.length })}
         </span>
         {onAddEngine && (
           <button
@@ -70,7 +72,7 @@ export function EngineInstancePicker({
             onClick={onAddEngine}
             className="flex-none text-[var(--wb-accent)] transition-colors hover:brightness-110"
           >
-            Add engine
+            {t("engines.add")}
           </button>
         )}
       </div>
@@ -90,8 +92,8 @@ export function EngineInstancePicker({
         >
           <span className="truncate">
             {selectedIds.length === 0
-              ? "Unassigned"
-              : `${selectedIds.length} engine${selectedIds.length === 1 ? "" : "s"} assigned`}
+              ? t("enginePicker.unassigned")
+              : t("enginePicker.assigned", { count: selectedIds.length })}
           </span>
           <span aria-hidden="true" className="text-[var(--wb-text-muted)]">
             ▾
@@ -103,7 +105,7 @@ export function EngineInstancePicker({
             onClick={() => onChange([])}
             className="rounded-[0.375rem] px-[0.5rem] py-[0.5rem] text-[0.75rem] text-[var(--wb-text-muted)] transition-colors hover:text-[var(--wb-accent)]"
           >
-            Clear
+            {t("common.clear")}
           </button>
         )}
       </div>
@@ -115,18 +117,18 @@ export function EngineInstancePicker({
         >
           <input
             autoFocus
-            aria-label="Search engine instances"
+            aria-label={t("nav.searchEngineInstances")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Escape") setOpen(false);
             }}
-            placeholder="Search engines"
+            placeholder={t("search.engines")}
             className="mb-[0.375rem] h-[2.25rem] w-full rounded-[0.375rem] border-0 bg-[var(--wb-bg-control)] px-[0.625rem] text-[0.8125rem] text-[var(--wb-text-primary)] outline-none focus:ring-1 focus:ring-[var(--wb-accent)]"
           />
           <div
             role="listbox"
-            aria-label="Engine instances"
+            aria-label={t("nav.engineInstances")}
             aria-multiselectable="true"
             className="wb-mobile-hide-y-scrollbar max-h-[15rem] overflow-y-auto"
           >

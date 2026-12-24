@@ -112,6 +112,14 @@ const CHARACTERS = [
 const KEEP_THEME_KEY = "weekbox.keep-character-theme";
 const CHARACTER_KEY = "weekbox.character-theme";
 
+export function setCharacterThemePreference(characterId: string): void {
+  try {
+    window.localStorage.setItem(KEEP_THEME_KEY, "true");
+    window.localStorage.setItem(CHARACTER_KEY, characterId);
+    window.dispatchEvent(new CustomEvent("weekbox-character-theme", { detail: characterId }));
+  } catch {}
+}
+
 export type Character = (typeof CHARACTERS)[number];
 
 function readKeepTheme() {
@@ -143,12 +151,24 @@ export function useCharacterTheme() {
   const [hasCharacterChanged, setHasCharacterChanged] = useState(false);
   const currentCharacterId = useRef<Character["id"]>(character.id);
 
+  useLayoutEffect(() => {
+    const updateTheme = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      const next = CHARACTERS.find((item) => item.id === id);
+      if (!next) return;
+      currentCharacterId.current = next.id;
+      setCharacter(next);
+      setHasCharacterChanged(false);
+    };
+    window.addEventListener("weekbox-character-theme", updateTheme);
+    return () => window.removeEventListener("weekbox-character-theme", updateTheme);
+  }, []);
+
   const setKeepTheme = useCallback((enabled: boolean) => {
     setKeepThemeState(enabled);
     try {
       if (enabled) {
-        window.localStorage.setItem(KEEP_THEME_KEY, "true");
-        window.localStorage.setItem(CHARACTER_KEY, currentCharacterId.current);
+        setCharacterThemePreference(currentCharacterId.current);
       } else {
         window.localStorage.removeItem(KEEP_THEME_KEY);
         window.localStorage.removeItem(CHARACTER_KEY);

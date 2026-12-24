@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import type { WindowAction, WindowControlSpec } from "core/types/window";
 import { windowService } from "core/native/window/windowService";
+import { useTranslation } from "react-i18next";
 
 export function useWindowControls() {
+  const { t } = useTranslation();
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -24,13 +26,13 @@ export function useWindowControls() {
   };
 
   const controls: WindowControlSpec[] = [
-    { action: "minimize", label: "Minimize" },
+    { action: "minimize", label: t("window.minimize") },
     {
       action: "maximize",
-      label: isMaximized ? "Restore" : "Maximize",
+      label: isMaximized ? t("window.restore") : t("window.maximize"),
       isMaximized,
     },
-    { action: "close", label: "Close" },
+    { action: "close", label: t("common.close") },
   ];
 
   return {

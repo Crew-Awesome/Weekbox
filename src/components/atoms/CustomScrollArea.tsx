@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 interface CustomScrollAreaProps {
   children: ReactNode;
@@ -12,6 +13,7 @@ export function CustomScrollArea({
   viewportClassName = "",
   onViewportReady,
 }: CustomScrollAreaProps) {
+  const { t } = useTranslation();
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const thumbRef = useRef<HTMLDivElement | null>(null);
   const dragStart = useRef<{ y: number; scrollTop: number } | null>(null);
@@ -160,7 +162,7 @@ export function CustomScrollArea({
           <div
             ref={thumbRef}
             role="scrollbar"
-            aria-label="Page scroll"
+            aria-label={t("nav.scrollPage")}
             aria-controls={viewportId}
             aria-orientation="vertical"
             aria-valuemin={0}

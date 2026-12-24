@@ -4,6 +4,18 @@ import type {
   NavSubItemId,
 } from "core/types/navigation";
 import { NavMenuItem } from "components/atoms/NavMenuItem";
+import { useTranslation } from "react-i18next";
+
+const NAV_TRANSLATION_KEYS: Record<string, string> = {
+  HOME: "nav.home",
+  LIBRARY: "nav.library",
+  MODS: "nav.mods",
+  ENGINES: "nav.engines",
+  DOWNLOADS: "nav.downloads",
+  COMMUNITY: "nav.community",
+  NEWS: "nav.news",
+  EVENTS: "nav.events",
+};
 
 interface NavDropdownItemProps {
   page: NavPageSpec;
@@ -28,6 +40,8 @@ export function NavDropdownItem({
   onSelectPage,
   onSelectSubItem,
 }: NavDropdownItemProps) {
+  const { t } = useTranslation();
+  const translated = (label: string) => t(NAV_TRANSLATION_KEYS[label] ?? label);
   const hasItems = Boolean(page.items && page.items.length > 0);
   const dropdownPosition =
     dropdownDirection === "up"
@@ -65,20 +79,20 @@ export function NavDropdownItem({
               }
         }
       >
-        {page.label}
+        {translated(page.label)}
       </button>
 
       {hasItems && isOpen && page.items && (
         <div
           className={`absolute ${dropdownPosition} z-[100] flex flex-col gap-0.5 min-w-[8.5rem] w-max px-1.5 pb-1.5 pt-1 bg-[var(--wb-bg-titlebar)] transition-colors duration-500 wb-no-drag`}
           role="menu"
-          aria-label={page.label}
+          aria-label={translated(page.label)}
         >
           {page.items.map((item) => (
             <NavMenuItem
               key={item.id}
               id={item.id}
-              label={item.label}
+              label={translated(item.label)}
               active={isActive && activeSubItem === item.id}
               onSelect={(subId) => onSelectSubItem(page.id, subId)}
             />

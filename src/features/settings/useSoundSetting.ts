@@ -3,6 +3,12 @@ import { useCallback, useState } from "react";
 const STORAGE_KEY = "weekbox.ui-sounds-muted";
 const VOLUME_STORAGE_KEY = "weekbox.ui-sounds-volume";
 
+export function setSoundsMutedPreference(nextMuted: boolean): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, String(nextMuted));
+  } catch {}
+}
+
 function readMuted(): boolean {
   if (typeof window === "undefined") return false;
   try {
@@ -17,9 +23,7 @@ export function useSoundSetting() {
 
   const setMuted = useCallback((nextMuted: boolean) => {
     setMutedState(nextMuted);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, String(nextMuted));
-    } catch {}
+    setSoundsMutedPreference(nextMuted);
   }, []);
 
   return [muted, setMuted] as const;
