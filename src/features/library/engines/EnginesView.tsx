@@ -18,6 +18,7 @@ import { EngineIcon, buttonClass } from "features/library/engines/engineUi";
 import { useEnginesState } from "features/library/engines/useEnginesState";
 import { useIsMobile } from "features/display/useIsMobile";
 import { BoxedSearchBar } from "components/molecules/BoxedSearchBar";
+import { useTranslation } from "react-i18next";
 
 export function EnginesView({
   search: controlledSearch,
@@ -26,6 +27,7 @@ export function EnginesView({
   search?: string;
   onSearchChange?: (search: string) => void;
 } = {}) {
+  const { t } = useTranslation();
   const isMobile = useIsMobile();
   const {
     families,
@@ -61,13 +63,13 @@ export function EnginesView({
   return (
     <main
       className="wb-mobile-hide-y-scrollbar flex min-h-0 flex-1 flex-col gap-[0.875rem] overflow-y-auto p-[clamp(1rem,2.5vw,1.75rem)]"
-      aria-label="Engines"
+      aria-label={t("engines.title")}
     >
       <header className="flex flex-wrap items-center gap-[0.75rem]">
         {!isMobile && (
           <BoxedSearchBar
             value={search}
-            placeholder="Search engines"
+            placeholder={t("search.engines")}
             className="mr-auto w-full max-w-[20rem]"
             onChange={setSearch}
           />
@@ -78,14 +80,14 @@ export function EnginesView({
             onClick={() => setWorkflow("import")}
             className={buttonClass(true)}
           >
-            Import Engine
+            {t("engines.import")}
           </button>
           <button
             type="button"
             onClick={() => setWorkflow("add")}
             className={buttonClass()}
           >
-            Add Engine
+            {t("engines.add")}
           </button>
         </div>
       </header>
@@ -99,14 +101,14 @@ export function EnginesView({
       )}
       <nav
         className="flex flex-wrap items-center gap-[0.25rem]"
-        aria-label="Filter engines by family"
+        aria-label={t("nav.filterEngineFamilies")}
       >
         <button
           type="button"
           onClick={() => setSelectedFamily(null)}
           className={`rounded-[0.375rem] px-[0.625rem] py-[0.375rem] text-[0.75rem] ${selectedFamily === null ? "bg-[var(--wb-bg-surface-active)] text-[var(--wb-accent)]" : "text-[var(--wb-text-muted)] hover:bg-[var(--wb-bg-surface-hover)] hover:text-[var(--wb-text-primary)]"}`}
         >
-          All{" "}
+          {t("common.all")} {" "}
           <span className="ml-[0.25rem] tabular-nums">{instances.length}</span>
         </button>
         {visibleFamilies.map((family) => (
@@ -131,11 +133,11 @@ export function EnginesView({
       </nav>
       <section
         className="flex flex-col gap-[0.375rem]"
-        aria-label="Installed engines"
+        aria-label={t("nav.installedEngines")}
       >
         {loading && (
           <p className="py-[0.5rem] text-[0.8125rem] text-[var(--wb-text-muted)]">
-            Loading installed engines…
+            {t("engines.loading")}
           </p>
         )}
         {!loading &&
@@ -163,8 +165,8 @@ export function EnginesView({
         {!loading && visible.length === 0 && (
           <p className="py-[0.5rem] text-[0.8125rem] text-[var(--wb-text-muted)]">
             {instances.length
-              ? "No matching engine instances."
-              : "No engines installed yet."}
+              ? t("engines.noMatchingInstances")
+              : t("engines.noneInstalled")}
           </p>
         )}
       </section>

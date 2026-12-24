@@ -1,17 +1,121 @@
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rusqlite::{OptionalExtension, Transaction, params};
-use serde_json::{Value, json};
-use tauri::{AppHandle, Manager};
+use rusqlite::{params, OptionalExtension, Transaction};
+use serde_json::{json, Value};
+use std::sync::{Mutex, MutexGuard};
+use tauri::{AppHandle, Emitter, Manager};
+
+#[derive(Default)]
+struct LegacyImportControl {
+    running: bool,
+    cancelled: bool,
+    committing: bool,
+}
+
+static LEGACY_IMPORT_CONTROL: Mutex<LegacyImportControl> = Mutex::new(LegacyImportControl {
+    running: false,
+    cancelled: false,
+    committing: false,
+});
+
+fn import_control() -> MutexGuard<'static, LegacyImportControl> {
+    LEGACY_IMPORT_CONTROL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn import_cancelled() -> bool {
+    import_control().cancelled
+}
+
+fn begin_import_commit() -> Result<(), String> {
+    let mut control = import_control();
+    if control.cancelled {
+        return Err("WeekBox library import was cancelled before saving.".into());
+    }
+    control.committing = true;
+    Ok(())
+}
+
+pub const LEGACY_IMPORT_PROGRESS_EVENT: &str = "legacy-import-progress";
+
+pub fn cancel_legacy_library_import() {
+    let mut control = import_control();
+    if control.running && !control.committing {
+        control.cancelled = true;
+    }
+}
+
+struct LegacyImportGuard;
+
+impl LegacyImportGuard {
+    fn start() -> Result<Self, String> {
+        let mut control = import_control();
+        if control.running {
+            return Err("A WeekBox library import is already running.".into());
+        }
+        *control = LegacyImportControl {
+            running: true,
+            ..LegacyImportControl::default()
+        };
+        Ok(Self)
+    }
+}
+
+impl Drop for LegacyImportGuard {
+    fn drop(&mut self) {
+        *import_control() = LegacyImportControl::default();
+    }
+}
+
+struct ArtworkImportGuard {
+    paths: Vec<PathBuf>,
+    committed: bool,
+}
+
+impl Drop for ArtworkImportGuard {
+    fn drop(&mut self) {
+        if !self.committed {
+            for path in &self.paths {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
+}
+
+fn legacy_language(root: &Path) -> Option<String> {
+    [
+        "config/settings.json",
+        "data/settings.json",
+        "settings.json",
+    ]
+    .into_iter()
+    .filter_map(|name| read_json(&root.join(name)).ok().flatten())
+    .find_map(|settings| {
+        settings
+            .get("language")
+            .or_else(|| settings.get("locale"))
+            .or_else(|| {
+                settings
+                    .get("settings")
+                    .and_then(|value| value.get("language"))
+            })
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+    })
+}
 
 use crate::models::engines::EngineInstance;
 use crate::models::library::{LegacyLibraryPreview, LibraryMod};
 
-use super::operations::begin_resource_operation;
 use super::db::{connection, new_id, notify_library_changed, now};
-use super::paths::{executable_in_folder, is_reparse_point, mod_executable_in_folder, path_key, stable_path_id};
-use super::mods::{insert_mod, store_custom_artwork, valid_avatar_url};
+use super::mods::{insert_mod, store_custom_artwork_tracked, valid_avatar_url};
+use super::operations::begin_resource_operation;
+use super::paths::{
+    executable_in_folder, is_reparse_point, mod_executable_in_folder, path_key, stable_path_id,
+};
 use super::storage::files_equal;
 
 fn read_json(path: &Path) -> Result<Option<Value>, String> {
@@ -151,6 +255,87 @@ fn parse_legacy_mods(root: &Path) -> Result<Vec<Value>, String> {
     })
 }
 
+fn legacy_tags(item: &Value) -> Vec<String> {
+    let Some(tags) = item.get("tags").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut seen = HashSet::new();
+    tags.iter()
+        .filter_map(Value::as_str)
+        .map(|tag| {
+            tag.trim()
+                .trim_start_matches('#')
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|tag| {
+            !tag.is_empty() && tag.chars().count() <= 48 && seen.insert(tag.to_lowercase())
+        })
+        .take(20)
+        .collect()
+}
+
+fn collection_counts(
+    conn: &rusqlite::Connection,
+    mods: &[(Value, PathBuf, Option<String>)],
+) -> Result<(usize, usize), String> {
+    let names: HashSet<String> = mods
+        .iter()
+        .flat_map(|(item, _, _)| legacy_tags(item))
+        .map(|name| name.to_lowercase())
+        .collect();
+    let mut existing = 0;
+    for name in &names {
+        existing += conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM collections WHERE name=?1 COLLATE NOCASE)",
+                [name],
+                |row| row.get::<_, bool>(0),
+            )
+            .map_err(|error| error.to_string())? as usize;
+    }
+    Ok((names.len(), existing))
+}
+
+fn add_legacy_collection_tags(
+    tx: &Transaction<'_>,
+    mod_id: &str,
+    item: &Value,
+    created: &mut HashSet<String>,
+    existing: &mut HashSet<String>,
+) -> Result<(), String> {
+    for name in legacy_tags(item) {
+        let found = tx
+            .query_row(
+                "SELECT id FROM collections WHERE name=?1 COLLATE NOCASE",
+                [&name],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()
+            .map_err(|error| error.to_string())?;
+        let collection_id = if let Some(id) = found {
+            existing.insert(name.to_lowercase());
+            id
+        } else {
+            let id = new_id("collection");
+            tx.execute(
+                "INSERT INTO collections(id,name,created_at) VALUES (?1,?2,?3)",
+                params![id, name, now()],
+            )
+            .map_err(|error| format!("Could not import a WeekBox v2 collection: {error}"))?;
+            created.insert(name.to_lowercase());
+            id
+        };
+        tx.execute(
+            "INSERT OR IGNORE INTO collection_mods(collection_id,mod_id) VALUES (?1,?2)",
+            params![collection_id, mod_id],
+        )
+        .map_err(|error| format!("Could not add a mod to its imported collection: {error}"))?;
+    }
+    Ok(())
+}
+
 fn engine_candidates(root: &Path) -> Result<Vec<EngineInstance>, String> {
     let Some(value) = read_json(&root.join("data/custom-engines.json"))? else {
         return Ok(Vec::new());
@@ -277,11 +462,7 @@ fn legacy_mods_rooted(root: &Path) -> Result<Vec<(Value, PathBuf, Option<String>
     let mods_root = root.join("mods");
     Ok(parse_legacy_mods(root)?
         .into_iter()
-        .filter_map(|mut item| {
-            if let Some(object) = item.as_object_mut() {
-                object.remove("tags");
-                object.remove("bookmarks");
-            }
+        .filter_map(|item| {
             let folder = item
                 .get("folderName")
                 .and_then(Value::as_str)
@@ -417,7 +598,19 @@ pub fn preview_legacy_library(
             .unwrap_or(false)
         })
         .count();
-    let mut warnings = vec!["WeekBox imports metadata and references the existing files in place. Keep the v2 installation closed while using v3.".to_string(), "Legacy tags and bookmarks are not imported.".to_string()];
+    let (collections_detected, collections_existing) = collection_counts(&conn, &mods)?;
+    let required_space_bytes = mods
+        .iter()
+        .filter_map(|(legacy, _, _)| {
+            legacy
+                .get("coverPath")
+                .and_then(Value::as_str)
+                .map(|path| resolve_legacy_artwork(&root, path))
+                .and_then(|path| fs::metadata(path).ok())
+                .map(|metadata| metadata.len())
+        })
+        .fold(0u64, u64::saturating_add);
+    let mut warnings = vec!["WeekBox references installed mod and engine files in their existing locations; it does not move or copy them. Keep the v2 installation closed while using v3.".to_string(), "V2 mod tags are imported as V3 collections. Online bookmarks are not migrated.".to_string()];
     for (legacy, mod_path, _) in &mods {
         let family = legacy.get("engineId").and_then(Value::as_str);
         let version = legacy.get("engineVersion").and_then(Value::as_str);
@@ -454,9 +647,13 @@ pub fn preview_legacy_library(
         engines_existing,
         engines_missing: missing_engines,
         engines_unsupported: custom_unsupported,
+        collections_detected,
+        collections_imported: 0,
+        collections_existing,
         missing_files,
         conflicts,
-        required_space_bytes: 0,
+        required_space_bytes,
+        legacy_language: legacy_language(&root),
         already_imported: imported,
         warnings,
     })
@@ -622,16 +819,35 @@ pub fn import_legacy_library(
     app: &AppHandle,
     source: &str,
 ) -> Result<LegacyLibraryPreview, String> {
-    let _operation = begin_resource_operation("legacy", &path_key(Path::new(source)))?;
+    let _import_guard = LegacyImportGuard::start()?;
+    let mut artwork_guard = ArtworkImportGuard {
+        paths: Vec::new(),
+        committed: false,
+    };
+    let _operation = begin_resource_operation("legacy-import", "single")?;
     let preview = preview_legacy_library(app, source)?;
     let root = PathBuf::from(&preview.source_path);
     let mut engines = engine_candidates(&root)?;
     engines.extend(builtin_engine_candidates(&root));
+    let engine_total = engines.len();
     let mod_entries = legacy_mods_rooted(&root)?;
     let mut conn = connection(app)?;
     let tx = conn.transaction().map_err(|error| error.to_string())?;
     let mut inserted_engines = 0usize;
-    for engine in &mut engines {
+    let mut created_collections = HashSet::new();
+    let mut existing_collections = HashSet::new();
+    for (index, engine) in engines.iter_mut().enumerate() {
+        if import_cancelled() {
+            return Err(
+                "WeekBox v2 library import was cancelled. No imported changes were saved.".into(),
+            );
+        }
+        let _ = app.emit(
+            LEGACY_IMPORT_PROGRESS_EVENT,
+            serde_json::json!({
+                "stage": "engines", "current": index + 1, "total": engine_total
+            }),
+        );
         let existing_id = tx
             .query_row(
                 "SELECT id FROM engine_instances WHERE path_key=?1",
@@ -669,7 +885,19 @@ pub fn import_legacy_library(
         inserted_engines += 1;
     }
     let mut inserted_mods = 0usize;
-    for (legacy, path, executable) in mod_entries {
+    let mod_total = mod_entries.len();
+    for (index, (legacy, path, executable)) in mod_entries.into_iter().enumerate() {
+        if import_cancelled() {
+            return Err(
+                "WeekBox v2 library import was cancelled. No imported changes were saved.".into(),
+            );
+        }
+        let _ = app.emit(
+            LEGACY_IMPORT_PROGRESS_EVENT,
+            serde_json::json!({
+                "stage": "mods", "current": index + 1, "total": mod_total
+            }),
+        );
         let key = path_key(&path);
         let existing_id: Option<String> = tx
             .query_row("SELECT id FROM mods WHERE path_key=?1", [&key], |row| {
@@ -679,6 +907,13 @@ pub fn import_legacy_library(
             .map_err(|error| error.to_string())?;
         if let Some(existing_id) = existing_id {
             persist_legacy_associations(&tx, &existing_id, &legacy, &path, &engines, true)?;
+            add_legacy_collection_tags(
+                &tx,
+                &existing_id,
+                &legacy,
+                &mut created_collections,
+                &mut existing_collections,
+            )?;
             continue;
         }
         let name = legacy
@@ -732,7 +967,10 @@ pub fn import_legacy_library(
             .and_then(|value| {
                 Path::new(&value)
                     .is_file()
-                    .then(|| store_custom_artwork(app, &id, &value).ok())
+                    .then(|| {
+                        store_custom_artwork_tracked(app, &id, &value, &mut artwork_guard.paths)
+                            .ok()
+                    })
                     .flatten()
             });
         let source = legacy
@@ -782,8 +1020,6 @@ pub fn import_legacy_library(
                     object.insert("authorAvatar".into(), Value::String(avatar.into()));
                 }
             }
-            object.remove("tags");
-            object.remove("bookmarks");
             object.insert("ownership".into(), Value::String("legacy".into()));
         }
         let last_played_at = legacy
@@ -835,18 +1071,124 @@ pub fn import_legacy_library(
             metadata: metadata.clone(),
         };
         insert_mod(&tx, &item, &metadata.to_string())?;
+        add_legacy_collection_tags(
+            &tx,
+            &item.id,
+            &legacy,
+            &mut created_collections,
+            &mut existing_collections,
+        )?;
         for (engine_id, destination) in associated_paths {
             tx.execute("INSERT INTO mod_engine_associations(mod_id,engine_instance_id,mod_folder) VALUES (?1,?2,?3) ON CONFLICT(mod_id,engine_instance_id) DO UPDATE SET mod_folder=excluded.mod_folder", params![item.id,engine_id,destination.to_string_lossy().as_ref()]).map_err(|error| error.to_string())?;
         }
         inserted_mods += 1;
     }
+    if import_cancelled() {
+        return Err(
+            "WeekBox v2 library import was cancelled. No imported changes were saved.".into(),
+        );
+    }
     let source_key = path_key(&root);
     tx.execute("INSERT INTO legacy_imports(source_path_key,source_path,imported_at,imported_mods,imported_engines) VALUES (?1,?2,?3,?4,?5) ON CONFLICT(source_path_key) DO UPDATE SET imported_at=excluded.imported_at,imported_mods=legacy_imports.imported_mods+excluded.imported_mods,imported_engines=legacy_imports.imported_engines+excluded.imported_engines", params![source_key,preview.source_path,now(),inserted_mods,inserted_engines]).map_err(|error| error.to_string())?;
+    begin_import_commit()?;
     tx.commit()
         .map_err(|error| format!("Legacy library import did not commit: {error}"))?;
+    artwork_guard.committed = true;
     notify_library_changed(app);
     let mut result = preview_legacy_library(app, &preview.source_path)?;
     result.mods_imported = inserted_mods;
     result.engines_imported = inserted_engines;
+    result.collections_detected = preview.collections_detected;
+    result.collections_imported = created_collections.len();
+    result.collections_existing = preview.collections_existing;
     Ok(result)
+}
+
+#[cfg(test)]
+mod migration_collection_tests {
+    use super::*;
+
+    fn test_schema(conn: &rusqlite::Connection) {
+        conn.execute_batch(
+            "CREATE TABLE collections(id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, created_at INTEGER NOT NULL);
+             CREATE TABLE collection_mods(collection_id TEXT NOT NULL, mod_id TEXT NOT NULL, UNIQUE(collection_id, mod_id));",
+        )
+        .expect("test schema should initialize");
+    }
+
+    #[test]
+    fn converts_v2_tags_and_merges_duplicate_memberships() {
+        let mut conn = rusqlite::Connection::open_in_memory().expect("memory DB");
+        test_schema(&conn);
+        let mut created = HashSet::new();
+        let mut existing = HashSet::new();
+        let tx = conn.transaction().expect("transaction");
+        add_legacy_collection_tags(
+            &tx,
+            "mod-a",
+            &json!({ "tags": ["#Story Mode", "story   mode", "Practice"] }),
+            &mut created,
+            &mut existing,
+        )
+        .expect("first tag import");
+        add_legacy_collection_tags(
+            &tx,
+            "mod-a",
+            &json!({ "tags": ["Story Mode"] }),
+            &mut created,
+            &mut existing,
+        )
+        .expect("duplicate membership is ignored");
+        add_legacy_collection_tags(
+            &tx,
+            "mod-b",
+            &json!({ "tags": ["story mode"] }),
+            &mut created,
+            &mut existing,
+        )
+        .expect("existing collection is reused");
+        tx.commit().expect("commit");
+
+        let name: String = conn
+            .query_row(
+                "SELECT name FROM collections WHERE name='story mode' COLLATE NOCASE",
+                [],
+                |row| row.get(0),
+            )
+            .expect("display name");
+        assert_eq!(name, "Story Mode");
+        let collection_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM collections WHERE name='story mode' COLLATE NOCASE",
+                [],
+                |row| row.get(0),
+            )
+            .expect("collection count");
+        assert_eq!(collection_count, 1);
+        let membership_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM collection_mods", [], |row| row.get(0))
+            .expect("membership count");
+        assert_eq!(membership_count, 3);
+    }
+
+    #[test]
+    fn dropping_transaction_rolls_back_collection_import() {
+        let mut conn = rusqlite::Connection::open_in_memory().expect("memory DB");
+        test_schema(&conn);
+        {
+            let tx = conn.transaction().expect("transaction");
+            add_legacy_collection_tags(
+                &tx,
+                "mod-a",
+                &json!({ "tags": ["Uncommitted"] }),
+                &mut HashSet::new(),
+                &mut HashSet::new(),
+            )
+            .expect("tag import");
+        }
+        let count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM collections", [], |row| row.get(0))
+            .expect("collection count");
+        assert_eq!(count, 0);
+    }
 }

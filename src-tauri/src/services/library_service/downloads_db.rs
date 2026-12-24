@@ -1,14 +1,14 @@
 use std::path::Path;
 
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{params, OptionalExtension};
 use tauri::AppHandle;
 
 use crate::models::downloads::{DownloadItem, EnqueueDownloadRequest};
 
 use super::db::{connection, now};
-use super::paths::{path_is_within, path_key};
 use super::engines::list_engine_instances;
 use super::mods::list_mods;
+use super::paths::{path_is_within, path_key};
 
 pub fn download_installation_is_registered(
     app: &AppHandle,

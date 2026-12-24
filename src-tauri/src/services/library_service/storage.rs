@@ -1,19 +1,25 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{params, OptionalExtension};
 use serde_json::Value;
 use tauri::AppHandle;
 
 use crate::models::engines::EngineInstance;
 use crate::models::library::{LibraryMod, LibraryStorageInfo, StorageTransferRecovery};
 
-use super::operations::{begin_resource_operation, begin_storage_transfer};
 use super::db::{connection, new_id, notify_library_changed, now};
-use super::paths::{ensure_library_available, is_reparse_point, library_root, normalized_path, path_is_within, path_key, relative_path, safe_executable};
 use super::engines::list_engine_instances;
+use super::links::{
+    inject_mod, injection_destination, recorded_injection_destination, remove_mod_link,
+    validate_recorded_injection,
+};
 use super::mods::list_mods;
-use super::links::{inject_mod, injection_destination, recorded_injection_destination, remove_mod_link, validate_recorded_injection};
+use super::operations::{begin_resource_operation, begin_storage_transfer};
+use super::paths::{
+    ensure_library_available, is_reparse_point, library_root, normalized_path, path_is_within,
+    path_key, relative_path, safe_executable,
+};
 use super::runtime::running_mods;
 
 pub(super) fn copy_tree_into_reserved(source: &Path, destination: &Path) -> Result<(), String> {
@@ -102,6 +108,7 @@ pub(super) fn verify_tree_copy(source: &Path, destination: &Path) -> Result<(), 
 
 pub fn storage_info(app: &AppHandle) -> Result<LibraryStorageInfo, String> {
     let root = library_root(app)?;
+    let available_bytes = available_space(&root).ok();
     let mods = list_mods(app)?;
     let engines = list_engine_instances(app)?;
     let mut registered_bytes = 0u64;
@@ -124,6 +131,7 @@ pub fn storage_info(app: &AppHandle) -> Result<LibraryStorageInfo, String> {
     }
     Ok(LibraryStorageInfo {
         root: root.to_string_lossy().into_owned(),
+        available_bytes,
         mods: mods.len(),
         engines: engines.len(),
         registered_bytes,
@@ -1272,4 +1280,102 @@ fn files_equal_filtered_at(
                 files_equal_filtered_at(path, other, &relative.join(name), excluded)
             })
         })
+}
+
+pub fn validate_library_location(
+    app: &AppHandle,
+    selected_parent: &str,
+    required_bytes: u64,
+) -> Result<u64, String> {
+    let parent = PathBuf::from(selected_parent)
+        .canonicalize()
+        .map_err(|error| format!("Choose an existing destination folder: {error}"))?;
+    if !parent.is_dir() || is_reparse_point(&parent) {
+        return Err("Choose a regular, writable destination folder.".into());
+    }
+    let current = library_root(app)?
+        .canonicalize()
+        .map_err(|error| error.to_string())?;
+    let target = parent.join("WeekBoxLibrary");
+    if path_key(&target) == path_key(&current) {
+        return available_space(&parent);
+    }
+    if parent.starts_with(&current) || current.starts_with(&parent) {
+        return Err("Choose a destination outside the current library folder.".into());
+    }
+    if target.exists() {
+        return Err(
+            "A WeekBoxLibrary folder already exists there. Choose an empty parent folder.".into(),
+        );
+    }
+    let available = available_space(&parent)?;
+    if available < required_bytes {
+        return Err("There is not enough free space for the selected library location.".into());
+    }
+    let probe = parent.join(format!(
+        ".weekbox-library-write-test-{}",
+        std::process::id()
+    ));
+    let file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)
+        .map_err(|error| format!("The selected library folder is not writable: {error}"))?;
+    drop(file);
+    fs::remove_file(probe)
+        .map_err(|error| format!("Could not clean up the library folder check: {error}"))?;
+    Ok(available)
+}
+
+pub fn available_space(path: &Path) -> Result<u64, String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetDiskFreeSpaceExW(
+                directory: *const u16,
+                available: *mut u64,
+                total: *mut u64,
+                free: *mut u64,
+            ) -> i32;
+        }
+        let mut wide = path
+            .canonicalize()
+            .unwrap_or_else(|_| path.to_path_buf())
+            .as_os_str()
+            .encode_wide()
+            .collect::<Vec<_>>();
+        wide.push(0);
+        let mut available = 0;
+        let success = unsafe {
+            GetDiskFreeSpaceExW(
+                wide.as_ptr(),
+                &mut available,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        return (success != 0)
+            .then_some(available)
+            .ok_or_else(|| "Could not check available disk space.".into());
+    }
+    #[cfg(not(windows))]
+    {
+        let output = std::process::Command::new("df")
+            .args(["-Pk", path.to_string_lossy().as_ref()])
+            .output()
+            .map_err(|error| format!("Could not check available disk space: {error}"))?;
+        if !output.status.success() {
+            return Err("Could not check available disk space.".into());
+        }
+        let text = String::from_utf8_lossy(&output.stdout);
+        let available_kib = text
+            .lines()
+            .last()
+            .and_then(|line| line.split_whitespace().nth(3))
+            .and_then(|value| value.parse::<u64>().ok())
+            .ok_or_else(|| "Could not read available disk space.".to_string())?;
+        Ok(available_kib.saturating_mul(1024))
+    }
 }

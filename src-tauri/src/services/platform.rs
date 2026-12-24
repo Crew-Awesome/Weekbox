@@ -60,7 +60,9 @@ fn executable_format(path: &Path) -> ExecutableFormat {
                 | [0xfe, 0xed, 0xfa, 0xcf]
                 | [0xcf, 0xfa, 0xed, 0xfe]
                 | [0xca, 0xfe, 0xba, 0xbe]
+                | [0xca, 0xfe, 0xba, 0xbf]
                 | [0xbe, 0xba, 0xfe, 0xca]
+                | [0xbf, 0xba, 0xfe, 0xca]
         )
     {
         return ExecutableFormat::Mac;
@@ -261,7 +263,8 @@ fn mach_executable_supported(path: &Path) -> bool {
         }
         let count = u64::from(read_u32(count_bytes));
         let entry_size = if wide_offsets { 32 } else { 20 };
-        if count > 64 || 8 + count * entry_size > length {
+        let table_end = 8u64.saturating_add(count.saturating_mul(entry_size));
+        if count == 0 || count > 64 || table_end > length {
             return false;
         }
         let supported_cpu = match std::env::consts::ARCH {
@@ -269,16 +272,17 @@ fn mach_executable_supported(path: &Path) -> bool {
             "aarch64" => 0x0100000c,
             _ => return false,
         };
-        for _ in 0..count {
+        let mut ranges = Vec::with_capacity(count as usize);
+        for index in 0..count {
             let mut entry = [0; 32];
+            if file.seek(SeekFrom::Start(8 + index * entry_size)).is_err() {
+                return false;
+            }
             if file.read_exact(&mut entry[..entry_size as usize]).is_err() {
                 return false;
             }
             let cpu = read_u32([entry[0], entry[1], entry[2], entry[3]]);
-            if cpu != supported_cpu {
-                continue;
-            }
-            let (slice_offset, slice_size) = if wide_offsets {
+            let (slice_offset, slice_size, alignment) = if wide_offsets {
                 (
                     read_u64([
                         entry[8], entry[9], entry[10], entry[11], entry[12], entry[13], entry[14],
@@ -288,20 +292,36 @@ fn mach_executable_supported(path: &Path) -> bool {
                         entry[16], entry[17], entry[18], entry[19], entry[20], entry[21],
                         entry[22], entry[23],
                     ]),
+                    read_u32([entry[24], entry[25], entry[26], entry[27]]),
                 )
             } else {
                 (
                     u64::from(read_u32([entry[8], entry[9], entry[10], entry[11]])),
                     u64::from(read_u32([entry[12], entry[13], entry[14], entry[15]])),
+                    read_u32([entry[16], entry[17], entry[18], entry[19]]),
                 )
             };
             let Some(slice_end) = slice_offset.checked_add(slice_size) else {
                 return false;
             };
-            if slice_end > length || slice_size < 16 {
-                continue;
+            let Some(alignment_bytes) = 1u64.checked_shl(alignment) else {
+                return false;
+            };
+            if alignment > 31
+                || slice_offset < table_end
+                || slice_end > length
+                || slice_size < 28
+                || slice_offset % alignment_bytes != 0
+                || ranges
+                    .iter()
+                    .any(|(start, end)| slice_offset < *end && *start < slice_end)
+            {
+                return false;
             }
-            if mach_file_type_at(&mut file, slice_offset) == Some(2) {
+            ranges.push((slice_offset, slice_end));
+            if cpu == supported_cpu
+                && mach_file_type_at(&mut file, slice_offset, slice_size) == Some(2)
+            {
                 return true;
             }
         }
@@ -316,10 +336,24 @@ fn mach_executable_supported(path: &Path) -> bool {
         "aarch64" => 0x0100000c,
         _ => return false,
     };
+    let thin_64 = matches!(magic, [0xfe, 0xed, 0xfa, 0xcf] | [0xcf, 0xfa, 0xed, 0xfe]);
+    if length < if thin_64 { 32 } else { 28 } {
+        return false;
+    }
     mach_header_matches(&mut file, supported_cpu) == Some(2)
 }
 
-fn mach_file_type_at(file: &mut File, offset: u64) -> Option<u32> {
+fn mach_file_type_at(file: &mut File, offset: u64, slice_size: u64) -> Option<u32> {
+    if slice_size < 4 {
+        return None;
+    }
+    file.seek(SeekFrom::Start(offset)).ok()?;
+    let mut magic = [0; 4];
+    file.read_exact(&mut magic).ok()?;
+    let is_64 = matches!(magic, [0xfe, 0xed, 0xfa, 0xcf] | [0xcf, 0xfa, 0xed, 0xfe]);
+    if slice_size < if is_64 { 32 } else { 28 } {
+        return None;
+    }
     file.seek(SeekFrom::Start(offset)).ok()?;
     mach_header_matches(
         file,
@@ -332,7 +366,7 @@ fn mach_file_type_at(file: &mut File, offset: u64) -> Option<u32> {
 }
 
 fn mach_header_matches(file: &mut File, supported_cpu: u32) -> Option<u32> {
-    let mut header = [0; 16];
+    let mut header = [0; 28];
     file.read_exact(&mut header).ok()?;
     let little_endian = match header[..4] {
         [0xfe, 0xed, 0xfa, 0xce] | [0xfe, 0xed, 0xfa, 0xcf] => false,

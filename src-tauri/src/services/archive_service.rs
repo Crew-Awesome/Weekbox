@@ -59,8 +59,8 @@ fn extract_zip_archive(archive: &Path, destination: &Path) -> Result<(), String>
     use std::io::{self, Read};
 
     let file = File::open(archive).map_err(|error| error.to_string())?;
-    let mut zip =
-        zip::ZipArchive::new(file).map_err(|error| format!("Could not open ZIP archive: {error}"))?;
+    let mut zip = zip::ZipArchive::new(file)
+        .map_err(|error| format!("Could not open ZIP archive: {error}"))?;
     let archive_name = archive
         .file_name()
         .and_then(|value| value.to_str())
@@ -86,7 +86,10 @@ fn extract_zip_archive(archive: &Path, destination: &Path) -> Result<(), String>
         if rel_path.as_os_str().is_empty() {
             continue;
         }
-        let key = entry_name.replace('\\', "/").trim_end_matches('/').to_string();
+        let key = entry_name
+            .replace('\\', "/")
+            .trim_end_matches('/')
+            .to_string();
         if !seen.insert(key) {
             return Err("The archive contains duplicate file paths.".into());
         }
@@ -142,8 +145,7 @@ fn extract_tar_gz_archive(archive: &Path, destination: &Path) -> Result<(), Stri
         .entries()
         .map_err(|error| format!("Could not read TAR.GZ archive: {error}"))?;
     for entry in entries {
-        let mut entry =
-            entry.map_err(|error| format!("Could not read TAR.GZ entry: {error}"))?;
+        let mut entry = entry.map_err(|error| format!("Could not read TAR.GZ entry: {error}"))?;
         let entry_type = entry.header().entry_type();
         let is_link = entry_type.is_symlink() || entry_type.is_hard_link();
         let path = entry
@@ -162,7 +164,10 @@ fn extract_tar_gz_archive(archive: &Path, destination: &Path) -> Result<(), Stri
             return Err("The archive contains an unsafe file path.".into());
         }
 
-        let key = path_str.replace('\\', "/").trim_end_matches('/').to_string();
+        let key = path_str
+            .replace('\\', "/")
+            .trim_end_matches('/')
+            .to_string();
         if !seen.insert(key) {
             return Err("The archive contains duplicate file paths.".into());
         }

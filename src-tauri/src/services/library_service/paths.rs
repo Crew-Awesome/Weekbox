@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use tauri::{AppHandle, Manager};
 use rusqlite::OptionalExtension;
+use tauri::{AppHandle, Manager};
 
 use super::db::connection;
 

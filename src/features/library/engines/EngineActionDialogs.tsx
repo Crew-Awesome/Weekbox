@@ -1,6 +1,7 @@
 import type { EngineInstance } from "core/native/engines/engineService";
 import type { LibraryMod } from "core/native/library/libraryService";
 import { buttonClass } from "features/library/engines/engineUi";
+import { ChoiceMenu } from "components/molecules/ChoiceMenu";
 
 export interface DependencyResolutionState {
   engine: EngineInstance;
@@ -47,26 +48,24 @@ export function DependencyResolutionDialog({
               className="flex items-center justify-between gap-[0.75rem] rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.625rem] py-[0.5rem] text-[0.8125rem]"
             >
               <span className="min-w-0 truncate">{item.name}</span>
-              <select
+              <ChoiceMenu
                 value={state.choices[item.id] ?? ""}
-                onChange={(event) =>
-                  onChangeChoice(item.id, event.target.value)
-                }
-                className="max-w-[14rem] rounded-[0.3rem] bg-[var(--wb-bg-control-hover)] px-[0.4rem] py-[0.35rem] text-[0.75rem] text-[var(--wb-text-primary)]"
-              >
-                <option value="">Leave unassigned</option>
-                {instances
+                ariaLabel={`Engine for ${item.name}`}
+                onChange={(value) => onChangeChoice(item.id, value)}
+                className="max-w-[14rem]"
+                options={[
+                  { value: "", label: "Leave unassigned" },
+                  ...instances
                   .filter(
                     (candidate) =>
                       candidate.id !== state.engine.id &&
                       candidate.familyId === item.engineFamilyId,
                   )
                   .map((candidate) => (
-                    <option key={candidate.id} value={candidate.id}>
-                      {candidate.name}
-                    </option>
-                  ))}
-              </select>
+                    { value: candidate.id, label: candidate.name }
+                  )),
+                ]}
+              />
             </label>
           ))}
         </div>

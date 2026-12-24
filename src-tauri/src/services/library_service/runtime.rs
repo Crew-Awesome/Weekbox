@@ -10,13 +10,13 @@ use tauri::{AppHandle, Manager};
 
 use crate::models::engines::EngineInstance;
 
-use super::settings::{HIDDEN_BY_MOD_LAUNCH, HIDE_WINDOW_ON_LAUNCH};
-use super::operations::begin_resource_operation;
 use super::db::{connection, notify_library_changed, now};
-use super::paths::{ensure_library_available, safe_executable};
 use super::engines::list_engine_instances;
-use super::mods::{add_playtime, list_mods};
 use super::links::{inject_mod, injection_destination, remove_mod_link};
+use super::mods::{add_playtime, list_mods};
+use super::operations::begin_resource_operation;
+use super::paths::{ensure_library_available, safe_executable};
+use super::settings::{HIDDEN_BY_MOD_LAUNCH, HIDE_WINDOW_ON_LAUNCH};
 
 pub(super) struct RunningMod {
     process: Option<Child>,
@@ -30,7 +30,9 @@ pub(super) fn running_mods() -> &'static Mutex<std::collections::HashMap<String,
     RUNNING.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
 }
 
-pub(super) fn refresh_runtime(app: &AppHandle) -> Result<std::collections::HashSet<String>, String> {
+pub(super) fn refresh_runtime(
+    app: &AppHandle,
+) -> Result<std::collections::HashSet<String>, String> {
     let mut earned = Vec::new();
     let mut active = std::collections::HashSet::new();
     {

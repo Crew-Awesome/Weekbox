@@ -16,7 +16,10 @@ pub(super) fn injection_destination(item: &LibraryMod, engine: &EngineInstance) 
     engine_mod_directory(engine, item).join(mod_folder_name(item, engine))
 }
 
-pub(super) fn recorded_injection_destination(item: &LibraryMod, engine: &EngineInstance) -> Option<PathBuf> {
+pub(super) fn recorded_injection_destination(
+    item: &LibraryMod,
+    engine: &EngineInstance,
+) -> Option<PathBuf> {
     item.injection_paths
         .get(&engine.id)
         .map(PathBuf::from)
@@ -30,7 +33,10 @@ pub(super) fn recorded_injection_destination(item: &LibraryMod, engine: &EngineI
         })
 }
 
-pub(super) fn validate_recorded_injection(item: &LibraryMod, engine: &EngineInstance) -> Result<(), String> {
+pub(super) fn validate_recorded_injection(
+    item: &LibraryMod,
+    engine: &EngineInstance,
+) -> Result<(), String> {
     if item.injection_paths.contains_key(&engine.id)
         && recorded_injection_destination(item, engine).is_none()
     {
@@ -286,7 +292,11 @@ fn create_windows_junction(source: &Path, destination: &Path) -> Result<(), Stri
     Ok(())
 }
 
-pub(super) fn create_mod_link(source: &Path, destination: &Path, mod_id: &str) -> Result<(), String> {
+pub(super) fn create_mod_link(
+    source: &Path,
+    destination: &Path,
+    mod_id: &str,
+) -> Result<(), String> {
     let source = source
         .canonicalize()
         .map_err(|error| format!("Could not verify the original mod folder: {error}"))?;
@@ -401,7 +411,11 @@ fn validate_engine_destination(destination: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub(super) fn remove_mod_link(source: &Path, destination: &Path, mod_id: &str) -> Result<(), String> {
+pub(super) fn remove_mod_link(
+    source: &Path,
+    destination: &Path,
+    mod_id: &str,
+) -> Result<(), String> {
     validate_engine_destination(destination)?;
     match fs::symlink_metadata(destination) {
         Ok(_) => {}
@@ -439,7 +453,11 @@ pub(super) fn remove_mod_link(source: &Path, destination: &Path, mod_id: &str) -
     Ok(())
 }
 
-pub(super) fn mod_link_targets(source: &Path, destination: &Path, mod_id: &str) -> Result<bool, String> {
+pub(super) fn mod_link_targets(
+    source: &Path,
+    destination: &Path,
+    mod_id: &str,
+) -> Result<bool, String> {
     match fs::symlink_metadata(destination) {
         Ok(_) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),

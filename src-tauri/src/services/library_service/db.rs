@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rusqlite::{Connection, params};
+use rusqlite::{params, Connection};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::models::engines::EngineInstance;
@@ -44,6 +44,33 @@ fn db_path(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|error| error.to_string())?
         .join("library")
         .join("library.sqlite3"))
+}
+
+pub fn database_exists(app: &AppHandle) -> bool {
+    db_path(app).is_ok_and(|path| path.is_file())
+}
+
+pub fn first_run_pending(app: &AppHandle) -> bool {
+    let Ok(data) = app.path().app_data_dir() else {
+        return false;
+    };
+    if data.join("setup-complete").is_file() {
+        return false;
+    }
+    data.join("setup-pending").is_file() || !database_exists(app)
+}
+
+pub fn complete_first_run(app: &AppHandle) -> Result<(), String> {
+    let data = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| error.to_string())?;
+    std::fs::create_dir_all(&data)
+        .map_err(|error| format!("Could not create WeekBox settings folder: {error}"))?;
+    std::fs::write(data.join("setup-complete"), "1")
+        .map_err(|error| format!("Could not save setup completion: {error}"))?;
+    let _ = std::fs::remove_file(data.join("setup-pending"));
+    Ok(())
 }
 
 pub(super) fn connection(app: &AppHandle) -> Result<Connection, String> {
@@ -225,6 +252,20 @@ fn migrate(conn: &mut Connection) -> Result<(), String> {
 }
 
 pub fn initialize(app: &AppHandle) -> Result<(), String> {
+    let fresh = !database_exists(app);
+    if fresh {
+        let data = app
+            .path()
+            .app_data_dir()
+            .map_err(|error| error.to_string())?;
+        let prior_v3_registry = data.join("engines/instances.json").is_file();
+        if !prior_v3_registry && !data.join("setup-complete").is_file() {
+            std::fs::create_dir_all(&data)
+                .map_err(|error| format!("Could not create WeekBox settings folder: {error}"))?;
+            std::fs::write(data.join("setup-pending"), "1")
+                .map_err(|error| format!("Could not mark first-run setup: {error}"))?;
+        }
+    }
     let _ = connection(app)?;
     let _ = library_root(app)?;
     if let Err(error) = resume_storage_transfer(app) {

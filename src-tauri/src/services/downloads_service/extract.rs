@@ -488,21 +488,35 @@ unsafe extern "system" {
 
 #[cfg(target_os = "windows")]
 const EMBEDDED_ARCHIVE_FILES: &[(&str, &[u8])] = &[
-    ("7z.exe", include_bytes!("../../../../src/assets/bin/7z.exe")),
-    ("7z.dll", include_bytes!("../../../../src/assets/bin/7z.dll")),
-    ("7za.exe", include_bytes!("../../../../src/assets/bin/7za.exe")),
-    ("7za.dll", include_bytes!("../../../../src/assets/bin/7za.dll")),
+    (
+        "7z.exe",
+        include_bytes!("../../../../src/assets/bin/7z.exe"),
+    ),
+    (
+        "7z.dll",
+        include_bytes!("../../../../src/assets/bin/7z.dll"),
+    ),
+    (
+        "7za.exe",
+        include_bytes!("../../../../src/assets/bin/7za.exe"),
+    ),
+    (
+        "7za.dll",
+        include_bytes!("../../../../src/assets/bin/7za.dll"),
+    ),
 ];
 
 #[cfg(target_os = "macos")]
-const EMBEDDED_ARCHIVE_FILES: &[(&str, &[u8])] = &[
-    ("7za-mac", include_bytes!("../../../../src/assets/bin/7za-mac")),
-];
+const EMBEDDED_ARCHIVE_FILES: &[(&str, &[u8])] = &[(
+    "7za-mac",
+    include_bytes!("../../../../src/assets/bin/7za-mac"),
+)];
 
 #[cfg(target_os = "linux")]
-const EMBEDDED_ARCHIVE_FILES: &[(&str, &[u8])] = &[
-    ("7za-linux", include_bytes!("../../../../src/assets/bin/7za-linux")),
-];
+const EMBEDDED_ARCHIVE_FILES: &[(&str, &[u8])] = &[(
+    "7za-linux",
+    include_bytes!("../../../../src/assets/bin/7za-linux"),
+)];
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn ensure_embedded_extractor(app: &AppHandle) -> Option<PathBuf> {

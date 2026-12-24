@@ -159,16 +159,33 @@ pub fn preview_legacy_library(
 }
 
 #[tauri::command]
-pub fn import_legacy_library(
+pub async fn import_legacy_library(
     app: AppHandle,
     source_path: String,
 ) -> Result<LegacyLibraryPreview, String> {
-    library_service::import_legacy_library(&app, &source_path)
+    tokio::task::spawn_blocking(move || library_service::import_legacy_library(&app, &source_path))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub fn cancel_legacy_library_import() {
+    library_service::cancel_legacy_library_import();
 }
 
 #[tauri::command]
 pub fn get_legacy_library_candidates(app: AppHandle) -> Result<Vec<String>, String> {
     library_service::detect_legacy_libraries(&app)
+}
+
+#[tauri::command]
+pub fn get_setup_is_fresh(app: AppHandle) -> bool {
+    library_service::first_run_pending(&app)
+}
+
+#[tauri::command]
+pub fn complete_first_run_setup(app: AppHandle) -> Result<(), String> {
+    library_service::complete_first_run(&app)
 }
 
 #[tauri::command]
@@ -185,6 +202,19 @@ pub async fn change_library_location(
 ) -> Result<String, String> {
     tokio::task::spawn_blocking(move || {
         library_service::change_library_location(&app, &selected_parent)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn validate_library_location(
+    app: AppHandle,
+    selected_parent: String,
+    required_bytes: u64,
+) -> Result<u64, String> {
+    tokio::task::spawn_blocking(move || {
+        library_service::validate_library_location(&app, &selected_parent, required_bytes)
     })
     .await
     .map_err(|error| error.to_string())?

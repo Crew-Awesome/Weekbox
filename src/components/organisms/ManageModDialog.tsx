@@ -3,6 +3,7 @@ import type { ChangeEvent, FormEvent } from "react";
 import { createPortal } from "react-dom";
 import type { CarouselCardItem } from "core/types/carousel";
 import { EngineInstancePicker } from "components/molecules/EngineInstancePicker";
+import { useTranslation } from "react-i18next";
 
 interface ManageModDialogProps {
   item: CarouselCardItem;
@@ -46,6 +47,7 @@ export function ManageModDialog({
   onClose,
   onSave,
 }: ManageModDialogProps) {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState({
     ...item,
     engineInstanceIds:
@@ -91,7 +93,7 @@ export function ManageModDialog({
       <section
         role="dialog"
         aria-modal="true"
-        aria-label="Manage mod settings"
+        aria-label={t("nav.manageMod")}
         className="flex max-h-[88vh] w-full max-w-[38rem] flex-col overflow-hidden rounded-[0.75rem] bg-[var(--wb-bg-surface)] text-[var(--wb-text-topbar)] shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
@@ -107,7 +109,7 @@ export function ManageModDialog({
               />
               <button
                 type="button"
-                aria-label="Change thumbnail"
+                aria-label={t("nav.changeThumbnail")}
                 className="group relative block aspect-video w-full overflow-hidden rounded-none border-0 bg-[var(--wb-bg-control)]"
                 onClick={() => fileInputRef.current?.click()}
               >
@@ -117,14 +119,16 @@ export function ManageModDialog({
                   className="block h-full w-full object-cover"
                 />
                 <span className="absolute inset-0 grid place-items-center bg-black/0 text-[0.875rem] text-white opacity-0 transition-all duration-200 group-hover:bg-black/55 group-hover:opacity-100">
-                  Change thumbnail
+                  {t("manage.changeThumbnail")}
                 </span>
               </button>
             </div>
 
             <div className="px-[1.25rem]">
             <label className="block py-[1rem]">
-              <span className="block text-[0.9375rem]">Mod name</span>
+              <span className="block text-[0.9375rem]">
+                {t("manage.modName")}
+              </span>
               <input
                 className={fieldClass}
                 value={draft.title}
@@ -141,18 +145,21 @@ export function ManageModDialog({
 
             {!isExecutable && (
               <div className="block py-[1rem]">
-                <span className="block text-[0.9375rem]">Engine instances</span>
+                <span className="block text-[0.9375rem]">
+                  {t("nav.engineInstances")}
+                </span>
                 {draft.engineFamilyId && (
                 <p className="mt-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]">
-                  Requires {requiredEngineName}
+                  {t("manage.requiresEngine", { name: requiredEngineName })}
                 </p>
                 )}
                 {!!missingEngineNames.length && (
                 <div className="mt-[0.375rem] rounded-[0.375rem] bg-[var(--wb-bg-surface-active)] px-[0.625rem] py-[0.5rem] text-[0.75rem] text-[var(--wb-text-muted)]">
                   <p>
-                    Missing assigned engine
-                    {missingEngineNames.length > 1 ? "s" : ""}:{" "}
-                    {missingEngineNames.join(", ")}
+                    {t("manage.missingEngines", {
+                      count: missingEngineNames.length,
+                      names: missingEngineNames.join(", "),
+                    })}
                   </p>
                   {onInstallCompatibleEngine && (
                     <button
@@ -160,7 +167,7 @@ export function ManageModDialog({
                       onClick={onInstallCompatibleEngine}
                       className="mt-[0.25rem] text-[var(--wb-accent)]"
                     >
-                      Install a compatible engine
+                      {t("engines.installCompatible")}
                     </button>
                   )}
                 </div>
@@ -201,7 +208,7 @@ export function ManageModDialog({
                 className="mr-auto rounded-[0.375rem] bg-transparent px-[0.5rem] py-[0.5625rem] text-[0.8125rem] text-[var(--wb-text-muted)] transition-colors hover:text-[var(--wb-accent)]"
                 onClick={onLinkGameBanana}
               >
-                Link to GameBanana
+                {t("manage.linkGameBanana")}
               </button>
             )}
             <button
@@ -209,13 +216,13 @@ export function ManageModDialog({
               className="rounded-[0.375rem] border-0 bg-[var(--wb-bg-control)] px-[0.875rem] py-[0.5625rem] text-[0.8125rem] text-[var(--wb-text-dropdown)] transition-colors hover:bg-[var(--wb-bg-control-hover)]"
               onClick={onClose}
             >
-              Cancel
+              {t("common.cancel")}
             </button>
             <button
               type="submit"
               className="rounded-[0.375rem] border-0 bg-[var(--wb-accent)] px-[0.875rem] py-[0.5625rem] text-[0.8125rem] text-[var(--wb-bg-app)] transition-opacity hover:opacity-85"
             >
-              Save changes
+              {t("common.saveChanges")}
             </button>
           </footer>
         </form>

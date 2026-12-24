@@ -1,20 +1,27 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rusqlite::{Connection, OptionalExtension, Transaction, params};
-use serde_json::{Value, json};
+use rusqlite::{params, Connection, OptionalExtension, Transaction};
+use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
 use crate::models::engines::EngineInstance;
 use crate::models::library::{LibraryMod, ModInstallMetadata};
 
-use super::operations::{begin_path_operation, begin_resource_operation};
 use super::db::{connection, new_id, notify_library_changed, now};
-use super::paths::{ensure_library_available, has_reparse_ancestor, is_reparse_point, library_root, mod_executable_in_folder, path_is_within, path_key, relative_path, safe_executable, same_lexical_path};
 use super::engines::list_engine_instances;
-use super::storage::{copy_tree_into_reserved, verify_tree_copy};
-use super::links::{create_mod_link, inject_mod, injection_destination, mod_link_targets, recorded_injection_destination, remove_mod_link, validate_recorded_injection};
+use super::links::{
+    create_mod_link, inject_mod, injection_destination, mod_link_targets,
+    recorded_injection_destination, remove_mod_link, validate_recorded_injection,
+};
+use super::operations::{begin_path_operation, begin_resource_operation};
+use super::paths::{
+    ensure_library_available, has_reparse_ancestor, is_reparse_point, library_root,
+    mod_executable_in_folder, path_is_within, path_key, relative_path, safe_executable,
+    same_lexical_path,
+};
 use super::runtime::{ensure_mod_stopped, refresh_runtime};
+use super::storage::{copy_tree_into_reserved, verify_tree_copy};
 
 fn load_mod_associations(conn: &Connection, mod_id: &str) -> Result<Vec<String>, String> {
     let mut stmt = conn
@@ -337,7 +344,11 @@ pub fn list_mods(app: &AppHandle) -> Result<Vec<LibraryMod>, String> {
     Ok(items)
 }
 
-pub(super) fn insert_mod(tx: &Transaction<'_>, item: &LibraryMod, metadata_json: &str) -> Result<(), String> {
+pub(super) fn insert_mod(
+    tx: &Transaction<'_>,
+    item: &LibraryMod,
+    metadata_json: &str,
+) -> Result<(), String> {
     let key = path_key(Path::new(&item.install_path));
     tx.execute("INSERT INTO mods(id,name,version,kind,install_path,path_key,executable,artwork_path,favorite,playtime_seconds,last_played_at,source,gamebanana_id,source_url,engine_family_id,engine_instance_id,metadata_json,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?18)", params![item.id,item.name,item.version,item.kind,item.install_path,key,item.executable,item.artwork_path,item.favorite as i64,item.playtime_seconds as i64,item.last_played_at,item.source,item.gamebanana_id,item.source_url,item.engine_family_id,item.engine_instance_id,metadata_json,now()]).map_err(|error| format!("Could not save mod {}: {error}", item.name))?;
     Ok(())
@@ -752,7 +763,29 @@ pub(super) fn valid_avatar_url(value: &str) -> bool {
     })
 }
 
-pub(super) fn store_custom_artwork(app: &AppHandle, id: &str, value: &str) -> Result<String, String> {
+pub(super) fn store_custom_artwork(
+    app: &AppHandle,
+    id: &str,
+    value: &str,
+) -> Result<String, String> {
+    store_custom_artwork_inner(app, id, value, None)
+}
+
+pub(super) fn store_custom_artwork_tracked(
+    app: &AppHandle,
+    id: &str,
+    value: &str,
+    created: &mut Vec<PathBuf>,
+) -> Result<String, String> {
+    store_custom_artwork_inner(app, id, value, Some(created))
+}
+
+fn store_custom_artwork_inner(
+    app: &AppHandle,
+    id: &str,
+    value: &str,
+    mut created: Option<&mut Vec<PathBuf>>,
+) -> Result<String, String> {
     if value.starts_with("data:image/") {
         return if value.len() <= 20 * 1024 * 1024 {
             Ok(value.to_string())
@@ -783,11 +816,19 @@ pub(super) fn store_custom_artwork(app: &AppHandle, id: &str, value: &str) -> Re
         .join("artwork");
     fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
     let destination = directory.join(format!("{id}.{extension}"));
+    let track_destination = !destination.exists();
     let staging = directory.join(format!(".{id}-{}.tmp", new_id("artwork")));
     fs::copy(&source, &staging)
         .map_err(|error| format!("Could not stage custom artwork: {error}"))?;
-    fs::rename(&staging, &destination)
-        .map_err(|error| format!("Could not save custom artwork: {error}"))?;
+    if let Err(error) = fs::rename(&staging, &destination) {
+        let _ = fs::remove_file(&staging);
+        return Err(format!("Could not save custom artwork: {error}"));
+    }
+    if track_destination {
+        if let Some(created) = created.as_deref_mut() {
+            created.push(destination.clone());
+        }
+    }
     Ok(destination.to_string_lossy().into_owned())
 }
 

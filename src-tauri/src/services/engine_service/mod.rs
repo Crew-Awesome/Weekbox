@@ -542,6 +542,14 @@ pub fn is_running(id: &str) -> bool {
     false
 }
 
+pub fn any_running() -> bool {
+    let Ok(mut running) = process_map().lock() else {
+        return true;
+    };
+    running.retain(|_, child| !child.try_wait().ok().flatten().is_some());
+    !running.is_empty()
+}
+
 pub fn import_folder(
     app: &AppHandle,
     request: ImportEngineRequest,

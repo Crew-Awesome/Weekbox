@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { EngineFamily } from "core/native/engines/engineService";
 import { engineIcon } from "features/library/engines/engineIcons";
-
-const MEDIUM_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-});
+import { formatLocalizedDate, formatLocalizedNumber } from "core/i18n";
 
 export function formatSize(size: number) {
   if (!size) return "Size unavailable";
@@ -15,7 +12,7 @@ export function formatSize(size: number) {
     value /= 1024;
     unit += 1;
   }
-  return `${value >= 100 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+  return `${formatLocalizedNumber(value >= 100 || unit === 0 ? Math.round(value) : Number(value.toFixed(1)))} ${units[unit]}`;
 }
 
 export function dateLabel(value?: string) {
@@ -23,7 +20,7 @@ export function dateLabel(value?: string) {
   const date = new Date(value);
   return Number.isNaN(date.valueOf())
     ? "Date unavailable"
-    : MEDIUM_DATE_FORMATTER.format(date);
+    : formatLocalizedDate(date, { dateStyle: "medium" });
 }
 
 export function buttonClass(subtle = false) {

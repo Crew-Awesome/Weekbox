@@ -257,6 +257,9 @@ impl DownloadManager {
         app: AppHandle,
         request: EnqueueDownloadRequest,
     ) -> Result<String, String> {
+        if crate::services::library_service::updater_installation_active() {
+            return Err("A WeekBox update is being applied. Try this download again after WeekBox restarts.".into());
+        }
         if request.name.trim().is_empty() {
             return Err("Choose a name for this download.".into());
         }

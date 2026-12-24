@@ -83,9 +83,13 @@ pub struct LegacyLibraryPreview {
     pub engines_existing: usize,
     pub engines_missing: usize,
     pub engines_unsupported: usize,
+    pub collections_detected: usize,
+    pub collections_imported: usize,
+    pub collections_existing: usize,
     pub missing_files: Vec<String>,
     pub conflicts: Vec<String>,
     pub required_space_bytes: u64,
+    pub legacy_language: Option<String>,
     pub already_imported: bool,
     pub warnings: Vec<String>,
 }
@@ -94,6 +98,7 @@ pub struct LegacyLibraryPreview {
 #[serde(rename_all = "camelCase")]
 pub struct LibraryStorageInfo {
     pub root: String,
+    pub available_bytes: Option<u64>,
     pub mods: usize,
     pub engines: usize,
     pub registered_bytes: u64,

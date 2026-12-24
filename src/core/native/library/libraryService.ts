@@ -96,15 +96,26 @@ export interface LegacyLibraryPreview {
   enginesExisting: number;
   enginesMissing: number;
   enginesUnsupported: number;
+  collectionsDetected: number;
+  collectionsImported: number;
+  collectionsExisting: number;
   missingFiles: string[];
   conflicts: string[];
   requiredSpaceBytes: number;
+  legacyLanguage?: string;
   alreadyImported: boolean;
   warnings: string[];
 }
 
+export interface LegacyImportProgress {
+  stage: string;
+  current: number;
+  total: number;
+}
+
 export interface LibraryStorageInfo {
   root: string;
+  availableBytes: number | null;
   mods: number;
   engines: number;
   registeredBytes: number;
@@ -225,6 +236,10 @@ export function importLegacyLibrary(
   return invoke("import_legacy_library", { sourcePath });
 }
 
+export function cancelLegacyLibraryImport(): Promise<void> {
+  return invoke("cancel_legacy_library_import");
+}
+
 export function getLibraryStorageInfo(): Promise<LibraryStorageInfo> {
   return invoke("get_library_storage_info");
 }
@@ -241,6 +256,13 @@ export function recoverStorageTransfer(
 
 export function changeLibraryLocation(selectedParent: string): Promise<string> {
   return invoke("change_library_location", { selectedParent });
+}
+
+export function validateLibraryLocation(
+  selectedParent: string,
+  requiredBytes: number,
+): Promise<number> {
+  return invoke("validate_library_location", { selectedParent, requiredBytes });
 }
 
 export function repairLibraryMod(id: string, path: string): Promise<void> {

@@ -3,8 +3,8 @@ use tauri::AppHandle;
 
 use crate::models::library::LibraryCollection;
 
-use super::operations::begin_resource_operation;
 use super::db::{connection, new_id, notify_library_changed, now};
+use super::operations::begin_resource_operation;
 
 pub fn list_collections(app: &AppHandle) -> Result<Vec<LibraryCollection>, String> {
     let conn = connection(app)?;

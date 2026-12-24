@@ -5,7 +5,10 @@ use regex::Regex;
 
 use crate::models::engines::InspectedEngineFolder;
 
-pub(super) fn normalize_copied_engine_root(root: &Path, executable: &mut String) -> Result<(), String> {
+pub(super) fn normalize_copied_engine_root(
+    root: &Path,
+    executable: &mut String,
+) -> Result<(), String> {
     loop {
         let relative_executable = Path::new(executable);
         let Some(first) = relative_executable.components().next() else {
@@ -152,9 +155,7 @@ fn inspect_entries(
                 continue;
             }
             inspect_entries(root, &path, depth + 1, executables, directories)?;
-        } else if path.is_file()
-            && crate::services::platform::is_supported_executable(&path)
-        {
+        } else if path.is_file() && crate::services::platform::is_supported_executable(&path) {
             if let Ok(relative) = path.strip_prefix(root) {
                 executables.push(relative.to_string_lossy().replace('\\', "/"));
             }
@@ -197,12 +198,10 @@ pub(super) fn select_engine_executable(
     let selected = match matching.as_slice() {
         [path] => *path,
         [] if candidates.len() == 1 => candidates[0],
-        [] => {
-            return Err(
-                "The engine archive contains multiple executables and none matches its family name."
-                    .into(),
-            )
-        }
+        [] => return Err(
+            "The engine archive contains multiple executables and none matches its family name."
+                .into(),
+        ),
         _ => return Err("The engine archive contains multiple matching executables.".into()),
     };
     Ok(selected.clone())

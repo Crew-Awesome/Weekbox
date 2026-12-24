@@ -20,6 +20,7 @@ import {
   type LibraryTab,
 } from "features/library/mods/useModsLibrary";
 import { engineIcon } from "features/library/engines/engineIcons";
+import { useTranslation } from "react-i18next";
 
 export type { LibraryTab };
 
@@ -38,6 +39,7 @@ export function ModsView({
   onOpenDiscover?: () => void;
   onSelectMod?: (modId: number) => void;
 }) {
+  const { t } = useTranslation();
   const isMobile = useIsMobile();
   const lib = useModsLibrary({
     activeTab: controlledTab,
@@ -65,7 +67,7 @@ export function ModsView({
   return (
     <section
       className="flex flex-col flex-1 w-full min-h-0 overflow-x-hidden overflow-y-auto p-[clamp(1rem,2.5vw,1.75rem)]"
-      aria-label="Library"
+      aria-label={t("nav.library")}
     >
       {lib.openCollection ? (
         <CollectionHeader
@@ -80,7 +82,7 @@ export function ModsView({
         <div
           className="mx-auto mb-[1.25rem] flex w-full max-w-[90rem] flex-none items-center gap-[0.5rem]"
           role="tablist"
-          aria-label="Library sections"
+          aria-label={t("nav.librarySections")}
         >
           {lib.visibleTabs.map((tab) => {
             const selected = lib.activeTab === tab;
@@ -99,7 +101,7 @@ export function ModsView({
                 }`}
                 onClick={() => lib.setActiveTab(tab)}
               >
-                {tab}
+                {t(`library.${tab.toLowerCase()}Tab`)}
               </button>
             );
           })}
@@ -114,7 +116,9 @@ export function ModsView({
             ? undefined
             : `library-tab-${lib.activeTab.toLowerCase()}`
         }
-        aria-label={lib.openCollection ?? lib.activeTab}
+        aria-label={
+          lib.openCollection ?? t(`library.${lib.activeTab.toLowerCase()}Tab`)
+        }
       >
         {lib.openCollection || lib.activeTab === "Collections" ? (
           <CollectionsGridView
@@ -240,7 +244,7 @@ export function ModsView({
       {lib.linkTarget && (
         <GameBananaModPicker
           initialQuery={lib.linkTarget.name}
-          actionLabel="Link mod"
+          actionLabel={t("manage.linkMod")}
           onCancel={() => lib.setLinkTarget(null)}
           onSelect={lib.linkGameBananaMod}
         />
