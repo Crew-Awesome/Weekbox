@@ -34,7 +34,7 @@ jobs:
 
       - name: Generate app icons
         run: |
-          npx tauri icon src/assets/icons/weekbox-logo.png
+          npx tauri icon --fit contain src/assets/icons/weekbox-logo.png
 
       - run: npx tauri build --bundles nsis
 
@@ -84,7 +84,7 @@ jobs:
       - run: npm ci
 
       - name: Generate app icons
-        run: npx tauri icon src/assets/icons/weekbox-logo.png
+        run: npx tauri icon --fit contain src/assets/icons/weekbox-logo.png
 
       - run: npx tauri build --bundles deb,appimage,rpm
 
@@ -253,7 +253,7 @@ jobs:
       - run: npm ci
 
       - name: Generate app icons
-        run: npx tauri icon src/assets/icons/weekbox-logo.png
+        run: npx tauri icon --fit contain src/assets/icons/weekbox-logo.png
 
       - run: npx tauri build --target universal-apple-darwin --bundles app,dmg
 
