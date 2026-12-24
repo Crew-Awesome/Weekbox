@@ -8,6 +8,7 @@ import {
   cleanPath,
   formatBytes,
 } from "features/settings/settingsUtils";
+import { useTranslation } from "react-i18next";
 
 interface SettingsStorageSectionProps {
   storageInfo: LibraryStorageInfo | null;
@@ -28,6 +29,7 @@ export function SettingsStorageSection({
   onTransferAction,
   onOpenImport,
 }: SettingsStorageSectionProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-[0.625rem]">
       <div className={SETTINGS_PANEL_CLASS}>
@@ -55,14 +57,14 @@ export function SettingsStorageSection({
           className={`${SETTINGS_ACTION_CLASS} mt-[0.625rem]`}
           onClick={onChangeLocation}
         >
-          Change location
+          {t("settings.changeLocation")}
         </button>
       </div>
 
       {transferRecovery && (
         <div className={SETTINGS_PANEL_CLASS}>
           <p className="text-[0.8125rem] text-[var(--wb-text-primary)]">
-            An interrupted library move needs recovery.
+            {t("settings.interruptedMove")}
           </p>
           <p className="mt-[0.25rem] break-all text-[0.6875rem] text-[var(--wb-text-muted)]">
             {cleanPath(transferRecovery.sourceRoot)} →{" "}
@@ -78,8 +80,10 @@ export function SettingsStorageSection({
                 className={SETTINGS_ACTION_CLASS}
               >
                 {actionName === "rollback"
-                  ? "Roll Back"
-                  : actionName[0].toUpperCase() + actionName.slice(1)}
+                  ? t("settings.rollBack")
+                  : t(
+                      `settings.${actionName === "cancel" ? "cancelTransfer" : actionName}`,
+                    )}
               </button>
             ))}
           </div>
@@ -89,13 +93,13 @@ export function SettingsStorageSection({
       <div
         className={`${SETTINGS_PANEL_CLASS} flex flex-wrap items-center justify-between gap-[0.75rem]`}
       >
-        <span className="text-[0.875rem]">Import a WeekBox v2 library</span>
+        <span className="text-[0.875rem]">{t("settings.importLibrary")}</span>
         <button
           type="button"
           className={SETTINGS_ACTION_CLASS}
           onClick={onOpenImport}
         >
-          Import
+          {t("settings.import")}
         </button>
       </div>
 
