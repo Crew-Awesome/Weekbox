@@ -8,6 +8,88 @@ pub fn get_download_snapshot(manager: State<'_, DownloadManager>) -> DownloadSna
     manager.snapshot()
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateActivityStatus {
+    pub game_running: bool,
+    pub download_active: bool,
+    pub library_operation_active: bool,
+}
+
+#[tauri::command]
+pub fn get_update_activity_status(manager: State<'_, DownloadManager>) -> UpdateActivityStatus {
+    let snapshot = manager.snapshot();
+    UpdateActivityStatus {
+        game_running: crate::services::engine_service::any_running(),
+        download_active: snapshot.items.iter().any(|item| {
+            matches!(
+                item.status.as_str(),
+                "downloading" | "installing" | "extracting" | "verifying" | "committing"
+            )
+        }),
+        library_operation_active: crate::services::library_service::has_active_operations(),
+    }
+}
+
+#[tauri::command]
+pub fn begin_update_installation() -> Result<(), String> {
+    crate::services::library_service::begin_updater_installation()
+}
+
+#[tauri::command]
+pub fn end_update_installation() {
+    crate::services::library_service::end_updater_installation();
+}
+
+#[tauri::command]
+pub fn is_updater_supported(app: AppHandle) -> bool {
+    if cfg!(debug_assertions) {
+        return false;
+    }
+    let has_public_key = app
+        .config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|config| config.get("pubkey"))
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|key| !key.trim().is_empty());
+    if !has_public_key {
+        return false;
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        std::env::current_exe().is_ok_and(|path| {
+            let installed_with_nsis = path
+                .parent()
+                .is_some_and(|directory| directory.join("uninstall.exe").is_file());
+            let is_store_package = path.components().any(|component| {
+                component
+                    .as_os_str()
+                    .to_string_lossy()
+                    .eq_ignore_ascii_case("WindowsApps")
+            });
+            installed_with_nsis && !is_store_package
+        })
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::env::current_exe().is_ok_and(|path| {
+            path.components()
+                .any(|component| component.as_os_str().to_string_lossy().ends_with(".app"))
+        })
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::env::var_os("APPIMAGE").is_some()
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
+        false
+    }
+}
+
 #[tauri::command]
 pub fn enqueue_download(
     app: AppHandle,

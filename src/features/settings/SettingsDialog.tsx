@@ -1,9 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { useTranslation } from "react-i18next";
 import { createPortal } from "react-dom";
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { windowService } from "core/native/window/windowService";
 import { UiIcon } from "components/atoms/UiIcon";
+import { ChoiceMenu } from "components/molecules/ChoiceMenu";
+import { LanguageFlag } from "components/atoms/LanguageFlag";
 import type { CSSProperties } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
@@ -12,18 +16,37 @@ import {
   getLibraryStorageInfo,
   getStorageTransferRecovery,
   importLegacyLibrary,
+  cancelLegacyLibraryImport,
   previewLegacyLibrary,
   recoverStorageTransfer,
   type LegacyLibraryPreview,
   type LibraryStorageInfo,
   type StorageTransferRecovery,
+  type LegacyImportProgress,
 } from "core/native/library/libraryService";
 import { ImportLibraryDialog } from "features/settings/ImportLibraryDialog";
 import { SettingsAppearanceSection } from "features/settings/SettingsAppearanceSection";
 import { SettingsAudioSection } from "features/settings/SettingsAudioSection";
 import { SettingsBehaviorSection } from "features/settings/SettingsBehaviorSection";
 import { SettingsStorageSection } from "features/settings/SettingsStorageSection";
+import { SettingsUpdatesSection } from "features/settings/SettingsUpdatesSection";
+import {
+  checkForUpdates,
+  requestApplyDownloadedUpdate,
+  downloadUpdate,
+  getUpdateState,
+  laterUpdate,
+  restartUpdatedWeekBox,
+  setAutomaticUpdateChecks,
+  subscribeToUpdates,
+  useAutomaticUpdateChecks,
+} from "core/native/updates/updateService";
 import type { Character } from "features/theme/useCharacterTheme";
+import {
+  setAppLanguage,
+  SUPPORTED_LANGUAGES,
+  type SupportedLanguage,
+} from "core/i18n";
 
 interface SettingsDialogProps {
   character: Character;
@@ -43,9 +66,22 @@ interface SettingsDialogProps {
   onClose: () => void;
 }
 
-type Category = "Appearance" | "Audio" | "Behavior" | "Storage";
+type Category = "Appearance" | "Audio" | "Behavior" | "Storage" | "Updates";
 
-const CATEGORIES: Category[] = ["Appearance", "Audio", "Behavior", "Storage"];
+const CATEGORIES: Category[] = [
+  "Appearance",
+  "Audio",
+  "Behavior",
+  "Storage",
+  "Updates",
+];
+const CATEGORY_KEYS: Record<Category, string> = {
+  Appearance: "settings.appearance",
+  Audio: "settings.audio",
+  Behavior: "settings.behavior",
+  Storage: "settings.storage",
+  Updates: "settings.updates",
+};
 
 export function SettingsDialog({
   character,
@@ -63,6 +99,15 @@ export function SettingsDialog({
   onToggleCarouselAutoPlay,
   onClose,
 }: SettingsDialogProps) {
+  const { t, i18n } = useTranslation();
+  const updateState = useSyncExternalStore(
+    subscribeToUpdates,
+    getUpdateState,
+    getUpdateState,
+  );
+  const [automaticUpdates, setAutomaticUpdates] = useState(
+    useAutomaticUpdateChecks,
+  );
   const [category, setCategory] = useState<Category>("Appearance");
   const [importOpen, setImportOpen] = useState(false);
   const [libraryPreview, setLibraryPreview] =
@@ -70,6 +115,8 @@ export function SettingsDialog({
   const [libraryError, setLibraryError] = useState<string | null>(null);
   const [libraryBusy, setLibraryBusy] = useState(false);
   const [libraryCandidates, setLibraryCandidates] = useState<string[]>([]);
+  const [migrationProgress, setMigrationProgress] =
+    useState<LegacyImportProgress | null>(null);
   const [storageInfo, setStorageInfo] = useState<LibraryStorageInfo | null>(
     null,
   );
@@ -79,12 +126,14 @@ export function SettingsDialog({
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (importOpen) setImportOpen(false);
+      if (document.querySelector('[role="alertdialog"], [role="listbox"]')) return;
+      if (importOpen && !libraryBusy) setImportOpen(false);
+      else if (libraryBusy) return;
       else onClose();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [onClose, importOpen]);
+  }, [onClose, importOpen, libraryBusy]);
 
   useEffect(() => {
     void getLegacyLibraryCandidates()
@@ -96,6 +145,21 @@ export function SettingsDialog({
     void getStorageTransferRecovery()
       .then(setTransferRecovery)
       .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let disposed = false;
+    void listen<LegacyImportProgress>("legacy-import-progress", (event) =>
+      setMigrationProgress(event.payload),
+    ).then((dispose) => {
+      if (disposed) dispose();
+      else unlisten = dispose;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
   }, []);
 
   const preview = async (path: string) => {
@@ -130,7 +194,7 @@ export function SettingsDialog({
     const path = await open({
       directory: true,
       multiple: false,
-      title: "Choose your WeekBoxLibrary folder",
+      title: t("migration.chooseFolder"),
     });
     if (path && !Array.isArray(path)) await preview(path);
   };
@@ -139,7 +203,7 @@ export function SettingsDialog({
     const parent = await open({
       directory: true,
       multiple: false,
-      title: "Choose a parent folder for WeekBoxLibrary",
+      title: t("settings.changeLocation"),
     });
     if (!parent || Array.isArray(parent)) return;
     setLibraryBusy(true);
@@ -156,6 +220,7 @@ export function SettingsDialog({
 
   const handleImportLibrary = async (sourcePath: string) => {
     setLibraryBusy(true);
+    setMigrationProgress(null);
     try {
       setLibraryPreview(await importLegacyLibrary(sourcePath));
       setLibraryError(null);
@@ -164,6 +229,7 @@ export function SettingsDialog({
       setLibraryError(String(reason));
     } finally {
       setLibraryBusy(false);
+      setMigrationProgress(null);
     }
   };
 
@@ -171,7 +237,9 @@ export function SettingsDialog({
     <div
       className="fixed inset-0 z-[999] grid place-items-center bg-black/65 p-[1rem]"
       style={{ "--wb-accent": character.accent } as CSSProperties}
-      onClick={onClose}
+      onClick={() => {
+        if (!libraryBusy) onClose();
+      }}
     >
       <section
         role="dialog"
@@ -182,21 +250,37 @@ export function SettingsDialog({
       >
         <header className="mb-[1.25rem] flex items-center justify-between">
           <h2 id="settings-dialog-title" className="text-[1.25rem]">
-            Settings
+            {t("settings.title")}
           </h2>
-          <button
-            type="button"
-            aria-label="Close settings"
-            className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
-            onClick={onClose}
-          >
-            <UiIcon name="close" className="h-[0.75rem] w-[0.75rem]" />
-          </button>
+          <div className="flex items-center gap-2">
+            <ChoiceMenu
+              value={i18n.resolvedLanguage ?? "en"}
+              ariaLabel={t("settings.language")}
+              options={SUPPORTED_LANGUAGES.map((language) => ({
+                value: language.code,
+                label: language.nativeName,
+                icon: <LanguageFlag code={language.code as SupportedLanguage} />,
+              }))}
+              onChange={(value) =>
+                void setAppLanguage(value as SupportedLanguage)
+              }
+              className="max-w-[8rem]"
+            />
+            <button
+              type="button"
+              aria-label={t("nav.settingsClose")}
+              className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
+              disabled={libraryBusy}
+              onClick={onClose}
+            >
+              <UiIcon name="close" className="h-[0.75rem] w-[0.75rem]" />
+            </button>
+          </div>
         </header>
 
         <div className="grid min-h-[20rem] grid-cols-1 gap-[1rem] sm:grid-cols-[10rem_minmax(0,1fr)]">
           <nav
-            aria-label="Settings categories"
+            aria-label={t("nav.settingsCategories")}
             className="flex gap-[0.25rem] overflow-x-auto sm:flex-col"
           >
             {CATEGORIES.map((item) => (
@@ -210,7 +294,7 @@ export function SettingsDialog({
                     : "text-[var(--wb-text-muted)] hover:bg-[var(--wb-bg-surface-hover)] hover:text-[var(--wb-text-primary)]"
                 }`}
               >
-                {item}
+                {t(CATEGORY_KEYS[item])}
               </button>
             ))}
           </nav>
@@ -258,6 +342,26 @@ export function SettingsDialog({
                 }}
               />
             )}
+
+            {category === "Updates" && (
+              <SettingsUpdatesSection
+                state={updateState}
+                automatic={automaticUpdates}
+                onToggleAutomatic={(enabled) => {
+                  setAutomaticUpdates(enabled);
+                  setAutomaticUpdateChecks(enabled);
+                }}
+                onCheck={() => void checkForUpdates()}
+                onUpdate={() =>
+                  void (updateState.phase === "restart-required"
+                    ? restartUpdatedWeekBox()
+                    : updateState.downloaded
+                      ? requestApplyDownloadedUpdate()
+                      : downloadUpdate())
+                }
+                onLater={laterUpdate}
+              />
+            )}
           </main>
         </div>
 
@@ -273,14 +377,14 @@ export function SettingsDialog({
             }}
             className="text-[var(--wb-text-muted)] hover:text-[var(--wb-accent)]"
           >
-            Give feedback
+            {t("nav.giveFeedback")}
           </a>
           <button
             type="button"
             onClick={() => void windowService.runAction("close")}
             className="border-0 bg-transparent p-0 text-[var(--wb-text-muted)] hover:text-[var(--wb-danger)]"
           >
-            Exit WeekBox
+            {t("nav.exitWeekBox")}
           </button>
         </footer>
 
@@ -293,7 +397,11 @@ export function SettingsDialog({
             onChooseLibrary={() => void chooseLibrary()}
             onPreviewPath={(path) => void preview(path)}
             onImport={(sourcePath) => void handleImportLibrary(sourcePath)}
-            onClose={() => setImportOpen(false)}
+            onCancelImport={() => void cancelLegacyLibraryImport()}
+            progress={migrationProgress}
+            onClose={() => {
+              if (!libraryBusy) setImportOpen(false);
+            }}
           />
         )}
       </section>

@@ -22,16 +22,21 @@
       }
     ],
     "security": {
-      "csp": null,
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost https: data: blob:; media-src 'self' asset: http://asset.localhost https: blob:; font-src 'self' asset: http://asset.localhost data:; connect-src 'self' ipc: http://ipc.localhost https: wss:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; object-src 'none'; base-uri 'self'; form-action 'self'",
       "assetProtocol": {
         "enable": true,
-          "scope": ["$APPDATA/engines/icons/**", "$APPDATA/library/artwork/**", "$APPCACHE/twitter-media/**"]
+        "scope": [
+          "$APPDATA/engines/icons/**",
+          "$APPDATA/library/artwork/**",
+          "$APPCACHE/twitter-media/**"
+        ]
       }
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": false,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -41,13 +46,24 @@
     ]
   },
   "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": [
+        "https://github.com/Crew-Awesome/Weekbox/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true
+    },
     "deep-link": {
       "desktop": {
-        "schemes": ["weekbox"]
+        "schemes": [
+          "weekbox"
+        ]
       },
       "mobile": [
         {
-          "scheme": ["weekbox"],
+          "scheme": [
+            "weekbox"
+          ],
           "host": "mod"
         }
       ]

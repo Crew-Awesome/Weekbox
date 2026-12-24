@@ -16,6 +16,7 @@
     },
     "opener:allow-default-urls",
     "dialog:allow-open",
-    "deep-link:default"
+    "deep-link:default",
+    "process:allow-restart"
   ]
 }

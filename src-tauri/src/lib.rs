@@ -29,22 +29,25 @@ pub fn run() {
     let builder = tauri::Builder::default();
 
     #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(
-        |app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
-        },
-    ));
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+    }));
 
     let builder = builder
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(services::downloads_service::DownloadManager::default())
         .invoke_handler(tauri::generate_handler![
             commands::downloads::get_download_snapshot,
+            commands::downloads::get_update_activity_status,
+            commands::downloads::begin_update_installation,
+            commands::downloads::end_update_installation,
+            commands::downloads::is_updater_supported,
             commands::downloads::enqueue_download,
             commands::downloads::pause_download,
             commands::downloads::resume_download,
@@ -74,9 +77,13 @@ pub fn run() {
             commands::library::link_library_mod_gamebanana,
             commands::library::preview_legacy_library,
             commands::library::import_legacy_library,
+            commands::library::cancel_legacy_library_import,
             commands::library::get_legacy_library_candidates,
+            commands::library::get_setup_is_fresh,
+            commands::library::complete_first_run_setup,
             commands::library::get_library_storage_info,
             commands::library::change_library_location,
+            commands::library::validate_library_location,
             commands::library::repair_library_mod,
             commands::library::repair_library_engine,
             commands::library::get_storage_transfer_recovery,
@@ -115,6 +122,9 @@ pub fn run() {
             commands::gamebanana::get_gamebanana_mod_profile,
             commands::gamebanana::get_public_file_metadata,
         ]);
+
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
     let builder = builder.setup(|app| {
         #[cfg(desktop)]
