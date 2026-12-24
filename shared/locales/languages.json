@@ -1,0 +1,67 @@
+[
+  {
+    "code": "de",
+    "nativeName": "Deutsch",
+    "englishName": "German"
+  },
+  {
+    "code": "en",
+    "nativeName": "English",
+    "englishName": "English"
+  },
+  {
+    "code": "es",
+    "nativeName": "Español",
+    "englishName": "Spanish"
+  },
+  {
+    "code": "fr",
+    "nativeName": "Français",
+    "englishName": "French"
+  },
+  {
+    "code": "id",
+    "nativeName": "Bahasa Indonesia",
+    "englishName": "Indonesian"
+  },
+  {
+    "code": "it",
+    "nativeName": "Italiano",
+    "englishName": "Italian"
+  },
+  {
+    "code": "pl",
+    "nativeName": "Polski",
+    "englishName": "Polish"
+  },
+  {
+    "code": "pt",
+    "nativeName": "Português",
+    "englishName": "Portuguese"
+  },
+  {
+    "code": "pt-BR",
+    "nativeName": "Português (Brasil)",
+    "englishName": "Portuguese (Brazil)"
+  },
+  {
+    "code": "ru",
+    "nativeName": "Русский",
+    "englishName": "Russian"
+  },
+  {
+    "code": "tr",
+    "nativeName": "Türkçe",
+    "englishName": "Turkish"
+  },
+  {
+    "code": "zh",
+    "nativeName": "简体中文",
+    "englishName": "Chinese (Simplified)"
+  },
+  {
+    "code": "zh-TW",
+    "nativeName": "繁體中文",
+    "englishName": "Chinese (Traditional)"
+  }
+]
