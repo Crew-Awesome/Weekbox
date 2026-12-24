@@ -1,270 +1,289 @@
-name: Build Weekbox
+name: Build WeekBox
 
 on:
   push:
+    branches: ["**"]
+    tags: ["v*"]
+
+permissions:
+  contents: read
 
 jobs:
   build-windows:
     runs-on: windows-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~\AppData\Local\npm-cache
-            node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('package.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
-
+          cache: npm
       - uses: dtolnay/rust-toolchain@stable
-
       - uses: swatinem/rust-cache@v2.9.3
         with:
           workspaces: src-tauri
           shared-key: windows
-          cache-on-failure: true
-
       - run: npm ci
-
       - name: Generate app icons
+        run: npm.cmd exec tauri icon -- --fit contain src/assets/icons/weekbox-logo.png
+      - name: Configure release updater signing
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          PUBLIC_KEY: ${{ secrets.TAURI_UPDATER_PUBLIC_KEY }}
         run: |
-          npx tauri icon --fit contain src/assets/icons/weekbox-logo.png
-
-      - run: npx tauri build --bundles nsis
-
-      - name: Package executable in dist
+          if (!$env:PRIVATE_KEY -or !$env:PUBLIC_KEY) { throw 'Set TAURI_SIGNING_PRIVATE_KEY and TAURI_UPDATER_PUBLIC_KEY.' }
+          $config = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json -AsHashtable
+          if ($env:GITHUB_REF_NAME -ne "v$($config.version)") { throw 'The release tag must match tauri.conf.json version.' }
+          $config.plugins.updater.pubkey = $env:PUBLIC_KEY
+          $config.bundle.createUpdaterArtifacts = $true
+          $config | ConvertTo-Json -Depth 100 | Set-Content updater-release.json
+      - name: Build Windows packages
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item "src-tauri\target\release\weekbox.exe" "dist\WeekBox.exe"
-
+          if ("${{ startsWith(github.ref, 'refs/tags/v') }}" -eq 'true') { npm.cmd exec tauri build -- --bundles nsis --config updater-release.json }
+          else { npm.cmd exec tauri build -- --bundles nsis }
+      - name: Stage Windows artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release-dist | Out-Null
+          Copy-Item src-tauri/target/release/bundle/nsis/*.exe release-dist/
+          if (Test-Path src-tauri/target/release/bundle/nsis/*.sig) { Copy-Item src-tauri/target/release/bundle/nsis/*.sig release-dist/ }
       - uses: actions/upload-artifact@v7
         with:
           name: weekbox-windows
-          path: |
-            dist/WeekBox.exe
-            src-tauri/target/release/bundle/nsis/*.exe
+          path: release-dist/*
+          if-no-files-found: error
 
   build-linux:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-
       - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf build-essential curl wget file libxdo-dev libssl-dev libfuse2
-
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf build-essential curl wget file libxdo-dev libssl-dev libfuse2
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.npm
-            node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('package.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
-
+          cache: npm
       - uses: dtolnay/rust-toolchain@stable
-
       - uses: swatinem/rust-cache@v2.9.3
         with:
           workspaces: src-tauri
           shared-key: linux
-          cache-on-failure: true
-
       - run: npm ci
-
       - name: Generate app icons
-        run: npx tauri icon --fit contain src/assets/icons/weekbox-logo.png
-
-      - run: npx tauri build --bundles deb,appimage,rpm
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: weekbox-linux-deb
-          path: src-tauri/target/release/bundle/deb/*.deb
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: weekbox-linux-appimage
-          path: src-tauri/target/release/bundle/appimage/*.AppImage
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: weekbox-linux-rpm
-          path: src-tauri/target/release/bundle/rpm/*.rpm
-          if-no-files-found: warn
-
-  build-android:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.npm
-            node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('package.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('package.json') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
-
-      - name: Setup Android SDK and NDK
+        run: npm exec tauri icon -- --fit contain src/assets/icons/weekbox-logo.png
+      - name: Configure release updater signing
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_UPDATER_PUBLIC_KEY: ${{ secrets.TAURI_UPDATER_PUBLIC_KEY }}
         run: |
-          ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          SDKMANAGER="$(find "$ANDROID_SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)"
-          echo "ANDROID_HOME=$ANDROID_SDK" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK" >> $GITHUB_ENV
-          yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.0.12077973"
-          echo "NDK_HOME=$ANDROID_SDK/ndk/27.0.12077973" >> $GITHUB_ENV
-          echo "ANDROID_NDK_HOME=$ANDROID_SDK/ndk/27.0.12077973" >> $GITHUB_ENV
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
-
-      - uses: swatinem/rust-cache@v2.9.3
-        with:
-          workspaces: src-tauri
-          shared-key: android
-          cache-on-failure: true
-
-      - run: npm ci
-
-      - run: npx tauri android init
-
-      - name: Generate app icons
+          test -n "$TAURI_SIGNING_PRIVATE_KEY" && test -n "$TAURI_UPDATER_PUBLIC_KEY" || { echo 'Set the updater signing secrets and public key.' >&2; exit 1; }
+          node -e 'const fs=require("fs"),c=JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json"));if(process.env.GITHUB_REF_NAME!=="v"+c.version)throw Error("Release tag must match tauri.conf.json version");c.plugins.updater.pubkey=process.env.TAURI_UPDATER_PUBLIC_KEY;c.bundle.createUpdaterArtifacts=true;fs.writeFileSync("updater-release.json",JSON.stringify(c))'
+      - name: Build Linux packages
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          command -v convert >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y imagemagick)
-          convert src/assets/icons/weekbox-logo.png -resize 620x620 -background none -gravity center -extent 1024x1024 android-icon.png
-          npx tauri icon android-icon.png
-
-      - run: npx tauri android build --apk --split-per-abi
-
-      - name: Sign and package WeekBox APKs per ABI
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then npm exec tauri build -- --bundles appimage,deb,rpm --config updater-release.json; else npm exec tauri build -- --bundles appimage,deb,rpm; fi
+      - name: Stage Linux artifacts
         run: |
-          mkdir -p dist
-          keytool -genkeypair -v -keystore weekbox.keystore -storepass weekbox123 -keypass weekbox123 -alias weekbox -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=WeekBox, OU=CrewAwesome, O=CrewAwesome, L=NA, S=NA, C=US"
-          ZIPALIGN="$ANDROID_HOME/build-tools/34.0.0/zipalign"
-          APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
-          find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' ! -name '*universal*' ! -path '*/universal/*' | while read -r UNSIGNED_APK; do
-            ABI=""
-            case "$UNSIGNED_APK" in
-              *arm64-v8a*|*arm64*) ABI="arm64-v8a" ;;
-              *armeabi-v7a*|*/arm/*) ABI="armeabi-v7a" ;;
-              *x86_64*) ABI="x86_64" ;;
-              *x86*) ABI="x86" ;;
-            esac
-            if [ -z "$ABI" ]; then
-              ABI="$(basename "$UNSIGNED_APK" .apk)"
-            fi
-            ALIGNED="dist/WeekBox-${ABI}-aligned.apk"
-            OUT="dist/WeekBox-${ABI}.apk"
-            "$ZIPALIGN" -f -p 4 "$UNSIGNED_APK" "$ALIGNED"
-            "$APKSIGNER" sign --ks weekbox.keystore --ks-pass pass:weekbox123 --key-pass pass:weekbox123 --out "$OUT" "$ALIGNED"
-            rm -f "$ALIGNED"
-            "$APKSIGNER" verify "$OUT"
-          done
-          rm -f weekbox.keystore
-          ls -lh dist/
-
+          mkdir -p release-dist
+          cp src-tauri/target/release/bundle/appimage/*.AppImage release-dist/
+          cp src-tauri/target/release/bundle/deb/*.deb release-dist/
+          cp src-tauri/target/release/bundle/rpm/*.rpm release-dist/
+          find src-tauri/target/release/bundle/appimage -name '*.sig' -exec cp {} release-dist/ \;
       - uses: actions/upload-artifact@v7
         with:
-          name: weekbox-android-arm64-v8a
-          path: dist/WeekBox-arm64-v8a.apk
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: weekbox-android-armeabi-v7a
-          path: dist/WeekBox-armeabi-v7a.apk
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: weekbox-android-x86_64
-          path: dist/WeekBox-x86_64.apk
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: weekbox-android-x86
-          path: dist/WeekBox-x86.apk
-          if-no-files-found: warn
+          name: weekbox-linux
+          path: release-dist/*
+          if-no-files-found: error
 
   build-macos:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.npm
-            node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('package.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
-
+          cache: npm
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
-
       - uses: swatinem/rust-cache@v2.9.3
         with:
           workspaces: src-tauri
           shared-key: macos
-          cache-on-failure: true
-
       - run: npm ci
-
       - name: Generate app icons
-        run: npx tauri icon --fit contain src/assets/icons/weekbox-logo.png
-
-      - run: npx tauri build --target universal-apple-darwin --bundles app,dmg
-
+        run: npm exec tauri icon -- --fit contain src/assets/icons/weekbox-logo.png
+      - name: Configure release updater signing
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_UPDATER_PUBLIC_KEY: ${{ secrets.TAURI_UPDATER_PUBLIC_KEY }}
+        run: |
+          test -n "$TAURI_SIGNING_PRIVATE_KEY" && test -n "$TAURI_UPDATER_PUBLIC_KEY" || { echo 'Set the updater signing secrets and public key.' >&2; exit 1; }
+          node -e 'const fs=require("fs"),c=JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json"));if(process.env.GITHUB_REF_NAME!=="v"+c.version)throw Error("Release tag must match tauri.conf.json version");c.plugins.updater.pubkey=process.env.TAURI_UPDATER_PUBLIC_KEY;c.bundle.createUpdaterArtifacts=true;fs.writeFileSync("updater-release.json",JSON.stringify(c))'
+      - name: Build macOS packages
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then npm exec tauri build -- --target universal-apple-darwin --bundles app,dmg --config updater-release.json; else npm exec tauri build -- --target universal-apple-darwin --bundles app,dmg; fi
+      - name: Stage macOS artifacts
+        run: |
+          mkdir -p release-dist
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg release-dist/
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            cp src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz release-dist/
+            find src-tauri/target/universal-apple-darwin/release/bundle/macos -name '*.sig' -exec cp {} release-dist/ \;
+          else
+            ditto -c -k --sequesterRsrc --keepParent src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app release-dist/WeekBox-macos-app.zip
+          fi
       - uses: actions/upload-artifact@v7
         with:
-          name: weekbox-macos-dmg
-          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
-          if-no-files-found: warn
+          name: weekbox-macos
+          path: release-dist/*
+          if-no-files-found: error
 
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK and NDK
+        run: |
+          ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$ANDROID_SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          test -x "$SDKMANAGER" || { echo 'Android sdkmanager was not found.' >&2; exit 1; }
+          echo "ANDROID_HOME=$ANDROID_SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK" >> "$GITHUB_ENV"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.0.12077973"
+          echo "NDK_HOME=$ANDROID_SDK/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK/ndk/27.0.12077973" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - run: npm ci
+      - run: npx tauri android init
+      - name: Build Android development APKs
+        run: npx tauri android build --apk --split-per-abi
       - uses: actions/upload-artifact@v7
         with:
-          name: weekbox-macos-app
-          path: src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app
+          name: weekbox-android-development
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: warn
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-linux, build-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prepare release notes for updater manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
+            gh release view "$TAG" --repo "$REPOSITORY" --json body --jq .body > release-notes.md
+          else
+            gh api "repos/$REPOSITORY/releases/generate-notes" -f tag_name="$TAG" -f target_commitish="$SHA" --jq .body > release-notes.md
+          fi
+      - uses: actions/download-artifact@v7
+        with:
+          name: weekbox-windows
+          path: release-assets/windows
+      - uses: actions/download-artifact@v7
+        with:
+          name: weekbox-linux
+          path: release-assets/linux
+      - uses: actions/download-artifact@v7
+        with:
+          name: weekbox-macos
+          path: release-assets/macos
+      - name: Verify signed updater artifacts and build latest.json
+        env:
+          TAG: ${{ github.ref_name }}
+          RELEASE_NOTES_FILE: release-notes.md
+          TAURI_UPDATER_PUBLIC_KEY: ${{ secrets.TAURI_UPDATER_PUBLIC_KEY }}
+        run: |
+          node <<'NODE'
+          const fs=require('fs'),path=require('path');
+          const findExactly=(dir,re,label)=>{const matches=fs.readdirSync(dir).filter(f=>re.test(f));if(matches.length!==1)throw new Error(`Expected exactly one ${label}, found ${matches.length}`);return matches[0]};
+          const windows='release-assets/windows',linux='release-assets/linux',macos='release-assets/macos';
+          const pairs={
+            'windows-x86_64': [windows,findExactly(windows,/(x64|x86_64).*setup\.exe$/i,'x64 NSIS setup executable')],
+            'linux-x86_64': [linux,findExactly(linux,/\.AppImage$/,'Linux AppImage')],
+            'darwin-aarch64': [macos,findExactly(macos,/\.app\.tar\.gz$/,'universal macOS updater archive')],
+            'darwin-x86_64': [macos,findExactly(macos,/\.app\.tar\.gz$/,'universal macOS updater archive')]
+          };
+          const platforms={};
+          const releaseAssets=[];
+          const signedPairs=[];
+          for(const [target,[dir,file]] of Object.entries(pairs)){
+            const sig=file+'.sig';
+            if(!fs.existsSync(path.join(dir,sig))||!fs.readFileSync(path.join(dir,sig),'utf8').trim())throw new Error(`Missing signature for ${file}`);
+            platforms[target]={url:`https://github.com/Crew-Awesome/Weekbox/releases/download/${process.env.TAG}/${encodeURIComponent(file)}`,signature:fs.readFileSync(path.join(dir,sig),'utf8').trim()};
+            releaseAssets.push(path.join(dir,file),path.join(dir,sig));
+            signedPairs.push(`${path.join(dir,file)}\t${path.join(dir,sig)}`);
+          }
+          const config=JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8'));
+          if(process.env.TAG!==`v${config.version}`)throw new Error('Release tag does not match the application version');
+          const notes=fs.readFileSync(process.env.RELEASE_NOTES_FILE,'utf8').trim()||`WeekBox ${process.env.TAG}`;
+          const manifest={version:config.version,notes,pub_date:new Date().toISOString(),platforms};
+          for(const [target,entry] of Object.entries(manifest.platforms)){if(!target||!entry.url.startsWith('https://github.com/Crew-Awesome/Weekbox/releases/download/'))throw new Error(`Invalid updater metadata for ${target}`)}
+          const root='release-assets';fs.writeFileSync(path.join(root,'latest.json'),JSON.stringify(manifest,null,2));
+          for(const dir of [windows,linux,macos])for(const file of fs.readdirSync(dir)){if(/\.sig$/.test(file))continue;releaseAssets.push(path.join(dir,file))}
+          fs.writeFileSync(path.join(root,'assets-to-upload.txt'),[...new Set(releaseAssets)].join('\n')+'\n');
+          fs.writeFileSync(path.join(root,'signed-pairs.txt'),signedPairs.join('\n')+'\n');
+          NODE
+      - name: Verify updater signatures cryptographically
+        env:
+          TAURI_UPDATER_PUBLIC_KEY: ${{ secrets.TAURI_UPDATER_PUBLIC_KEY }}
+        run: |
+          test -n "$TAURI_UPDATER_PUBLIC_KEY" || { echo 'TAURI_UPDATER_PUBLIC_KEY is required.' >&2; exit 1; }
+          sudo apt-get update && sudo apt-get install -y minisign
+          printf '%s' "$TAURI_UPDATER_PUBLIC_KEY" | base64 --decode > release-assets/minisign.pub
+          PUBLIC_KEY="$(sed -n '2p' release-assets/minisign.pub)"
+          test -n "$PUBLIC_KEY" || { echo 'Tauri public key is not a base64-encoded minisign public-key file.' >&2; exit 1; }
+          while IFS="$(printf '\t')" read -r payload signature || [[ -n "$payload$signature" ]]; do
+            test -n "$payload" || continue
+            base64 --decode "$signature" > "$signature.decoded"
+            minisign -Vm "$payload" -x "$signature.decoded" -P "$PUBLIC_KEY"
+          done < release-assets/signed-pairs.txt
+      - name: Publish verified release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          if ! gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$REPOSITORY" --title "WeekBox $TAG" --generate-notes --draft
+          fi
+          while IFS= read -r asset || [[ -n "$asset" ]]; do test -z "$asset" || gh release upload "$TAG" "$asset" --repo "$REPOSITORY" --clobber; done < release-assets/assets-to-upload.txt
+          gh release upload "$TAG" release-assets/latest.json --repo "$REPOSITORY" --clobber
+          gh release view "$TAG" --repo "$REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx latest.json
+          gh release edit "$TAG" --repo "$REPOSITORY" --draft=false
