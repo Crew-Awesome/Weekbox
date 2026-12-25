@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   build-windows:
+    if: github.ref != 'refs/tags/v3.0.0-rc.1-publish-only'
     runs-on: windows-latest
     permissions:
       contents: read
@@ -66,6 +67,7 @@ jobs:
           if-no-files-found: error
 
   build-linux:
+    if: github.ref != 'refs/tags/v3.0.0-rc.1-publish-only'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -112,6 +114,7 @@ jobs:
           if-no-files-found: error
 
   build-macos:
+    if: github.ref != 'refs/tags/v3.0.0-rc.1-publish-only'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -161,18 +164,29 @@ jobs:
           if-no-files-found: error
 
   publish-release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      always() && (
+        github.ref == 'refs/tags/v3.0.0-rc.1-publish-only' ||
+        (startsWith(github.ref, 'refs/tags/v') &&
+        needs.build-windows.result == 'success' &&
+        needs.build-linux.result == 'success' &&
+        needs.build-macos.result == 'success')
+      )
     needs: [build-windows, build-linux, build-macos]
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Prepare release notes for updater manifest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.ref_name == 'v3.0.0-rc.1-publish-only' && 'v3.0.0-rc.1' || github.ref_name }}
+          SOURCE_RUN_ID: 51697572310
         run: |
           if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
             gh release view "$TAG" --repo "$REPOSITORY" --json body --jq .body > release-notes.md
@@ -201,17 +215,39 @@ jobs:
         with:
           name: weekbox-windows
           path: release-assets/windows
+          run-id: ${{ github.ref_name == 'v3.0.0-rc.1-publish-only' && '51697572310' || github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/download-artifact@v7
         with:
           name: weekbox-linux
           path: release-assets/linux
+          run-id: ${{ github.ref_name == 'v3.0.0-rc.1-publish-only' && '51697572310' || github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/download-artifact@v7
         with:
           name: weekbox-macos
           path: release-assets/macos
+          run-id: ${{ github.ref_name == 'v3.0.0-rc.1-publish-only' && '51697572310' || github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify source run and RC1 tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_RUN_ID: 51697572310
+          TAG: ${{ github.ref_name == 'v3.0.0-rc.1-publish-only' && 'v3.0.0-rc.1' || github.ref_name }}
+        run: |
+          set -euo pipefail
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID")"
+          [[ "$(jq -r '.event' <<< "$run")" == push ]]
+          [[ "$(jq -r '.head_branch' <<< "$run")" == "$TAG" ]]
+          source_sha="$(jq -r '.head_sha' <<< "$run")"
+          [[ "$(git rev-parse "$TAG^{commit}")" == "$source_sha" ]] || { echo 'Source artifacts do not belong to the current RC1 tag.' >&2; exit 1; }
+          jobs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/jobs")"
+          for job in build-windows build-linux build-macos; do
+            jq -e --arg job "$job" '.jobs[] | select(.name == $job and .conclusion == "success")' <<< "$jobs" >/dev/null || { echo "Source run is missing a successful $job job." >&2; exit 1; }
+          done
       - name: Verify signed updater artifacts and build latest.json
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.ref_name == 'v3.0.0-rc.1-publish-only' && 'v3.0.0-rc.1' || github.ref_name }}
           RELEASE_NOTES_FILE: release-notes.md
           TAURI_UPDATER_PUBLIC_KEY: ${{ secrets.TAURI_UPDATER_PUBLIC_KEY }}
         run: |
@@ -264,7 +300,7 @@ jobs:
       - name: Publish verified release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.ref_name == 'v3.0.0-rc.1-publish-only' && 'v3.0.0-rc.1' || github.ref_name }}
           REPOSITORY: ${{ github.repository }}
         run: |
           if ! gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
@@ -281,7 +317,7 @@ jobs:
 
   refresh-website:
     needs: [publish-release]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: always() && needs.publish-release.result == 'success' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: read
