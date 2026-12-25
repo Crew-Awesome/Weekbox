@@ -13,16 +13,23 @@ for (const locale of locales) {
   const stale = [...translated.keys()].filter((key) => !englishKeys.has(key));
   const placeholders = [...englishKeys].filter((key) => translated.has(key) && !samePlaceholders(englishEntries.get(key), translated.get(key)));
   const plurals = missingPluralCategories(locale, translated);
-  if (missing.length || placeholders.length || plurals.length) failures++;
-  console.log(`${locale}: ${englishKeys.size - missing.length}/${englishKeys.size} keys; ${missing.length} missing; ${placeholders.length} placeholder mismatches; ${plurals.length} missing plural forms${stale.length ? `; ${stale.length} locale-only keys preserved` : ''}`);
+  const corrupt = [...translated].filter(([, value]) => isEncodingCorrupt(value)).map(([key]) => key);
+  if (missing.length || placeholders.length || plurals.length || corrupt.length) failures++;
+  console.log(`${locale}: ${englishKeys.size - missing.length}/${englishKeys.size} keys; ${missing.length} missing; ${placeholders.length} placeholder mismatches; ${plurals.length} missing plural forms; ${corrupt.length} encoding issues${stale.length ? `; ${stale.length} locale-only keys preserved` : ''}`);
   if (missing.length) console.log(`  Missing: ${missing.join(', ')}`);
   if (placeholders.length) console.log(`  Placeholder mismatch: ${placeholders.join(', ')}`);
   if (plurals.length) console.log(`  Plural forms: ${plurals.join(', ')}`);
+  if (corrupt.length) console.log(`  Encoding: ${corrupt.join(', ')}`);
 }
 if (failures) process.exitCode = 1;
 
 function readLocale(locale) {
-  return JSON.parse(fs.readFileSync(path.join(root, locale, 'translation.json'), 'utf8'));
+  const bytes = fs.readFileSync(path.join(root, locale, 'translation.json'));
+  const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  return JSON.parse(source);
+}
+function isEncodingCorrupt(value) {
+  return /\uFFFD|[ÃÂ][\u0080-\u00FF]|â(?:€™|€|€œ|€|¦|€“|€¦|—|”|“)|ï¿½|ðŸ|\?{3,}/u.test(value);
 }
 function flatten(value, prefix = '', output = new Map()) {
   for (const [key, child] of Object.entries(value)) {

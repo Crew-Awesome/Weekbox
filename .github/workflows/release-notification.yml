@@ -1,0 +1,130 @@
+name: Discord release notification
+
+on:
+  release:
+    types: [published]
+  workflow_call:
+    inputs:
+      release_tag:
+        description: Published release tag from the Tauri build workflow
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: discord-release-${{ inputs.release_tag || github.event.release.id || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  announce-discord:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DISCORD_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+      RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+      RUN_ATTEMPT: ${{ github.run_attempt }}
+    steps:
+      - name: Skip a release already announced by an earlier attempt
+        id: dedupe
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          if (( RUN_ATTEMPT <= 1 )); then
+            exit 0
+          fi
+
+          for attempt in $(seq 1 "$((RUN_ATTEMPT - 1))"); do
+            conclusion="$(gh api \
+              "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$attempt" \
+              --jq '.conclusion // empty')"
+            if [[ "$conclusion" == "success" ]]; then
+              echo "A previous attempt already completed successfully; skipping duplicate announcement."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+
+      - name: Verify published release and build Discord embed
+        if: steps.dedupe.outputs.skip != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$DISCORD_WEBHOOK" ]]; then
+            echo "::error::DISCORD_RELEASE_WEBHOOK is not configured."
+            exit 1
+          fi
+
+          release="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json tagName,name,url,body,isDraft,isPrerelease,publishedAt,assets)"
+
+          jq -e '
+            .isDraft == false and
+            .publishedAt != null and
+            any(.assets[].name; . == "latest.json") and
+            any(.assets[].name; test("\\.exe$"; "i")) and
+            any(.assets[].name; test("\\.AppImage$"; "i")) and
+            any(.assets[].name; test("\\.dmg$"; "i"))
+          ' <<< "$release" >/dev/null || {
+            echo "::error::Release $RELEASE_TAG is not published with the Tauri release assets."
+            exit 1
+          }
+
+          tag="$(jq -r '.tagName' <<< "$release")"
+          url="$(jq -r '.url' <<< "$release")"
+          changelog="$(jq -r '.body // ""' <<< "$release")"
+          is_prerelease="$(jq -r '.isPrerelease' <<< "$release")"
+
+          if [[ "$tag" =~ -rc\.([1-9][0-9]*)$ ]]; then
+            channel="Release candidate ${BASH_REMATCH[1]}"
+            title="WeekBox $tag — $channel"
+            color=16753920
+          elif [[ "$is_prerelease" == "true" ]]; then
+            channel="Prerelease"
+            title="WeekBox $tag — Prerelease"
+            color=16753920
+          else
+            channel="Stable release"
+            title="WeekBox $tag"
+            color=5793266
+          fi
+
+          if [[ -z "${changelog//[[:space:]]/}" ]]; then
+            changelog="No changelog was included with this release."
+          elif (( ${#changelog} > 3800 )); then
+            changelog="${changelog:0:3797}..."
+          fi
+
+          jq -n \
+            --arg title "$title" \
+            --arg tag "$tag" \
+            --arg channel "$channel" \
+            --arg changelog "$changelog" \
+            --arg url "$url" \
+            --argjson color "$color" \
+            '{embeds: [{
+              title: $title,
+              url: $url,
+              description: $changelog,
+              color: $color,
+              fields: [
+                {name: "Version", value: $tag, inline: true},
+                {name: "Release type", value: $channel, inline: true},
+                {name: "GitHub release", value: ("[View release and downloads](" + $url + ")"), inline: false}
+              ]
+            }]}' > "$RUNNER_TEMP/discord-release.json"
+
+      - name: Announce published release
+        if: steps.dedupe.outputs.skip != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Content-Type: application/json" \
+            --data-binary "@$RUNNER_TEMP/discord-release.json" \
+            "$DISCORD_WEBHOOK"

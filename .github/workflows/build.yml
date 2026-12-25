@@ -6,6 +6,7 @@ on:
     tags: ["v*"]
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -37,7 +38,9 @@ jobs:
         run: |
           if (!$env:PRIVATE_KEY -or !$env:PUBLIC_KEY) { throw 'Set TAURI_SIGNING_PRIVATE_KEY and TAURI_UPDATER_PUBLIC_KEY.' }
           $config = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json -AsHashtable
-          if ($env:GITHUB_REF_NAME -ne "v$($config.version)") { throw 'The release tag must match tauri.conf.json version.' }
+          $releaseVersion = $env:GITHUB_REF_NAME.Substring(1)
+          if ($releaseVersion -ne $config.version -and $releaseVersion -notmatch ("^" + [regex]::Escape($config.version) + "-rc\.[1-9][0-9]*$")) { throw 'The release tag must match tauri.conf.json version or its RC version.' }
+          $config.version = $releaseVersion
           $config.plugins.updater.pubkey = $env:PUBLIC_KEY
           $config.bundle.createUpdaterArtifacts = $true
           $config | ConvertTo-Json -Depth 100 | Set-Content updater-release.json
@@ -87,7 +90,7 @@ jobs:
           TAURI_UPDATER_PUBLIC_KEY: ${{ secrets.TAURI_UPDATER_PUBLIC_KEY }}
         run: |
           test -n "$TAURI_SIGNING_PRIVATE_KEY" && test -n "$TAURI_UPDATER_PUBLIC_KEY" || { echo 'Set the updater signing secrets and public key.' >&2; exit 1; }
-          node -e 'const fs=require("fs"),c=JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json"));if(process.env.GITHUB_REF_NAME!=="v"+c.version)throw Error("Release tag must match tauri.conf.json version");c.plugins.updater.pubkey=process.env.TAURI_UPDATER_PUBLIC_KEY;c.bundle.createUpdaterArtifacts=true;fs.writeFileSync("updater-release.json",JSON.stringify(c))'
+          node -e 'const fs=require("fs"),c=JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json")),v=process.env.GITHUB_REF_NAME.slice(1),rc=v.startsWith(c.version+"-rc.")&&/^rc\.[1-9]\d*$/.test(v.slice(c.version.length+1));if(v!==c.version&&!rc)throw Error("Release tag must match tauri.conf.json version or its RC version");c.version=v;c.plugins.updater.pubkey=process.env.TAURI_UPDATER_PUBLIC_KEY;c.bundle.createUpdaterArtifacts=true;fs.writeFileSync("updater-release.json",JSON.stringify(c))'
       - name: Build Linux packages
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -133,7 +136,7 @@ jobs:
           TAURI_UPDATER_PUBLIC_KEY: ${{ secrets.TAURI_UPDATER_PUBLIC_KEY }}
         run: |
           test -n "$TAURI_SIGNING_PRIVATE_KEY" && test -n "$TAURI_UPDATER_PUBLIC_KEY" || { echo 'Set the updater signing secrets and public key.' >&2; exit 1; }
-          node -e 'const fs=require("fs"),c=JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json"));if(process.env.GITHUB_REF_NAME!=="v"+c.version)throw Error("Release tag must match tauri.conf.json version");c.plugins.updater.pubkey=process.env.TAURI_UPDATER_PUBLIC_KEY;c.bundle.createUpdaterArtifacts=true;fs.writeFileSync("updater-release.json",JSON.stringify(c))'
+          node -e 'const fs=require("fs"),c=JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json")),v=process.env.GITHUB_REF_NAME.slice(1),rc=v.startsWith(c.version+"-rc.")&&/^rc\.[1-9]\d*$/.test(v.slice(c.version.length+1));if(v!==c.version&&!rc)throw Error("Release tag must match tauri.conf.json version or its RC version");c.version=v;c.plugins.updater.pubkey=process.env.TAURI_UPDATER_PUBLIC_KEY;c.bundle.createUpdaterArtifacts=true;fs.writeFileSync("updater-release.json",JSON.stringify(c))'
       - name: Build macOS packages
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -155,42 +158,6 @@ jobs:
           name: weekbox-macos
           path: release-dist/*
           if-no-files-found: error
-
-  build-android:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-      - name: Install Android SDK and NDK
-        run: |
-          ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          SDKMANAGER="$(find "$ANDROID_SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)"
-          test -x "$SDKMANAGER" || { echo 'Android sdkmanager was not found.' >&2; exit 1; }
-          echo "ANDROID_HOME=$ANDROID_SDK" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK" >> "$GITHUB_ENV"
-          yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.0.12077973"
-          echo "NDK_HOME=$ANDROID_SDK/ndk/27.0.12077973" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=$ANDROID_SDK/ndk/27.0.12077973" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
-      - run: npm ci
-      - run: npx tauri android init
-      - name: Build Android development APKs
-        run: npx tauri android build --apk --split-per-abi
-      - uses: actions/upload-artifact@v7
-        with:
-          name: weekbox-android-development
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: warn
 
   publish-release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -251,9 +218,11 @@ jobs:
             signedPairs.push(`${path.join(dir,file)}\t${path.join(dir,sig)}`);
           }
           const config=JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8'));
-          if(process.env.TAG!==`v${config.version}`)throw new Error('Release tag does not match the application version');
+          const releaseVersion=process.env.TAG.slice(1);
+          const isRc=releaseVersion.startsWith(`${config.version}-rc.`)&&/^rc\.[1-9]\d*$/.test(releaseVersion.slice(config.version.length+1));
+          if(releaseVersion!==config.version&&!isRc)throw new Error('Release tag does not match the application version or its RC version');
           const notes=fs.readFileSync(process.env.RELEASE_NOTES_FILE,'utf8').trim()||`WeekBox ${process.env.TAG}`;
-          const manifest={version:config.version,notes,pub_date:new Date().toISOString(),platforms};
+          const manifest={version:releaseVersion,notes,pub_date:new Date().toISOString(),platforms};
           for(const [target,entry] of Object.entries(manifest.platforms)){if(!target||!entry.url.startsWith('https://github.com/Crew-Awesome/Weekbox/releases/download/'))throw new Error(`Invalid updater metadata for ${target}`)}
           const root='release-assets';fs.writeFileSync(path.join(root,'latest.json'),JSON.stringify(manifest,null,2));
           for(const dir of [windows,linux,macos])for(const file of fs.readdirSync(dir)){if(/\.sig$/.test(file))continue;releaseAssets.push(path.join(dir,file))}
@@ -281,9 +250,35 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           if ! gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$REPOSITORY" --title "WeekBox $TAG" --generate-notes --draft
+            if [[ "$TAG" =~ -rc\.[1-9][0-9]*$ ]]; then gh release create "$TAG" --repo "$REPOSITORY" --title "WeekBox $TAG" --generate-notes --draft --prerelease; else gh release create "$TAG" --repo "$REPOSITORY" --title "WeekBox $TAG" --generate-notes --draft; fi
           fi
           while IFS= read -r asset || [[ -n "$asset" ]]; do test -z "$asset" || gh release upload "$TAG" "$asset" --repo "$REPOSITORY" --clobber; done < release-assets/assets-to-upload.txt
           gh release upload "$TAG" release-assets/latest.json --repo "$REPOSITORY" --clobber
           gh release view "$TAG" --repo "$REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx latest.json
-          gh release edit "$TAG" --repo "$REPOSITORY" --draft=false
+          if [[ "$TAG" =~ -rc\.[1-9][0-9]*$ ]]; then gh release edit "$TAG" --repo "$REPOSITORY" --draft=false --prerelease; else gh release edit "$TAG" --repo "$REPOSITORY" --draft=false --latest; fi
+
+  refresh-website:
+    needs: [publish-release]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      SITE_REPO_TOKEN: ${{ secrets.SITE_REPO_TOKEN }}
+    steps:
+      - name: Warn if website dispatch credentials are missing
+        if: env.SITE_REPO_TOKEN == ''
+        run: echo '::warning::SITE_REPO_TOKEN is not configured; the static website will update on its scheduled rebuild instead.'
+      - name: Trigger website release refresh
+        if: env.SITE_REPO_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ env.SITE_REPO_TOKEN }}
+        run: gh api --method POST repos/Crew-Awesome/weekbox.site/dispatches -f event_type=release-published
+
+  announce-discord:
+    needs: [publish-release]
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/release-notification.yml
+    with:
+      release_tag: ${{ github.ref_name }}
+    secrets: inherit
