@@ -188,7 +188,7 @@ jobs:
             const notes=changelog.slice(start,next<0?undefined:next).trim();
             if(!notes)throw new Error(`Changelog section for ${version} is empty`);
             fs.writeFileSync('release-notes.md',notes+'\n');
-            NODE
+          NODE
           fi
           if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
             gh release edit "$TAG" --repo "$REPOSITORY" --title "WeekBox 3.0 RC1" --notes-file release-notes.md
