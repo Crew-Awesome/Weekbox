@@ -256,7 +256,7 @@ jobs:
           const findExactly=(dir,re,label)=>{const matches=fs.readdirSync(dir).filter(f=>re.test(f));if(matches.length!==1)throw new Error(`Expected exactly one ${label}, found ${matches.length}`);return matches[0]};
           const windows='release-assets/windows',linux='release-assets/linux',macos='release-assets/macos';
           const pairs={
-            'windows-x86_64': [windows,findExactly(windows,/(x64|x86_64).*setup\.nsis\.zip$/i,'signed x64 NSIS updater archive')],
+            'windows-x86_64': [windows,findExactly(windows,/(x64|x86_64).*setup\.exe$/i,'signed x64 NSIS installer')],
             'linux-x86_64': [linux,findExactly(linux,/\.AppImage$/,'Linux AppImage')],
             'darwin-aarch64': [macos,findExactly(macos,/\.app\.tar\.gz$/,'universal macOS updater archive')],
             'darwin-x86_64': [macos,findExactly(macos,/\.app\.tar\.gz$/,'universal macOS updater archive')]

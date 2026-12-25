@@ -61,8 +61,7 @@ jobs:
             .publishedAt != null and
             any(.assets[].name; . == "latest.json") and
             any(.assets[].name; test("\\.exe$"; "i")) and
-            any(.assets[].name; test("\\.nsis\\.zip$"; "i")) and
-            any(.assets[].name; test("\\.nsis\\.zip\\.sig$"; "i")) and
+            any(.assets[].name; test("\\.exe\\.sig$"; "i")) and
             any(.assets[].name; test("\\.AppImage$"; "i")) and
             any(.assets[].name; test("\\.AppImage\\.sig$"; "i")) and
             any(.assets[].name; test("\\.dmg$"; "i")) and
