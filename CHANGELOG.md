@@ -20,7 +20,7 @@ WeekBox has been rebuilt from the ground up! This is a release candidate, so exp
 - Added library and settings reset options.
 - Added signed in-app updates. (Non-Forced)
 - Added a system tray option.
-- Added the Funkin' Blog and Twitter as News Sources.
+- Added the Funkin' Blog as a News Source.
 
 ### Changed
 - Completely rebuilt WeekBox using Tauri.
@@ -39,6 +39,7 @@ WeekBox has been rebuilt from the ground up! This is a release candidate, so exp
 - Psych Online.
 - Funkin' Backstage.
 - GameJolt.
+- Twitter news.
 - Events.
 - Flatpak packages.
 
@@ -57,12 +58,6 @@ WeekBox has been rebuilt from the ground up! This is a release candidate, so exp
 - New release candidates currently require manual installation.
 - WeekBox 2 cannot automatically upgrade to WeekBox 3.
 - Android support is deferred to a future release.
-
-### Supported Platforms
-- Windows x64: NSIS installer (.exe).
-- Linux x86_64: AppImage, DEB, and RPM.
-- macOS: universal DMG for Intel and Apple silicon.
-- Android builds are deferred; the Android implementation and configuration remain in the repository.
 
 WeekBox 2 is still the stable version.
 
