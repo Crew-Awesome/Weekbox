@@ -1,24 +1,29 @@
 name: Discord release notification
 
 on:
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      release_tag:
+        description: Published release tag
+        required: true
+        type: string
 
 permissions:
   actions: read
   contents: read
 
 concurrency:
-  group: discord-release-${{ github.event.release.id || github.run_id }}
+  group: discord-release-${{ inputs.release_tag || github.run_id }}
   cancel-in-progress: false
 
 jobs:
   announce-discord:
+    name: announce-discord
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
       DISCORD_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
-      RELEASE_TAG: ${{ github.event.release.tag_name }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
       RUN_ATTEMPT: ${{ github.run_attempt }}
     steps:
       - name: Skip a release already announced by an earlier attempt
@@ -32,10 +37,9 @@ jobs:
           fi
 
           for attempt in $(seq 1 "$((RUN_ATTEMPT - 1))"); do
-            conclusion="$(gh api \
-              "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$attempt" \
-              --jq '.conclusion // empty')"
-            if [[ "$conclusion" == "success" ]]; then
+            jobs="$(gh api \
+              "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$attempt/jobs")"
+            if jq -e '.jobs[] | select(.name == "announce-discord" and .conclusion == "success")' <<< "$jobs" >/dev/null; then
               echo "A previous attempt already completed successfully; skipping duplicate announcement."
               echo "skip=true" >> "$GITHUB_OUTPUT"
               exit 0
