@@ -42,9 +42,9 @@ pub fn end_update_installation() {
 }
 
 #[tauri::command]
-pub fn is_updater_supported(app: AppHandle) -> bool {
+pub fn get_updater_support_status(app: AppHandle) -> UpdaterSupportStatus {
     if cfg!(debug_assertions) {
-        return false;
+        return UpdaterSupportStatus::unsupported("development");
     }
     let has_public_key = app
         .config()
@@ -55,12 +55,12 @@ pub fn is_updater_supported(app: AppHandle) -> bool {
         .and_then(serde_json::Value::as_str)
         .is_some_and(|key| !key.trim().is_empty());
     if !has_public_key {
-        return false;
+        return UpdaterSupportStatus::unsupported("signing");
     }
 
     #[cfg(target_os = "windows")]
     {
-        std::env::current_exe().is_ok_and(|path| {
+        let supported = std::env::current_exe().is_ok_and(|path| {
             let installed_with_nsis = path
                 .parent()
                 .is_some_and(|directory| directory.join("uninstall.exe").is_file());
@@ -71,22 +71,64 @@ pub fn is_updater_supported(app: AppHandle) -> bool {
                     .eq_ignore_ascii_case("WindowsApps")
             });
             installed_with_nsis && !is_store_package
-        })
+        });
+        return if supported {
+            UpdaterSupportStatus::supported()
+        } else {
+            UpdaterSupportStatus::unsupported("windowsPackage")
+        };
     }
     #[cfg(target_os = "macos")]
     {
-        std::env::current_exe().is_ok_and(|path| {
+        let supported = std::env::current_exe().is_ok_and(|path| {
             path.components()
                 .any(|component| component.as_os_str().to_string_lossy().ends_with(".app"))
-        })
+        });
+        return if supported {
+            UpdaterSupportStatus::supported()
+        } else {
+            UpdaterSupportStatus::unsupported("macosPackage")
+        };
     }
     #[cfg(target_os = "linux")]
     {
-        std::env::var_os("APPIMAGE").is_some()
+        return if std::env::var_os("APPIMAGE").is_some() {
+            UpdaterSupportStatus::supported()
+        } else {
+            UpdaterSupportStatus::unsupported("linuxPackage")
+        };
     }
-    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
-    {
-        false
+    #[cfg(target_os = "android")]
+    return UpdaterSupportStatus::unsupported("mobile");
+    #[cfg(not(any(
+        target_os = "windows",
+        target_os = "macos",
+        target_os = "linux",
+        target_os = "android"
+    )))]
+    UpdaterSupportStatus::unsupported("platform")
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdaterSupportStatus {
+    pub supported: bool,
+    pub reason: Option<&'static str>,
+}
+
+impl UpdaterSupportStatus {
+    fn supported() -> Self {
+        Self {
+            supported: true,
+            reason: None,
+        }
+    }
+
+    fn unsupported(reason: &'static str) -> Self {
+        Self {
+            supported: false,
+            reason: Some(reason),
+        }
     }
 }
 

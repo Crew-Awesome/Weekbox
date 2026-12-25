@@ -463,14 +463,22 @@ fn launch_instance_args(
     let working_directory = crate::services::platform::working_directory(&executable)
         .filter(|path| path.is_dir())
         .ok_or("The engine executable has no valid working directory.")?;
-    let child = crate::services::platform::prepare_executable(&executable)?
+    let mut command = crate::services::platform::prepare_executable(&executable)?;
+    command
         .args(args)
         .current_dir(working_directory)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stdin(Stdio::null());
+    #[cfg(desktop)]
+    command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    #[cfg(not(desktop))]
+    command.stdout(Stdio::null()).stderr(Stdio::null());
+    let mut child = command
         .spawn()
         .map_err(|error| format!("Could not launch the engine: {error}"))?;
+    #[cfg(desktop)]
+    if crate::services::platform::capture_child_output(&mut child, "engine", id).is_err() {
+        crate::services::platform::drain_child_output(&mut child);
+    }
     process_map()
         .lock()
         .map_err(|_| "Engine process state is unavailable.")?

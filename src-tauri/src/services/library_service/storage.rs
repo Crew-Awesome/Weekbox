@@ -134,6 +134,16 @@ pub fn storage_info(app: &AppHandle) -> Result<LibraryStorageInfo, String> {
         available_bytes,
         mods: mods.len(),
         engines: engines.len(),
+        managed_mods: mods
+            .iter()
+            .filter(|item| {
+                item.metadata.get("ownership").and_then(Value::as_str) == Some("managed")
+            })
+            .count(),
+        managed_engines: engines
+            .iter()
+            .filter(|item| item.ownership == "managed")
+            .count(),
         registered_bytes,
         missing_installations,
         temporary_items_removed: 0,

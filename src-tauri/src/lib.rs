@@ -3,9 +3,20 @@ mod models;
 mod services;
 mod utils;
 
+#[cfg(desktop)]
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::Manager;
 #[cfg(desktop)]
 use tauri_plugin_deep_link::DeepLinkExt;
+
+#[cfg(desktop)]
+fn restore_main_window(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
 
 fn log_startup_error(app: &tauri::AppHandle, message: &str) {
     if let Ok(dir) = app.path().app_data_dir() {
@@ -47,7 +58,7 @@ pub fn run() {
             commands::downloads::get_update_activity_status,
             commands::downloads::begin_update_installation,
             commands::downloads::end_update_installation,
-            commands::downloads::is_updater_supported,
+            commands::downloads::get_updater_support_status,
             commands::downloads::enqueue_download,
             commands::downloads::pause_download,
             commands::downloads::resume_download,
@@ -82,6 +93,10 @@ pub fn run() {
             commands::library::get_setup_is_fresh,
             commands::library::complete_first_run_setup,
             commands::library::get_library_storage_info,
+            commands::library::clear_weekbox_cache,
+            commands::library::delete_all_managed_mods,
+            commands::library::delete_all_managed_engines,
+            commands::library::factory_reset_weekbox,
             commands::library::change_library_location,
             commands::library::validate_library_location,
             commands::library::repair_library_mod,
@@ -139,6 +154,53 @@ pub fn run() {
                 app.handle(),
                 &format!("Could not initialize the library service: {error}"),
             );
+        }
+        #[cfg(desktop)]
+        {
+            let tray_result = (|| {
+                let show_item = tauri::menu::MenuItem::with_id(
+                    app,
+                    "show-weekbox",
+                    "WeekBox",
+                    true,
+                    None::<&str>,
+                )?;
+                let menu = tauri::menu::Menu::with_items(app, &[&show_item])?;
+                let mut tray = TrayIconBuilder::new()
+                    .menu(&menu)
+                    .tooltip("WeekBox")
+                    .on_menu_event(|app, event| {
+                        if event.id().as_ref() == "show-weekbox" {
+                            restore_main_window(app);
+                        }
+                    })
+                    .on_tray_icon_event(|tray, event| {
+                        if matches!(
+                            event,
+                            TrayIconEvent::Click {
+                                button: MouseButton::Left,
+                                button_state: MouseButtonState::Up,
+                                ..
+                            }
+                        ) {
+                            restore_main_window(tray.app_handle());
+                        }
+                    });
+                if let Some(icon) = app.default_window_icon() {
+                    tray = tray.icon(icon.clone());
+                }
+                tray.build(app)
+            })();
+            match tray_result {
+                Ok(tray) => {
+                    app.manage(tray);
+                    services::library_service::set_tray_available(true);
+                }
+                Err(error) => log_startup_error(
+                    app.handle(),
+                    &format!("Could not create the WeekBox tray icon: {error}"),
+                ),
+            }
         }
         if let Err(error) = app
             .state::<services::downloads_service::DownloadManager>()

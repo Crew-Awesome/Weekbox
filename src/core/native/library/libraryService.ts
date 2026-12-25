@@ -118,6 +118,8 @@ export interface LibraryStorageInfo {
   availableBytes: number | null;
   mods: number;
   engines: number;
+  managedMods: number;
+  managedEngines: number;
   registeredBytes: number;
   missingInstallations: number;
   temporaryItemsRemoved: number;
@@ -242,6 +244,22 @@ export function cancelLegacyLibraryImport(): Promise<void> {
 
 export function getLibraryStorageInfo(): Promise<LibraryStorageInfo> {
   return invoke("get_library_storage_info");
+}
+
+export function clearWeekboxCache(): Promise<void> {
+  return invoke("clear_weekbox_cache");
+}
+
+export function deleteAllManagedMods(): Promise<void> {
+  return invoke("delete_all_managed_mods");
+}
+
+export function deleteAllManagedEngines(): Promise<void> {
+  return invoke("delete_all_managed_engines");
+}
+
+export function factoryResetWeekbox(): Promise<void> {
+  return invoke("factory_reset_weekbox");
 }
 
 export function getStorageTransferRecovery(): Promise<StorageTransferRecovery | null> {

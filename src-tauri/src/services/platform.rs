@@ -1,7 +1,18 @@
 use std::fs::File;
-use std::io::{Read, Seek, SeekFrom};
-use std::path::Path;
-use std::process::Command;
+use std::io::{BufReader, Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command};
+
+#[cfg(unix)]
+const WINE_COMMANDS: &[&str] = &[
+    "wine",
+    "wine64",
+    "wine-stable",
+    "wine-devel",
+    "wine-staging",
+    "wine64-stable",
+    "wine64-devel",
+];
 
 #[cfg(desktop)]
 pub(crate) fn application_data_dir() -> Option<std::path::PathBuf> {
@@ -28,6 +39,103 @@ pub(crate) fn application_data_dir() -> Option<std::path::PathBuf> {
     }
     #[allow(unreachable_code)]
     None
+}
+
+#[cfg(desktop)]
+pub(crate) fn capture_child_output(
+    child: &mut Child,
+    kind: &str,
+    id: &str,
+) -> Result<PathBuf, String> {
+    use std::fs::{self, OpenOptions};
+    use std::sync::atomic::AtomicUsize;
+    use std::sync::{Arc, Mutex};
+
+    let root = application_data_dir()
+        .ok_or_else(|| "Could not locate the WeekBox application data folder.".to_string())?
+        .join("launch-logs");
+    fs::create_dir_all(&root)
+        .map_err(|error| format!("Could not create the launch log folder: {error}"))?;
+    let safe_id: String = id
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || matches!(character, '-' | '_') {
+                character
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let path = root.join(format!("{kind}-{safe_id}.log"));
+    let file = OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .write(true)
+        .open(&path)
+        .map_err(|error| format!("Could not create the launch log: {error}"))?;
+    let file = Arc::new(Mutex::new(file));
+    let captured = Arc::new(AtomicUsize::new(0));
+
+    spawn_output_capture(
+        "stdout",
+        child.stdout.take(),
+        Arc::clone(&file),
+        Arc::clone(&captured),
+    );
+    spawn_output_capture("stderr", child.stderr.take(), file, captured);
+    Ok(path)
+}
+
+#[cfg(desktop)]
+fn spawn_output_capture<R: Read + Send + 'static>(
+    name: &'static str,
+    stream: Option<R>,
+    file: std::sync::Arc<std::sync::Mutex<std::fs::File>>,
+    captured: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+) {
+    use std::sync::atomic::Ordering;
+    const MAX_OUTPUT_BYTES: usize = 1_048_576;
+    if let Some(stream) = stream {
+        std::thread::spawn(move || {
+            let mut reader = BufReader::new(stream);
+            let mut buffer = [0; 8192];
+            if let Ok(mut output) = file.lock() {
+                let _ = writeln!(output, "\n[{name}]");
+            }
+            loop {
+                let Ok(length) = reader.read(&mut buffer) else {
+                    break;
+                };
+                if length == 0 {
+                    break;
+                }
+                let previous = captured.fetch_add(length, Ordering::Relaxed);
+                if previous >= MAX_OUTPUT_BYTES {
+                    continue;
+                }
+                let keep = length.min(MAX_OUTPUT_BYTES - previous);
+                if let Ok(mut output) = file.lock() {
+                    let _ = output.write_all(&buffer[..keep]);
+                }
+            }
+        });
+    }
+}
+
+#[cfg(desktop)]
+pub(crate) fn drain_child_output(child: &mut Child) {
+    drain_stream(child.stdout.take());
+    drain_stream(child.stderr.take());
+}
+
+#[cfg(desktop)]
+fn drain_stream<R: Read + Send + 'static>(stream: Option<R>) {
+    if let Some(stream) = stream {
+        std::thread::spawn(move || {
+            let mut reader = BufReader::new(stream);
+            let _ = std::io::copy(&mut reader, &mut std::io::sink());
+        });
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -267,9 +375,9 @@ fn mach_executable_supported(path: &Path) -> bool {
         if count == 0 || count > 64 || table_end > length {
             return false;
         }
-        let supported_cpu = match std::env::consts::ARCH {
-            "x86_64" => 0x01000007,
-            "aarch64" => 0x0100000c,
+        let supported_cpus: &[u32] = match std::env::consts::ARCH {
+            "x86_64" => &[0x01000007],
+            "aarch64" => &[0x0100000c, 0x01000007],
             _ => return false,
         };
         let mut ranges = Vec::with_capacity(count as usize);
@@ -319,8 +427,8 @@ fn mach_executable_supported(path: &Path) -> bool {
                 return false;
             }
             ranges.push((slice_offset, slice_end));
-            if cpu == supported_cpu
-                && mach_file_type_at(&mut file, slice_offset, slice_size) == Some(2)
+            if supported_cpus.contains(&cpu)
+                && mach_file_type_at(&mut file, slice_offset, slice_size, cpu) == Some(2)
             {
                 return true;
             }
@@ -331,19 +439,21 @@ fn mach_executable_supported(path: &Path) -> bool {
     if file.seek(SeekFrom::Start(0)).is_err() {
         return false;
     }
-    let supported_cpu = match std::env::consts::ARCH {
-        "x86_64" => 0x01000007,
-        "aarch64" => 0x0100000c,
+    let supported_cpus: &[u32] = match std::env::consts::ARCH {
+        "x86_64" => &[0x01000007],
+        "aarch64" => &[0x0100000c, 0x01000007],
         _ => return false,
     };
     let thin_64 = matches!(magic, [0xfe, 0xed, 0xfa, 0xcf] | [0xcf, 0xfa, 0xed, 0xfe]);
     if length < if thin_64 { 32 } else { 28 } {
         return false;
     }
-    mach_header_matches(&mut file, supported_cpu) == Some(2)
+    supported_cpus.iter().any(|cpu| {
+        file.seek(SeekFrom::Start(0)).is_ok() && mach_header_matches(&mut file, *cpu) == Some(2)
+    })
 }
 
-fn mach_file_type_at(file: &mut File, offset: u64, slice_size: u64) -> Option<u32> {
+fn mach_file_type_at(file: &mut File, offset: u64, slice_size: u64, cpu: u32) -> Option<u32> {
     if slice_size < 4 {
         return None;
     }
@@ -355,14 +465,7 @@ fn mach_file_type_at(file: &mut File, offset: u64, slice_size: u64) -> Option<u3
         return None;
     }
     file.seek(SeekFrom::Start(offset)).ok()?;
-    mach_header_matches(
-        file,
-        match std::env::consts::ARCH {
-            "x86_64" => 0x01000007,
-            "aarch64" => 0x0100000c,
-            _ => return None,
-        },
-    )
+    mach_header_matches(file, cpu)
 }
 
 fn mach_header_matches(file: &mut File, supported_cpu: u32) -> Option<u32> {
@@ -417,12 +520,10 @@ pub(crate) fn prepare_executable(path: &Path) -> Result<Command, String> {
     let _ = format;
 
     if format == ExecutableFormat::Windows && cfg!(unix) {
-        if !wine_available() {
-            return Err(
-                "This Windows executable needs Wine, which was not found on this system.".into(),
-            );
-        }
-        let mut command = Command::new("wine");
+        let wine = wine_command().ok_or_else(|| {
+            "This Windows executable needs Wine, which was not found on this system.".to_string()
+        })?;
+        let mut command = Command::new(wine);
         command.arg(path);
         #[cfg(unix)]
         {
@@ -513,14 +614,19 @@ pub(crate) fn terminate_process_tree(child: &mut std::process::Child) -> Result<
     Ok(())
 }
 
-pub(crate) fn wine_available() -> bool {
-    if !cfg!(unix) {
-        return false;
-    }
-    Command::new("wine")
-        .arg("--version")
-        .output()
-        .is_ok_and(|output| output.status.success())
+#[cfg(unix)]
+fn wine_command() -> Option<&'static str> {
+    WINE_COMMANDS.iter().copied().find(|command| {
+        Command::new(command)
+            .arg("--version")
+            .output()
+            .is_ok_and(|output| output.status.success())
+    })
+}
+
+#[cfg(not(unix))]
+fn wine_command() -> Option<&'static str> {
+    None
 }
 
 pub(crate) fn requires_wine(path: &Path) -> bool {

@@ -1,10 +1,78 @@
 use tauri::AppHandle;
+use tauri::State;
 
 use crate::models::library::{
     ImportModFolderRequest, LegacyLibraryPreview, LibraryMod, LibraryStorageInfo,
     ModInstallMetadata,
 };
+use crate::services::downloads_service::DownloadManager;
 use crate::services::library_service;
+
+fn ensure_reset_idle(manager: &DownloadManager) -> Result<(), String> {
+    let snapshot = manager.snapshot();
+    if snapshot.items.iter().any(|item| {
+        matches!(
+            item.status.as_str(),
+            "queued"
+                | "paused"
+                | "downloading"
+                | "installing"
+                | "extracting"
+                | "verifying"
+                | "committing"
+        )
+    }) {
+        return Err("Wait for all downloads to finish before resetting WeekBox.".into());
+    }
+    if crate::services::engine_service::any_running() {
+        return Err("Close running games before resetting WeekBox.".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn clear_weekbox_cache(
+    app: AppHandle,
+    manager: State<'_, DownloadManager>,
+) -> Result<(), String> {
+    ensure_reset_idle(&manager)?;
+    tokio::task::spawn_blocking(move || library_service::clear_weekbox_cache(&app))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn delete_all_managed_mods(
+    app: AppHandle,
+    manager: State<'_, DownloadManager>,
+) -> Result<(), String> {
+    ensure_reset_idle(&manager)?;
+    tokio::task::spawn_blocking(move || library_service::delete_all_managed_mods(&app))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn delete_all_managed_engines(
+    app: AppHandle,
+    manager: State<'_, DownloadManager>,
+) -> Result<(), String> {
+    ensure_reset_idle(&manager)?;
+    tokio::task::spawn_blocking(move || library_service::delete_all_managed_engines(&app))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn factory_reset_weekbox(
+    app: AppHandle,
+    manager: State<'_, DownloadManager>,
+) -> Result<(), String> {
+    ensure_reset_idle(&manager)?;
+    tokio::task::spawn_blocking(move || library_service::factory_reset(&app))
+        .await
+        .map_err(|error| error.to_string())?
+}
 
 #[tauri::command]
 pub fn get_library_mods(app: AppHandle) -> Result<Vec<LibraryMod>, String> {

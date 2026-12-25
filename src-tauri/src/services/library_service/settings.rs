@@ -9,6 +9,12 @@ pub(super) static HIDE_WINDOW_ON_LAUNCH: AtomicBool = AtomicBool::new(false);
 
 pub(super) static HIDDEN_BY_MOD_LAUNCH: AtomicBool = AtomicBool::new(false);
 
+pub(super) static TRAY_AVAILABLE: AtomicBool = AtomicBool::new(false);
+
+pub fn set_tray_available(enabled: bool) {
+    TRAY_AVAILABLE.store(enabled, Ordering::Relaxed);
+}
+
 const LAUNCHER_SETTINGS_FILE: &str = "launcher-settings.json";
 
 fn launcher_settings_path(app: &AppHandle) -> Option<PathBuf> {

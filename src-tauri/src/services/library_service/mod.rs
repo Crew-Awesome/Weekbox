@@ -4,6 +4,7 @@ mod downloads_db;
 mod engines;
 mod legacy;
 mod links;
+mod maintenance;
 mod mods;
 mod operations;
 mod paths;
@@ -28,6 +29,9 @@ pub use self::legacy::{
     cancel_legacy_library_import, detect_legacy_libraries, import_legacy_library,
     preview_legacy_library,
 };
+pub use self::maintenance::{
+    clear_weekbox_cache, delete_all_managed_engines, delete_all_managed_mods, factory_reset,
+};
 pub use self::mods::{
     import_mod_folder, link_mod_to_gamebanana, list_mods, open_mod_folder, register_downloaded_mod,
     relocate_mod, rename_mod, set_artwork, set_favorite, set_mod_associations, set_mod_creator,
@@ -43,7 +47,9 @@ pub(crate) use self::paths::{
     has_reparse_ancestor, is_reparse_point, path_is_within, relative_path,
 };
 pub use self::runtime::{engine_started_for_mod, launch_library_mod, stop_library_mod};
-pub use self::settings::{get_hide_on_launch, load_hide_on_launch, set_hide_on_launch};
+pub use self::settings::{
+    get_hide_on_launch, load_hide_on_launch, set_hide_on_launch, set_tray_available,
+};
 pub use self::storage::{
     change_library_location, owned_engine_injection_paths, recover_storage_transfer,
     relocate_engine_instance, storage_info, storage_transfer_recovery, validate_library_location,

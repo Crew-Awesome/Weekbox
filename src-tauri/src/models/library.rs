@@ -101,6 +101,8 @@ pub struct LibraryStorageInfo {
     pub available_bytes: Option<u64>,
     pub mods: usize,
     pub engines: usize,
+    pub managed_mods: usize,
+    pub managed_engines: usize,
     pub registered_bytes: u64,
     pub missing_installations: usize,
     pub temporary_items_removed: usize,

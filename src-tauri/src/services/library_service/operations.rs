@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
@@ -9,6 +10,11 @@ struct OperationState {
     transfer_active: bool,
     active_resources: std::collections::HashSet<String>,
     updater_installing: bool,
+    maintenance_active: bool,
+}
+
+thread_local! {
+    static MAINTENANCE_DEPTH: Cell<usize> = const { Cell::new(0) };
 }
 
 fn operation_state() -> &'static Mutex<OperationState> {
@@ -51,6 +57,7 @@ pub(crate) fn end_updater_installation() {
 pub(crate) struct OperationGuard {
     transfer: bool,
     resource: Option<String>,
+    maintenance: bool,
 }
 
 impl Drop for OperationGuard {
@@ -62,6 +69,10 @@ impl Drop for OperationGuard {
                 state.active_operations = state.active_operations.saturating_sub(1);
                 if let Some(resource) = &self.resource {
                     state.active_resources.remove(resource);
+                }
+                if self.maintenance {
+                    state.maintenance_active = false;
+                    MAINTENANCE_DEPTH.with(|depth| depth.set(depth.get().saturating_sub(1)));
                 }
             }
         }
@@ -83,10 +94,31 @@ pub(crate) fn begin_library_operation() -> Result<OperationGuard, String> {
             "The library is being moved. Try this operation again when the move finishes.".into(),
         );
     }
+    if state.maintenance_active && MAINTENANCE_DEPTH.with(|depth| depth.get() == 0) {
+        return Err("A reset is in progress. Try again after it finishes.".into());
+    }
     state.active_operations += 1;
     Ok(OperationGuard {
         transfer: false,
         resource: None,
+        maintenance: false,
+    })
+}
+
+pub(crate) fn begin_maintenance_operation() -> Result<OperationGuard, String> {
+    let mut state = operation_state()
+        .lock()
+        .map_err(|_| "Library operation state is unavailable.")?;
+    if state.transfer_active || state.active_operations > 0 || state.updater_installing {
+        return Err("Wait for downloads, games, imports, library changes, and updates to finish before resetting WeekBox.".into());
+    }
+    state.maintenance_active = true;
+    state.active_operations += 1;
+    MAINTENANCE_DEPTH.with(|depth| depth.set(depth.get() + 1));
+    Ok(OperationGuard {
+        transfer: false,
+        resource: None,
+        maintenance: true,
     })
 }
 
@@ -106,6 +138,9 @@ pub(crate) fn begin_resource_operation(kind: &str, id: &str) -> Result<Operation
             "The library is being moved. Try this operation again when the move finishes.".into(),
         );
     }
+    if state.maintenance_active && MAINTENANCE_DEPTH.with(|depth| depth.get() == 0) {
+        return Err("A reset is in progress. Try again after it finishes.".into());
+    }
     if !state.active_resources.insert(resource.clone()) {
         return Err("Another operation is already using this installation.".into());
     }
@@ -113,6 +148,7 @@ pub(crate) fn begin_resource_operation(kind: &str, id: &str) -> Result<Operation
     Ok(OperationGuard {
         transfer: false,
         resource: Some(resource),
+        maintenance: false,
     })
 }
 
@@ -131,5 +167,6 @@ pub(super) fn begin_storage_transfer() -> Result<OperationGuard, String> {
     Ok(OperationGuard {
         transfer: true,
         resource: None,
+        maintenance: false,
     })
 }

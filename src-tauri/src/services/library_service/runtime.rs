@@ -16,7 +16,7 @@ use super::links::{inject_mod, injection_destination, remove_mod_link};
 use super::mods::{add_playtime, list_mods};
 use super::operations::begin_resource_operation;
 use super::paths::{ensure_library_available, safe_executable};
-use super::settings::{HIDDEN_BY_MOD_LAUNCH, HIDE_WINDOW_ON_LAUNCH};
+use super::settings::{HIDDEN_BY_MOD_LAUNCH, HIDE_WINDOW_ON_LAUNCH, TRAY_AVAILABLE};
 
 pub(super) struct RunningMod {
     process: Option<Child>,
@@ -110,7 +110,10 @@ fn monitor_mod_process(app: &AppHandle, mod_id: &str) {
     #[cfg(desktop)]
     if HIDE_WINDOW_ON_LAUNCH.load(Ordering::Relaxed) {
         if let Some(window) = app.get_webview_window("main") {
-            let _ = window.hide();
+            let hidden = TRAY_AVAILABLE.load(Ordering::Relaxed) && window.hide().is_ok();
+            if !hidden {
+                let _ = window.minimize();
+            }
             HIDDEN_BY_MOD_LAUNCH.store(true, Ordering::Relaxed);
         }
     }
@@ -181,13 +184,19 @@ pub fn launch_mod(app: &AppHandle, id: &str, engine_id: Option<&str>) -> Result<
         let working_directory = crate::services::platform::working_directory(&executable)
             .filter(|path| path.is_dir())
             .ok_or("The standalone executable has no valid working directory.")?;
-        let process = crate::services::platform::prepare_executable(&executable)?
-            .current_dir(working_directory)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
+        let mut command = crate::services::platform::prepare_executable(&executable)?;
+        command.current_dir(working_directory).stdin(Stdio::null());
+        #[cfg(desktop)]
+        command.stdout(Stdio::piped()).stderr(Stdio::piped());
+        #[cfg(not(desktop))]
+        command.stdout(Stdio::null()).stderr(Stdio::null());
+        let mut process = command
             .spawn()
             .map_err(|error| format!("Could not launch the mod: {error}"))?;
+        #[cfg(desktop)]
+        if crate::services::platform::capture_child_output(&mut process, "mod", id).is_err() {
+            crate::services::platform::drain_child_output(&mut process);
+        }
         running_mods()
             .lock()
             .map_err(|_| "Mod process state is unavailable.")?
