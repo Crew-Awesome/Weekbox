@@ -1,19 +1,15 @@
 name: Discord release notification
 
 on:
-  workflow_call:
-    inputs:
-      release_tag:
-        description: Published release tag
-        required: true
-        type: string
+  release:
+    types: [published]
 
 permissions:
   actions: read
   contents: read
 
 concurrency:
-  group: discord-release-${{ inputs.release_tag || github.run_id }}
+  group: discord-release-${{ github.event.release.id || github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -23,7 +19,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       DISCORD_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
-      RELEASE_TAG: ${{ inputs.release_tag }}
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
       RUN_ATTEMPT: ${{ github.run_attempt }}
     steps:
       - name: Skip a release already announced by an earlier attempt

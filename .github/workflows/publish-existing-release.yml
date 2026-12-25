@@ -1,6 +1,9 @@
 name: Publish existing WeekBox release artifacts
 
 on:
+  push:
+    tags:
+      - publish-weekbox-3.0.0-rc.1
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -18,7 +21,7 @@ permissions:
 
 jobs:
   publish-existing-artifacts:
-    if: github.ref == 'refs/heads/v3'
+    if: github.ref == 'refs/heads/v3' || github.ref == 'refs/tags/publish-weekbox-3.0.0-rc.1'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -29,25 +32,25 @@ jobs:
         with:
           name: weekbox-windows
           path: release-assets/windows
-          run-id: ${{ inputs.source_run_id }}
+          run-id: ${{ inputs.source_run_id || '51697572310' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/download-artifact@v7
         with:
           name: weekbox-linux
           path: release-assets/linux
-          run-id: ${{ inputs.source_run_id }}
+          run-id: ${{ inputs.source_run_id || '51697572310' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/download-artifact@v7
         with:
           name: weekbox-macos
           path: release-assets/macos
-          run-id: ${{ inputs.source_run_id }}
+          run-id: ${{ inputs.source_run_id || '51697572310' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Verify source run and tag
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
-          TAG: ${{ inputs.tag }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id || '51697572310' }}
+          TAG: ${{ inputs.tag || 'v3.0.0-rc.1' }}
         run: |
           set -euo pipefail
           [[ "$TAG" == "v3.0.0-rc.1" ]] || { echo 'This publishing workflow is restricted to the RC1 release.' >&2; exit 1; }
@@ -65,14 +68,14 @@ jobs:
       - name: Preserve current release notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ inputs.tag || 'v3.0.0-rc.1' }}
         run: |
           set -euo pipefail
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,body --jq 'select(.isDraft and .isPrerelease) | .body' > release-notes.md
           test -s release-notes.md || { echo 'Expected the existing RC1 draft and its notes.' >&2; exit 1; }
       - name: Verify updater signatures and build manifest
         env:
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ inputs.tag || 'v3.0.0-rc.1' }}
           TAURI_UPDATER_PUBLIC_KEY: ${{ secrets.TAURI_UPDATER_PUBLIC_KEY }}
         run: |
           set -euo pipefail
@@ -113,7 +116,7 @@ jobs:
       - name: Publish verified artifacts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ inputs.tag || 'v3.0.0-rc.1' }}
         run: |
           set -euo pipefail
           while IFS= read -r asset || [[ -n "$asset" ]]; do test -z "$asset" || gh release upload "$TAG" "$asset" --repo "$GITHUB_REPOSITORY" --clobber; done < release-assets/assets-to-upload.txt
