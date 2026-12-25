@@ -427,10 +427,10 @@
       "new": "Baru",
       "updated": "Diperbarui",
       "executables": "File yang dapat dijalankan",
-      "baseGame": "Game dasar",
+      "baseGame": "Base Game",
       "codename": "Codename",
-      "pSlice": "Engine P-Slice",
-      "fpsPlus": "Engine FPS Plus",
+      "pSlice": "P-Slice Engine",
+      "fpsPlus": "FPS Plus Engine",
       "psychOnline": "Psych Online"
     },
     "ui": {
@@ -653,10 +653,10 @@
       "new": "Baru",
       "updated": "Diperbarui",
       "executables": "File yang dapat dijalankan",
-      "baseGame": "Game dasar",
+      "baseGame": "Base Game",
       "codename": "Codename",
-      "pSlice": "Engine P-Slice",
-      "fpsPlus": "Engine FPS Plus",
+      "pSlice": "P-Slice Engine",
+      "fpsPlus": "FPS Plus Engine",
       "psychOnline": "Psych Online"
     },
     "ui": {
