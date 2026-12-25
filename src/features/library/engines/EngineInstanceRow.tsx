@@ -1,4 +1,5 @@
 import type { EngineInstance } from "core/native/engines/engineService";
+import { useTranslation } from "react-i18next";
 import { EngineInstanceContextMenu } from "features/library/engines/EngineInstanceContextMenu";
 import { engineIcon } from "features/library/engines/engineIcons";
 import { EngineIcon, buttonClass } from "features/library/engines/engineUi";
@@ -20,6 +21,7 @@ export function EngineInstanceRow({
   onMenuAction: (action: string, instance: EngineInstance) => void;
   onToggleRun: () => void;
 }) {
+  const { t } = useTranslation();
   const defaultName = `${instance.familyName} ${instance.version}`
     .trim()
     .toLowerCase();
@@ -45,7 +47,7 @@ export function EngineInstanceRow({
         <p className="truncate text-[0.75rem] text-[var(--wb-text-muted)]">
           {customName ? instance.familyName : ""}
           {instance.modAssociations.length
-            ? `${customName ? " · " : ""}${instance.modAssociations.length} ${instance.modAssociations.length === 1 ? "mod" : "mods"}`
+            ? `${customName ? " · " : ""}${t("library.ui.modCount", { count: instance.modAssociations.length })}`
             : ""}
         </p>
       </div>
@@ -53,11 +55,13 @@ export function EngineInstanceRow({
         {instance.version}
       </span>
       {instance.missing ? (
-        <span className="text-[0.75rem] text-[var(--wb-danger)]">Missing</span>
+        <span className="text-[0.75rem] text-[var(--wb-danger)]">
+          {t("engines.missing")}
+        </span>
       ) : (
         <span
           className={`h-[0.45rem] w-[0.45rem] flex-none rounded-full ${running ? "bg-[var(--wb-accent)]" : "bg-[var(--wb-text-muted)] opacity-40"}`}
-          title={running ? "Running" : "Stopped"}
+          title={t(running ? "engines.running" : "engines.stopped")}
         />
       )}
       <button
@@ -66,7 +70,7 @@ export function EngineInstanceRow({
         onClick={onToggleRun}
         className={`${buttonClass()} min-w-[5.25rem] disabled:cursor-not-allowed disabled:opacity-40`}
       >
-        {running ? "Stop" : "Launch"}
+        {t(running ? "library.actions.stop" : "library.actions.launch")}
       </button>
       <EngineInstanceContextMenu
         instance={instance}

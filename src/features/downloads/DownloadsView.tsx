@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import {
   cancelDownload,
   clearDownloadHistory,
@@ -22,6 +23,7 @@ export function DownloadsView({
 }: {
   onActiveArtworkChange?: (artwork?: string) => void;
 } = {}) {
+  const { t } = useTranslation();
   const { snapshot, networkSamples, diskSamples, error, setError } =
     useDownloads();
 
@@ -101,7 +103,7 @@ export function DownloadsView({
   return (
     <main
       className="wb-mobile-hide-y-scrollbar flex min-h-0 flex-1 flex-col gap-[0.75rem] overflow-y-auto p-[clamp(1rem,2.5vw,1.75rem)]"
-      aria-label="Downloads"
+      aria-label={t("downloads.title")}
     >
       <div className="overflow-hidden rounded-[0.5rem]">
         <ActivityPanel
@@ -148,7 +150,7 @@ export function DownloadsView({
               id="downloads-up-next"
               className="text-[0.9375rem] uppercase tracking-[0.04em] text-[var(--wb-text-primary)]"
             >
-              Up next{" "}
+              {t("downloads.upNext")}{" "}
               <span className="text-[var(--wb-text-muted)]">
                 ({queued.length})
               </span>
@@ -179,7 +181,7 @@ export function DownloadsView({
               id="downloads-completed"
               className="text-[0.9375rem] uppercase tracking-[0.04em] text-[var(--wb-text-primary)]"
             >
-              Completed{" "}
+              {t("downloads.historyCompleted")}{" "}
               <span className="text-[var(--wb-text-muted)]">
                 ({completed.length})
               </span>
@@ -192,7 +194,7 @@ export function DownloadsView({
               }}
               className="rounded-[0.375rem] bg-transparent px-[0.5rem] py-[0.375rem] text-[0.75rem] text-[var(--wb-text-muted)] transition-colors hover:text-[var(--wb-accent)]"
             >
-              Clear history
+              {t("downloads.clearHistory")}
             </button>
           </div>
           <div>
@@ -217,7 +219,7 @@ export function DownloadsView({
               id="downloads-failed"
               className="text-[0.9375rem] uppercase tracking-[0.04em] text-[var(--wb-text-primary)]"
             >
-              Failed{" "}
+              {t("downloads.failed")}{" "}
               <span className="text-[var(--wb-text-muted)]">
                 ({failed.length})
               </span>
@@ -230,7 +232,7 @@ export function DownloadsView({
               }}
               className="rounded-[0.375rem] bg-transparent px-[0.5rem] py-[0.375rem] text-[0.75rem] text-[var(--wb-text-muted)] transition-colors hover:text-[var(--wb-accent)]"
             >
-              Clear history
+              {t("downloads.clearHistory")}
             </button>
           </div>
           <div>

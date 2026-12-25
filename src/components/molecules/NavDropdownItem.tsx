@@ -59,7 +59,7 @@ export function NavDropdownItem({
       }}
     >
       <button
-        className={`inline-flex items-center h-full pt-[0.125rem] px-2 border-0 bg-transparent whitespace-nowrap font-normal leading-none tracking-[0.045em] transition-colors duration-150 wb-no-drag text-[clamp(0.75rem,1.55vw,1rem)] max-[420px]:px-1 max-[420px]:text-[clamp(0.625rem,3vw,0.75rem)] max-[420px]:tracking-[0.025em] ${
+        className={`inline-flex items-center h-full pt-[0.125rem] px-2 border-0 bg-transparent whitespace-nowrap font-normal uppercase leading-none tracking-[0.045em] transition-colors duration-150 wb-no-drag text-[clamp(0.75rem,1.55vw,1rem)] max-[420px]:px-1 max-[420px]:text-[clamp(0.625rem,3vw,0.75rem)] max-[420px]:tracking-[0.025em] ${
           hasItems ? "cursor-default" : "cursor-pointer"
         } ${
           isActive
@@ -70,14 +70,10 @@ export function NavDropdownItem({
         aria-current={isActive ? "page" : undefined}
         aria-haspopup={hasItems ? "menu" : undefined}
         aria-expanded={hasItems ? isOpen : undefined}
-        onClick={
-          hasItems
-            ? undefined
-            : () => {
-                onSelectPage(page.id);
-                onClose();
-              }
-        }
+        onClick={() => {
+          onSelectPage(page.id);
+          onClose();
+        }}
       >
         {translated(page.label)}
       </button>

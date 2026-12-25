@@ -9,6 +9,10 @@ import {
   formatBytes,
 } from "features/settings/settingsUtils";
 import { useTranslation } from "react-i18next";
+import {
+  SettingsResetSection,
+  type ResetAction,
+} from "features/settings/SettingsResetSection";
 
 interface SettingsStorageSectionProps {
   storageInfo: LibraryStorageInfo | null;
@@ -18,6 +22,11 @@ interface SettingsStorageSectionProps {
   onChangeLocation: () => void;
   onTransferAction: (action: "resume" | "rollback" | "cancel") => void;
   onOpenImport: () => void;
+  resetAction: ResetAction | null;
+  resetError: string | null;
+  onChooseReset: (action: ResetAction) => void;
+  onCancelReset: () => void;
+  onConfirmReset: () => void;
 }
 
 export function SettingsStorageSection({
@@ -28,6 +37,11 @@ export function SettingsStorageSection({
   onChangeLocation,
   onTransferAction,
   onOpenImport,
+  resetAction,
+  resetError,
+  onChooseReset,
+  onCancelReset,
+  onConfirmReset,
 }: SettingsStorageSectionProps) {
   const { t } = useTranslation();
   return (
@@ -39,16 +53,19 @@ export function SettingsStorageSection({
               {cleanPath(storageInfo.root)}
             </p>
             <p className="mt-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]">
-              {storageInfo.mods} mods · {storageInfo.engines} engines ·{" "}
-              {formatBytes(storageInfo.registeredBytes)} installed
+              {t("settings.modsInstalled", { count: storageInfo.mods })} ·{" "}
+              {t("settings.enginesInstalled", { count: storageInfo.engines })} ·{" "}
+              {t("settings.storageInstalled", {
+                size: formatBytes(storageInfo.registeredBytes),
+              })}
               {storageInfo.missingInstallations
-                ? ` · ${storageInfo.missingInstallations} missing`
+                ? ` · ${t("settings.itemsMissing", { count: storageInfo.missingInstallations })}`
                 : ""}
             </p>
           </>
         ) : (
           <p className="text-[0.8125rem] text-[var(--wb-text-muted)]">
-            Loading storage information…
+            {t("settings.loadingStorage")}
           </p>
         )}
         <button
@@ -79,11 +96,13 @@ export function SettingsStorageSection({
                 onClick={() => onTransferAction(actionName)}
                 className={SETTINGS_ACTION_CLASS}
               >
-                {actionName === "rollback"
-                  ? t("settings.rollBack")
-                  : t(
-                      `settings.${actionName === "cancel" ? "cancelTransfer" : actionName}`,
-                    )}
+                {t(
+                  actionName === "rollback"
+                    ? "settings.rollBack"
+                    : actionName === "cancel"
+                      ? "settings.cancelTransfer"
+                      : "settings.resume",
+                )}
               </button>
             ))}
           </div>
@@ -108,6 +127,16 @@ export function SettingsStorageSection({
           {libraryError}
         </p>
       )}
+      <SettingsResetSection
+        mods={storageInfo?.managedMods ?? 0}
+        engines={storageInfo?.managedEngines ?? 0}
+        busy={libraryBusy}
+        action={resetAction}
+        error={resetError}
+        onChoose={onChooseReset}
+        onCancel={onCancelReset}
+        onConfirm={onConfirmReset}
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import arrowSpriteImage from "assets/sprites/arrow/freeplaySelector.webp";
 import arrowSpriteXml from "assets/sprites/arrow/freeplaySelector.xml?raw";
 import { SparrowSprite } from "components/atoms/SparrowSprite";
+import { useTranslation } from "react-i18next";
 
 interface EdgeArrowButtonProps {
   direction: "left" | "right";
@@ -8,12 +9,13 @@ interface EdgeArrowButtonProps {
 }
 
 export function EdgeArrowButton({ direction, onClick }: EdgeArrowButtonProps) {
+  const { t } = useTranslation();
   const isLeft = direction === "left";
 
   return (
     <button
       type="button"
-      aria-label={isLeft ? "Scroll left" : "Scroll right"}
+      aria-label={t(isLeft ? "common.scrollLeft" : "common.scrollRight")}
       onClick={onClick}
       className="group flex flex-none items-center justify-center w-[2.5rem] self-stretch border-0 bg-transparent p-0 cursor-pointer"
     >

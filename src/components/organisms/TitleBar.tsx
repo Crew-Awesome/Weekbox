@@ -174,7 +174,13 @@ export function TitleBar({
                 onOpen={setOpenDropdown}
                 onClose={() => setOpenDropdown(null)}
                 onSelectPage={(pageId) => {
-                  if (pageId === "DISCOVER") onNavigate("HOME");
+                  onNavigate(
+                    pageId === "LIBRARY"
+                      ? "MODS"
+                      : pageId === "COMMUNITY"
+                        ? "NEWS"
+                        : "HOME",
+                  );
                 }}
                 onSelectSubItem={(_pageId, subItemId) => {
                   setOpenDropdown(null);
@@ -184,13 +190,13 @@ export function TitleBar({
             ))}
             <button
               type="button"
-              className="inline-flex h-full items-center whitespace-nowrap border-0 bg-transparent px-2 pt-[0.125rem] text-[clamp(0.75rem,1.55vw,1rem)] font-normal leading-none tracking-[0.045em] text-[var(--wb-text-topbar)] transition-colors duration-150 hover:text-[var(--wb-accent)] max-[420px]:px-1 max-[420px]:text-[clamp(0.625rem,3vw,0.75rem)] max-[420px]:tracking-[0.025em]"
+              className="inline-flex h-full items-center whitespace-nowrap border-0 bg-transparent px-2 pt-[0.125rem] text-[clamp(0.75rem,1.55vw,1rem)] font-normal uppercase leading-none tracking-[0.045em] text-[var(--wb-text-topbar)] transition-colors duration-150 hover:text-[var(--wb-accent)] max-[420px]:px-1 max-[420px]:text-[clamp(0.625rem,3vw,0.75rem)] max-[420px]:tracking-[0.025em]"
               onClick={() => {
                 playUiSound("open");
                 setSettingsOpen(true);
               }}
             >
-              SETTINGS
+              {t("nav.settings")}
             </button>
           </nav>
 

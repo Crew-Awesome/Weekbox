@@ -181,7 +181,7 @@ export function EngineInstancePicker({
             ))}
             {groups.length === 0 && (
               <p className="px-[0.5rem] py-[0.75rem] text-center text-[0.75rem] text-[var(--wb-text-muted)]">
-                No matching engine instances.
+                {t("enginePicker.noMatchingInstances")}
               </p>
             )}
           </div>

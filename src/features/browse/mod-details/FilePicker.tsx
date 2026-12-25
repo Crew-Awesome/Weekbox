@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import gamebananaServiceIcon from "assets/icons/services/gamebanana.webp";
 import { enqueueDownload } from "core/native/downloads/downloadService";
 import type {
@@ -56,6 +57,7 @@ export function FilePicker({
   onSelectFile,
   modMetadata,
 }: FilePickerProps) {
+  const { t } = useTranslation();
   const [queueing, setQueueing] = useState(false);
   const [queueError, setQueueError] = useState<string | null>(null);
   const sourceMetadata = useFileMetadata(sources);
@@ -97,7 +99,7 @@ export function FilePicker({
           </h2>
           <button
             type="button"
-            aria-label="Close"
+            aria-label={t("common.close")}
             onClick={onClose}
             className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] border-0 bg-transparent text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
           >
@@ -130,7 +132,7 @@ export function FilePicker({
 
           {!files.length && !sources.length && (
             <p className="px-[0.625rem] py-[0.5rem] text-[0.875rem] text-[var(--wb-text-muted)]">
-              No downloadable files are available.
+              {t("browse.ui.noFiles")}
             </p>
           )}
         </div>
@@ -213,7 +215,7 @@ export function FilePicker({
                     disabled
                     className="rounded-[0.375rem] bg-[var(--wb-accent)] px-[1rem] py-[0.625rem] text-[0.875rem] text-[var(--wb-bg-app)] opacity-60"
                   >
-                    Checking source…
+                    {t("browse.ui.checkingSource")}
                   </button>
                 ) : null}
                 <a
@@ -225,7 +227,7 @@ export function FilePicker({
                   }
                   className="rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[1rem] py-[0.625rem] text-[0.875rem] text-[var(--wb-text-topbar)] no-underline transition-colors hover:bg-[var(--wb-bg-control-hover)]"
                 >
-                  Open source
+                  {t("browse.ui.openSource")}
                 </a>
               </div>
             ) : null}

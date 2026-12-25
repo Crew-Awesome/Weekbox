@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ArrowLeft, Clock3, ExternalLink } from "lucide-react";
 import {
   isBlogDocumentStale,
@@ -33,13 +34,14 @@ function ArticleMeta({
   article: BlogArticleSummary;
   showDate?: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-wrap items-center gap-x-[1rem] gap-y-[0.375rem] font-[var(--wb-font-secondary)] text-[0.75rem] text-[var(--wb-text-muted)]">
       {showDate && <span>{formatDate(article.publishedAt)}</span>}
       {article.readingMinutes !== null && (
         <span className="inline-flex items-center gap-[0.375rem]">
           <Clock3 aria-hidden="true" className="h-[0.875rem] w-[0.875rem]" />
-          {article.readingMinutes} min read
+          {article.readingMinutes} {t("news.minRead")}
         </span>
       )}
     </div>
@@ -47,6 +49,7 @@ function ArticleMeta({
 }
 
 export function NewsView() {
+  const { t } = useTranslation();
   const [initialArticles] = useState<BlogArticleSummary[] | null>(() => {
     const cached = readCachedBlogDocument(NEWS_BLOG_URL);
     if (!cached) return null;
@@ -170,7 +173,7 @@ export function NewsView() {
     return (
       <section
         className="flex min-h-0 w-full flex-1 flex-col overflow-x-hidden overflow-y-auto p-[clamp(1rem,2.5vw,1.75rem)]"
-        aria-label="News article"
+        aria-label={t("nav.newsArticle")}
       >
         <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-[1.25rem]">
           <div className="flex flex-wrap items-center justify-between gap-[0.75rem]">
@@ -181,7 +184,7 @@ export function NewsView() {
               className="inline-flex items-center gap-[0.5rem] rounded-[0.375rem] border-0 bg-transparent px-[0.25rem] py-[0.375rem] text-[0.875rem] text-[var(--wb-text-muted)] transition-colors hover:text-[var(--wb-accent)] cursor-pointer"
             >
               <ArrowLeft aria-hidden="true" className="h-[1rem] w-[1rem]" />
-              All news
+              {t("news.allNews")}
             </button>
             <a
               href={canonicalUrl}
@@ -195,7 +198,7 @@ export function NewsView() {
                 aria-hidden="true"
                 className="h-[0.875rem] w-[0.875rem]"
               />
-              Open original article
+              {t("news.openOriginalArticle")}
             </a>
           </div>
 
@@ -206,7 +209,7 @@ export function NewsView() {
             <ArticleMeta article={displayArticle} showDate />
             {articleLoading && (
               <p className="mt-[0.75rem] text-[0.75rem] text-[var(--wb-text-muted)]">
-                Refreshing saved article...
+                {t("news.refreshingSavedArticle")}
               </p>
             )}
           </header>
@@ -220,7 +223,7 @@ export function NewsView() {
             </article>
           ) : articleLoading ? (
             <p className="px-[0.25rem] text-[0.875rem] text-[var(--wb-text-muted)]">
-              Loading article...
+              {t("news.loadingArticle")}
             </p>
           ) : (
             <p

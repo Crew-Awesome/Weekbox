@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import cursorCell from "assets/img/cursor/cursor-cell.webp";
 import cursorCross from "assets/img/cursor/cursor-cross.webp";
 import cursorCrosshair from "assets/img/cursor/cursor-crosshair.webp";
@@ -77,6 +78,7 @@ export function CustomCursor() {
   const imgRef = useRef<HTMLImageElement | null>(null);
   const posRef = useRef({ x: 0, y: 0 });
   const visibleRef = useRef(false);
+  const availableRef = useRef(true);
   const kindRef = useRef<CursorKind>("default");
   const frameRef = useRef(0);
 
@@ -87,7 +89,7 @@ export function CustomCursor() {
     const flush = () => {
       frameRef.current = 0;
       const el = imgRef.current;
-      if (!el) return;
+      if (!el || !availableRef.current) return;
       el.style.transform = `translate3d(${posRef.current.x}px, ${posRef.current.y}px, 0)`;
       el.style.opacity = visibleRef.current ? "1" : "0";
       const nextSrc = CURSOR_IMAGES[kindRef.current];
@@ -104,6 +106,8 @@ export function CustomCursor() {
 
     const handleMove = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
+      if (!availableRef.current) return;
+      document.documentElement.classList.add("wb-custom-cursor-ready");
       posRef.current.x = event.clientX;
       posRef.current.y = event.clientY;
       visibleRef.current = true;
@@ -114,6 +118,7 @@ export function CustomCursor() {
     const handleLeave = () => {
       if (!visibleRef.current) return;
       visibleRef.current = false;
+      document.documentElement.classList.remove("wb-custom-cursor-ready");
       scheduleFlush();
     };
 
@@ -130,6 +135,7 @@ export function CustomCursor() {
 
     return () => {
       if (frameRef.current) window.cancelAnimationFrame(frameRef.current);
+      document.documentElement.classList.remove("wb-custom-cursor-ready");
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerover", handlePointerOver);
       document.removeEventListener("mouseleave", handleLeave);
@@ -137,15 +143,20 @@ export function CustomCursor() {
     };
   }, []);
 
-  return (
+  return createPortal((
     <img
       ref={imgRef}
       src={CURSOR_IMAGES.default}
       alt=""
       draggable={false}
       aria-hidden="true"
-      className="fixed top-0 left-0 z-[9999] w-6 h-6 object-contain pointer-events-none select-none will-change-transform"
+      className="fixed top-0 left-0 z-[2147483647] w-6 h-6 object-contain pointer-events-none select-none will-change-transform"
       style={{ opacity: 0, transform: "translate3d(0, 0, 0)" }}
+      onError={() => {
+        availableRef.current = false;
+        visibleRef.current = false;
+        document.documentElement.classList.remove("wb-custom-cursor-ready");
+      }}
     />
-  );
+  ), document.body);
 }

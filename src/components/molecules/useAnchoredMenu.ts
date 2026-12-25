@@ -71,23 +71,11 @@ export function useAnchoredMenu({
           0,
           window.innerHeight - downStart - gap - 8,
         );
-        const availableUp = Math.max(0, anchor.top - topBoundary - gap);
-        const fitsDown = naturalHeight <= availableDown;
-        const fitsUp = naturalHeight <= availableUp;
-        const openDown = fitsDown || (!fitsUp && availableDown >= availableUp);
-        maxHeight = openDown ? availableDown : availableUp;
-        top = openDown
-          ? downStart + gap
-          : Math.max(
-              topBoundary,
-              anchor.top - gap - Math.min(naturalHeight, maxHeight),
-            );
+        maxHeight = availableDown;
+        top = downStart + gap;
 
         if (mode === "dropdown") {
-          left =
-            align === "end"
-              ? anchor.right - menuRect.width
-              : anchor.left;
+          left = align === "end" ? anchor.right - menuRect.width : anchor.left;
         } else {
           const availableRight = window.innerWidth - anchor.right - 8;
           const availableLeft = anchor.left - 8;

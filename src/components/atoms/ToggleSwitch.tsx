@@ -1,17 +1,24 @@
 interface ToggleSwitchProps {
   label: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (checked: boolean) => void;
 }
 
-export function ToggleSwitch({ label, checked, onChange }: ToggleSwitchProps) {
+export function ToggleSwitch({
+  label,
+  checked,
+  disabled = false,
+  onChange,
+}: ToggleSwitchProps) {
   return (
     <button
       type="button"
       role="switch"
       aria-label={label}
       aria-checked={checked}
-      className={`relative h-[1.375rem] w-[2.5rem] flex-none overflow-hidden rounded-full border-0 transition-colors duration-200 ${
+      disabled={disabled}
+      className={`relative h-[1.375rem] w-[2.5rem] flex-none overflow-hidden rounded-full border-0 transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
         checked ? "bg-[var(--wb-accent)]" : "bg-[var(--wb-bg-control-hover)]"
       }`}
       onClick={() => onChange(!checked)}

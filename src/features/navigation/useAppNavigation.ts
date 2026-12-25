@@ -50,6 +50,24 @@ function getHistoryIndex(): number {
   return typeof idx === "number" ? idx : 0;
 }
 
+function scrollRouteToTop(route: AppRouteId): void {
+  const pane = document.querySelector<HTMLElement>(
+    `[data-route-pane="${route}"]`,
+  );
+  if (!pane) return;
+
+  const scrollables = [pane, ...pane.querySelectorAll<HTMLElement>("*")].filter(
+    (element) => {
+      const style = window.getComputedStyle(element);
+      return (
+        element.scrollHeight > element.clientHeight + 1 &&
+        /(auto|scroll|overlay)/.test(style.overflowY)
+      );
+    },
+  );
+  for (const element of scrollables) element.scrollTo({ top: 0 });
+}
+
 export function useAppNavigation() {
   const location = useLocation();
   const routerNavigate = useNavigate();
@@ -78,13 +96,20 @@ export function useAppNavigation() {
 
   const navigate = useCallback(
     (nextRoute: AppRouteId, nextModId?: number) => {
+      if (
+        nextRoute === route &&
+        (nextRoute !== "MOD_DETAILS" || nextModId === modId)
+      ) {
+        scrollRouteToTop(route);
+        return;
+      }
       if (nextRoute === "MOD_DETAILS" && nextModId) {
         routerNavigate(`/mods/${nextModId}`);
         return;
       }
       routerNavigate(ROUTE_PATHS[nextRoute]);
     },
-    [routerNavigate],
+    [modId, route, routerNavigate],
   );
 
   const goBack = useCallback(() => {

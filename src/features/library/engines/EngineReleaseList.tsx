@@ -1,4 +1,5 @@
 import type { EngineRelease } from "core/native/engines/engineService";
+import { useTranslation } from "react-i18next";
 import { dateLabel } from "features/library/engines/engineUi";
 
 export function EngineReleaseList({
@@ -22,14 +23,15 @@ export function EngineReleaseList({
   onLoadMore: () => void;
   onSelectRelease: (release: EngineRelease) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <>
       <label className="flex flex-col gap-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]">
-        <span className="sr-only">Search versions</span>
+        <span className="sr-only">{t("search.engineVersions")}</span>
         <input
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Search versions"
+          placeholder={t("search.engineVersions")}
           className="min-w-[8rem] rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.625rem] py-[0.5rem] text-[0.8125rem] text-[var(--wb-text-primary)] outline-none focus:ring-1 focus:ring-[var(--wb-accent)]"
         />
       </label>
@@ -41,7 +43,7 @@ export function EngineReleaseList({
       <div className="wb-mobile-hide-y-scrollbar min-h-0 flex-1 overflow-y-auto rounded-[0.375rem] bg-[var(--wb-bg-surface)] p-[0.25rem]">
         {loading ? (
           <p className="px-[0.625rem] py-[0.75rem] text-[0.8125rem] text-[var(--wb-text-muted)]">
-            Loading releases…
+            {t("engines.loadingReleases")}
           </p>
         ) : (
           visible.map((release) => (
@@ -61,7 +63,7 @@ export function EngineReleaseList({
               </span>
               {release.installed && (
                 <span className="text-[0.6875rem] text-[var(--wb-accent)]">
-                  Installed
+                  {t("engines.installed")}
                 </span>
               )}
             </button>
@@ -69,7 +71,7 @@ export function EngineReleaseList({
         )}
         {!loading && visible.length === 0 && (
           <p className="px-[0.625rem] py-[0.75rem] text-[0.8125rem] text-[var(--wb-text-muted)]">
-            No compatible releases found.
+            {t("engines.noCompatibleReleases")}
           </p>
         )}
         {!loading && hasMore && (

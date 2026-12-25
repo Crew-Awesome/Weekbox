@@ -2,6 +2,7 @@ import type {
   EngineAsset,
   EngineRelease,
 } from "core/native/engines/engineService";
+import { useTranslation } from "react-i18next";
 import { dateLabel, formatSize } from "features/library/engines/engineUi";
 import { MarkdownText } from "components/atoms/MarkdownText";
 
@@ -16,6 +17,7 @@ export function EngineReleaseOverview({
   error: string | null;
   onBack: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-[0.75rem]">
       <div className="flex items-center gap-[0.625rem]">
@@ -31,7 +33,7 @@ export function EngineReleaseOverview({
           >
             <path d="M9 2.5 4.5 7 9 11.5" />
           </svg>
-          Back
+          {t("common.back")}
         </button>
         <div className="flex h-[2.25rem] min-w-0 flex-1 items-center rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.75rem]">
           <p className="truncate text-[0.75rem] text-[var(--wb-text-muted)]">
@@ -44,7 +46,7 @@ export function EngineReleaseOverview({
         </div>
         {selected.installed && (
           <span className="flex-none text-[0.75rem] text-[var(--wb-accent)]">
-            Installed
+            {t("engines.installed")}
           </span>
         )}
       </div>
@@ -64,7 +66,7 @@ export function EngineReleaseOverview({
         </div>
         <div className="border-t border-[var(--wb-border-subtle)] pt-[0.625rem]">
           <p className="text-[0.7rem] uppercase tracking-[0.05em] text-[var(--wb-text-muted)]">
-            Release notes
+            {t("engines.releaseNotesTitle")}
           </p>
           {selected.notes?.trim() ? (
             <MarkdownText
@@ -73,7 +75,7 @@ export function EngineReleaseOverview({
             />
           ) : (
             <p className="wb-font-inconsolata mt-[0.375rem] text-[0.75rem] leading-[1.45] text-[var(--wb-text-primary)]">
-              No release notes were provided.
+              {t("engines.noReleaseNotes")}
             </p>
           )}
         </div>

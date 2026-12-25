@@ -17,6 +17,21 @@ export interface UpdateActivity {
   libraryOperationActive: boolean;
 }
 
+export type UpdateSupportReason =
+  | "development"
+  | "signing"
+  | "windowsPackage"
+  | "linuxPackage"
+  | "macosPackage"
+  | "mobile"
+  | "platform"
+  | "browser";
+
+interface UpdateSupportStatus {
+  supported: boolean;
+  reason: UpdateSupportReason | null;
+}
+
 export type UpdatePhase =
   | "idle"
   | "checking"
@@ -41,6 +56,7 @@ export interface UpdateState {
   supported: boolean;
   dismissed: boolean;
   activityWarning: UpdateActivity | null;
+  unsupportedReason: UpdateSupportReason | null;
 }
 
 let currentUpdate: Update | null = null;
@@ -51,6 +67,7 @@ let downloadReady = false;
 let error: string | null = null;
 let checkComplete = false;
 let supported = false;
+let unsupportedReason: UpdateSupportReason | null = "development";
 let dismissed = false;
 let activityWarning: UpdateActivity | null = null;
 let checkTask: Promise<void> | null = null;
@@ -77,6 +94,7 @@ function notify() {
     supported,
     dismissed,
     activityWarning,
+    unsupportedReason,
   };
   for (const listener of listeners) listener();
 }
@@ -117,11 +135,20 @@ export function initializeUpdateVersion(): Promise<void> {
   initializeTask = (async () => {
     try {
       currentVersion = isTauri() ? await getVersion() : "—";
-      supported =
-        isTauri() && (await invoke<boolean>("is_updater_supported"));
+      if (!isTauri()) {
+        supported = false;
+        unsupportedReason = "browser";
+      } else {
+        const support = await invoke<UpdateSupportStatus>(
+          "get_updater_support_status",
+        );
+        supported = support.supported;
+        unsupportedReason = support.reason;
+      }
     } catch {
       currentVersion = "—";
       supported = false;
+      unsupportedReason = "platform";
     }
     notify();
   })().finally(() => {
@@ -132,7 +159,11 @@ export function initializeUpdateVersion(): Promise<void> {
 
 export function checkForUpdates(): Promise<void> {
   if (checkTask) return checkTask;
-  if (!isTauri() || !supported || !["idle", "available", "error"].includes(phase)) {
+  if (
+    !isTauri() ||
+    !supported ||
+    !["idle", "available", "error"].includes(phase)
+  ) {
     return Promise.resolve();
   }
 
@@ -151,7 +182,11 @@ export function checkForUpdates(): Promise<void> {
         await closeUpdate(nextUpdate);
         return;
       }
-      if (currentUpdate && nextUpdate && currentUpdate.version === nextUpdate.version) {
+      if (
+        currentUpdate &&
+        nextUpdate &&
+        currentUpdate.version === nextUpdate.version
+      ) {
         await closeUpdate(nextUpdate);
         nextUpdate = currentUpdate;
         phase = previousPhase === "error" ? "available" : previousPhase;
@@ -169,7 +204,11 @@ export function checkForUpdates(): Promise<void> {
     } catch (reason) {
       await closeUpdate(nextUpdate);
       if (generation === updateGeneration) {
-        phase = currentUpdate ? (downloadReady ? "downloaded" : "available") : "error";
+        phase = currentUpdate
+          ? downloadReady
+            ? "downloaded"
+            : "available"
+          : "error";
         error = String(reason);
       }
     } finally {
@@ -186,7 +225,12 @@ export function checkForUpdates(): Promise<void> {
 
 export function downloadUpdate(): Promise<void> {
   if (downloadTask) return downloadTask;
-  if (!currentUpdate || checkTask || !["available", "error"].includes(phase) || installTask) {
+  if (
+    !currentUpdate ||
+    checkTask ||
+    !["available", "error"].includes(phase) ||
+    installTask
+  ) {
     return Promise.resolve();
   }
 
@@ -241,14 +285,23 @@ export function downloadUpdate(): Promise<void> {
 }
 
 export async function requestApplyDownloadedUpdate(): Promise<void> {
-  if (!currentUpdate || !downloadReady || phase !== "downloaded" || installTask || activityTask) return;
+  if (
+    !currentUpdate ||
+    !downloadReady ||
+    phase !== "downloaded" ||
+    installTask ||
+    activityTask
+  )
+    return;
   const generation = ++activityGeneration;
   activityTask = (async () => {
     error = null;
     phase = "confirming";
     notify();
     try {
-      const activity = await invoke<UpdateActivity>("get_update_activity_status");
+      const activity = await invoke<UpdateActivity>(
+        "get_update_activity_status",
+      );
       if (generation !== activityGeneration) return;
       if (
         activity.libraryOperationActive ||
@@ -288,7 +341,14 @@ export function cancelActivityWarning() {
 }
 
 export async function confirmApplyDownloadedUpdate(): Promise<void> {
-  if (!currentUpdate || !downloadReady || phase !== "confirming" || !activityWarning || activityTask) return;
+  if (
+    !currentUpdate ||
+    !downloadReady ||
+    phase !== "confirming" ||
+    !activityWarning ||
+    activityTask
+  )
+    return;
   if (activityWarning.libraryOperationActive) return;
   confirmedActivity = activityWarning;
   phase = "downloaded";
@@ -338,7 +398,8 @@ async function installDownloadedUpdate(): Promise<void> {
       phase = installed ? "restart-required" : "downloaded";
     } finally {
       if (installed) await closeUpdate(update);
-      if (coordinated) await invoke("end_update_installation").catch(() => undefined);
+      if (coordinated)
+        await invoke("end_update_installation").catch(() => undefined);
     }
   })().finally(() => {
     installTask = null;

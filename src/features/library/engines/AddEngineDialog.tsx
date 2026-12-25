@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { enqueueDownload } from "core/native/downloads/downloadService";
 import {
   getEngineReleases,
@@ -14,7 +15,9 @@ import { engineBanner } from "features/library/engines/engineBanners";
 import { engineIcon } from "features/library/engines/engineIcons";
 import { EngineIcon, buttonClass } from "features/library/engines/engineUi";
 
-function sortReleasesByDate(releases: Iterable<EngineRelease>): EngineRelease[] {
+function sortReleasesByDate(
+  releases: Iterable<EngineRelease>,
+): EngineRelease[] {
   return [...releases].sort(
     (a, b) =>
       (Date.parse(b.releasedAt ?? "") || 0) -
@@ -35,6 +38,7 @@ export function AddEngineDialog({
   onInstalled,
   onImportCustom,
 }: AddEngineDialogProps) {
+  const { t } = useTranslation();
   const [family, setFamily] = useState<EngineFamily | undefined>(families[0]);
   const [releases, setReleases] = useState<EngineRelease[]>([]);
   const [pages, setPages] = useState<Record<string, number>>({});
@@ -137,7 +141,9 @@ export function AddEngineDialog({
       });
       setPages((current) => ({
         ...current,
-        ...Object.fromEntries(results.map(([channel, page]) => [channel, page])),
+        ...Object.fromEntries(
+          results.map(([channel, page]) => [channel, page]),
+        ),
       }));
       setChannelMore((current) => ({
         ...current,
@@ -204,13 +210,13 @@ export function AddEngineDialog({
             id="add-engine-title"
             className="font-[var(--wb-font-primary)] text-[1.15rem] uppercase"
           >
-            Add engine
+            {t("engines.add")}
           </h2>
         </header>
         <div className="grid min-h-0 flex-1 grid-cols-1 sm:grid-cols-[13rem_minmax(0,1fr)]">
           <aside
             className="wb-mobile-hide-y-scrollbar flex min-h-0 flex-row gap-[0.25rem] overflow-x-auto bg-[var(--wb-bg-surface)] p-[0.5rem] sm:flex-col sm:overflow-y-auto"
-            aria-label="Engine families"
+            aria-label={t("nav.engineFamilies")}
           >
             {families.map((item) => (
               <button
@@ -237,14 +243,14 @@ export function AddEngineDialog({
           {!family ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-[0.75rem] p-[1.5rem] text-center">
               <p className="text-[0.875rem] text-[var(--wb-text-muted)]">
-                No engine families are available in web mode.
+                {t("engines.noFamiliesWeb")}
               </p>
               <button
                 type="button"
                 onClick={onClose}
                 className={buttonClass(true)}
               >
-                Close
+                {t("common.close")}
               </button>
             </div>
           ) : (
@@ -295,7 +301,7 @@ export function AddEngineDialog({
                   onClick={onClose}
                   className={buttonClass(true)}
                 >
-                  Cancel
+                  {t("common.cancel")}
                 </button>
                 <button
                   type="button"
@@ -319,20 +325,18 @@ export function AddEngineDialog({
         </div>
         {assetPickerOpen && selected && family && (
           <FilePicker
-            files={selected.assets.map(
-              (item, index): GameBananaModFile => ({
-                id: index + 1,
-                name: item.name,
-                version: selected.version,
-                size: item.size,
-                downloadUrl: item.url,
-              }),
-            )}
+            files={selected.assets.map((item, index): GameBananaModFile => ({
+              id: index + 1,
+              name: item.name,
+              version: selected.version,
+              size: item.size,
+              downloadUrl: item.url,
+            }))}
             sources={[]}
             modName={`${family.name} ${selected.version}`}
             artwork={engineBanner(family.id)}
-            title="Choose an engine file"
-            actionLabel="Install engine"
+            title={t("engines.chooseEngineFolder")}
+            actionLabel={t("engines.install")}
             providerIcon={engineIcon(family.icon)}
             onClose={() => setAssetPickerOpen(false)}
             onSelectFile={(file) => queueInstall(selected.assets[file.id - 1])}

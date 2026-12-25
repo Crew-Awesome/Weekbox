@@ -1,4 +1,5 @@
 import { memo, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import type { EngineInstance } from "core/native/engines/engineService";
 import { useAnchoredMenu } from "components/molecules/useAnchoredMenu";
 import { buttonClass } from "features/library/engines/engineUi";
@@ -132,6 +133,7 @@ export const EngineInstanceContextMenu = memo(
     onToggle,
     onAction,
   }: EngineInstanceContextMenuProps) {
+    const { t } = useTranslation();
     const anchorRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
     const menuStyle = useAnchoredMenu({
@@ -140,15 +142,25 @@ export const EngineInstanceContextMenu = memo(
       menuRef,
       align: "end",
     });
-    const actions = [
-      [running ? "stop" : "launch", running ? "Stop" : "Launch"],
-      ...(instance.missing ? [["repair", "Locate installation"]] : []),
-      ["rename", "Rename"],
-      ["icon", "Change icon"],
-      ["duplicate", "Duplicate"],
-      ["folder", "Open folder"],
-      ["notes", "Release notes"],
-      ["uninstall", "Uninstall"],
+    const actions: Array<[string, string]> = [
+      [
+        running ? "stop" : "launch",
+        t(running ? "library.actions.stop" : "library.actions.launch"),
+      ],
+      ...(instance.missing
+        ? [
+            ["repair", t("library.actions.locateInstallation")] as [
+              string,
+              string,
+            ],
+          ]
+        : []),
+      ["rename", t("engines.menu.rename")],
+      ["icon", t("engines.menu.changeIcon")],
+      ["duplicate", t("engines.menu.duplicate")],
+      ["folder", t("library.actions.openFolder")],
+      ["notes", t("engines.releaseNotesTitle")],
+      ["uninstall", t("library.actions.uninstall")],
     ];
 
     return (
@@ -156,7 +168,7 @@ export const EngineInstanceContextMenu = memo(
         <button
           ref={anchorRef}
           type="button"
-          aria-label={`Manage ${instance.name}`}
+          aria-label={t("engines.manageInstance", { name: instance.name })}
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={(event) => {

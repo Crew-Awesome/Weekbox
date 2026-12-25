@@ -47,11 +47,8 @@ export function SidebarNavGroup({
         aria-current={isActive ? "page" : undefined}
         aria-expanded={hasItems ? isOpen : undefined}
         onClick={() => {
-          if (hasItems) {
-            onToggle(page.id);
-          } else {
-            onSelectPage(page.id);
-          }
+          onSelectPage(page.id);
+          if (hasItems) onToggle(page.id);
         }}
         className={`flex items-center justify-between w-full px-[0.875rem] py-[0.75rem] border-0 rounded-[0.375rem] bg-transparent cursor-pointer text-left text-[0.9375rem] leading-none font-normal tracking-[0.045em] transition-colors duration-150 ${
           isActive

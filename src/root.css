@@ -288,6 +288,43 @@
   }
 }
 
+.wb-setup-page-enter {
+  animation: wb-setup-page-enter 180ms ease-out both;
+}
+
+.wb-app-after-setup {
+  animation: wb-app-after-setup 300ms ease-out both;
+}
+
+@keyframes wb-setup-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wb-app-after-setup {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-setup-page-enter {
+    animation: none;
+  }
+  .wb-app-after-setup {
+    animation: none;
+  }
+}
+
 .wb-download-active-surface {
   background-color: color-mix(
     in srgb,
@@ -305,9 +342,9 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  *,
-  *::before,
-  *::after {
+  .wb-custom-cursor-ready *,
+  .wb-custom-cursor-ready *::before,
+  .wb-custom-cursor-ready *::after {
     cursor: none !important;
   }
 }

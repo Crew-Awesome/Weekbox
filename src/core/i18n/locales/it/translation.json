@@ -25,7 +25,10 @@
     "no": "No",
     "selectAll": "Seleziona tutto",
     "deselectAll": "Deseleziona tutto",
-    "items_many": "{{count}} elementi"
+    "items_many": "{{count}} elementi",
+    "showAll": "Mostra tutto",
+    "scrollLeft": "Scorri a sinistra",
+    "scrollRight": "Scorri a destra"
   },
   "nav": {
     "home": "Home",
@@ -87,7 +90,8 @@
     "viewScreenshot": "Visualizza screenshot",
     "scrollLeft": "Scorri a sinistra",
     "scrollRight": "Scorri a destra",
-    "sidebar": "Barra laterale di navigazione di WeekBox"
+    "sidebar": "Barra laterale di navigazione di WeekBox",
+    "weekboxWebsite": "Sito web di WeekBox"
   },
   "window": {
     "minimize": "Riduci a icona",
@@ -97,7 +101,64 @@
   "library": {
     "modsTab": "Mod",
     "favoritesTab": "Preferiti",
-    "collectionsTab": "Raccolte"
+    "collectionsTab": "Raccolte",
+    "actions": {
+      "runsThroughWine": "Funziona tramite la compatibilità di Wine.",
+      "wine": "Wine",
+      "removeFavorite": "Rimuovi dai preferiti",
+      "addFavorite": "Aggiungi ai preferiti",
+      "addToCollection": "Aggiungi alla raccolta",
+      "collections": "Raccolte",
+      "addCollection": "Aggiungi raccolta +",
+      "openFolder": "Apri cartella",
+      "locateInstallation": "Individua installazione",
+      "manage": "Gestisci",
+      "uninstall": "Disinstalla",
+      "seeDetails": "Vedi dettagli pagina",
+      "launch": "Avvia",
+      "stop": "Interrompi",
+      "stopNamed": "Ferma {{name}}",
+      "playNamed": "Avvia {{name}}",
+      "moreOptionsFor": "Altre opzioni per {{name}}",
+      "optionsFor": "Opzioni di {{name}}"
+    },
+    "importChoice": {
+      "title": "Importa mod",
+      "folder": "Importa cartella",
+      "archive": "Importa archivio"
+    },
+    "ui": {
+      "noCollections": "Nessuna raccolta.",
+      "emptyCollection": "Questa raccolta è vuota.",
+      "noFavorites": "Nessun preferito.",
+      "noModsInstalled": "Nessun mod installato.",
+      "emptyModsCta": "Vai a {{discover}} per trovare mod o {{import}} i tuoi mod.",
+      "newCollection": "Nuova raccolta",
+      "localMod": "Mod locale",
+      "removeModQuestion": "Rimuovere il mod?",
+      "removedModNote": "{{name}} verrà rimosso. I suoi file resteranno nella tua libreria.",
+      "collectionName": "Nome raccolta",
+      "loadingGameBanana": "Caricamento di GameBanana…",
+      "copyFiles": "Copia file in WeekBox",
+      "createCollectionLead": "Crea una ",
+      "createCollectionTail": " per organizzare i tuoi mod",
+      "discover": "Scopri",
+      "moreModsOr": "altri mod oppure",
+      "import": "importa",
+      "yourMods": "i tuoi mod",
+      "renameCollection": "Rinomina raccolta",
+      "deleteCollectionQuestion": "Eliminare la raccolta?",
+      "managedModNote": "{{name}} e i suoi file verranno eliminati definitivamente.",
+      "by": "di {{author}}",
+      "unknownCreator": "Autore sconosciuto",
+      "deletedCollectionNote": "{{name}} verrà rimossa. I suoi mod resteranno nella tua libreria.",
+      "modCount_one": "mod",
+      "modCount_other": "mod",
+      "collectionOptionsFor": "Opzioni per {{name}}",
+      "manageMods": "Gestisci mod",
+      "deleteCollection": "Elimina raccolta",
+      "modCount_many": "mod"
+    }
   },
   "settings": {
     "title": "Impostazioni",
@@ -128,7 +189,25 @@
     "rollBack": "Annulla spostamento",
     "resume": "Riprendi",
     "cancelTransfer": "Annulla",
-    "import": "Importa"
+    "import": "Importa",
+    "storageInstalled": "Installato: {{size}}",
+    "reset": "Ripristino",
+    "resetSettings": "Ripristina impostazioni",
+    "resetSettingsDescription": "Ripristina le preferenze predefinite mantenendo la raccolta.",
+    "clearCache": "Svuota cache",
+    "clearCacheDescription": "Rimuovi i contenuti e i metadati memorizzati nella cache e i file temporanei sicuri.",
+    "deleteAllMods": "Elimina tutte le mod",
+    "deleteAllModsDescription": "Rimuovi tutte le mod gestite da WeekBox e i relativi record della raccolta.",
+    "deleteAllEngines": "Elimina tutti i motori",
+    "deleteAllEnginesDescription": "Rimuovi le istanze di motore gestite e cancella le associazioni alle mod.",
+    "factoryReset": "Ripristino di fabbrica",
+    "factoryResetDescription": "Rimuovi i dati e le preferenze gestiti da WeekBox e riapri la configurazione iniziale.",
+    "confirmResetTitle": "Confermare {{action}}?",
+    "resetSummaryMods": "Verranno rimosse {{count}} mod gestite e i relativi record della raccolta.",
+    "resetSummaryEngines": "Verranno rimosse {{count}} istanze di motore gestite; quelle importate ed esterne resteranno.",
+    "resetSummaryFactory": "Verranno rimosse {{mods}} mod gestite e {{engines}} istanze di motore gestite. I file V2 originali, le installazioni esterne e la cartella di archiviazione scelta resteranno.",
+    "confirmAction": "Conferma",
+    "resetBusy": "Operazione in corso…"
   },
   "updates": {
     "title": "Aggiornamenti",
@@ -145,17 +224,26 @@
     "error": "Aggiornamento non riuscito. Riprova piu tardi.",
     "unsupported": "Gli aggiornamenti non sono supportati per questo formato.",
     "activityWarning": "E in corso un gioco, un download o un operazione della libreria. Il riavvio potrebbe interromperla. Continuare?",
-    "downloading": "Download dell?aggiornamento?",
-    "downloadProgress": "Avanzamento del download dell?aggiornamento",
-    "restartRequired": "L?aggiornamento ? installato e pronto per essere applicato.",
+    "downloading": "Download dell’aggiornamento?",
+    "downloadProgress": "Avanzamento del download dell’aggiornamento",
+    "restartRequired": "L’aggiornamento è installato e pronto per essere applicato.",
     "retry": "Riprova",
     "activityTitle": "Conferma aggiornamento",
     "activeGame": "? in esecuzione un gioco.",
     "activeDownload": "? attivo un download.",
-    "activeLibraryOperation": "? in corso un?operazione della libreria.",
+    "activeLibraryOperation": "È in corso un’operazione sulla libreria.",
     "continueAnyway": "Continua aggiornamento",
-    "activityWait": "Attendi il completamento dell?operazione della libreria prima di applicare l?aggiornamento.",
-    "errorDetails": "Dettagli tecnici"
+    "activityWait": "Attendi il completamento dell’operazione sulla libreria prima di applicare l’aggiornamento.",
+    "errorDetails": "Dettagli tecnici",
+    "unsupportedDevelopment": "Gli aggiornamenti non sono disponibili nelle build di sviluppo.",
+    "unsupportedBrowser": "Gli aggiornamenti non sono disponibili nell’anteprima del browser.",
+    "unsupportedSigning": "Questa build non include la configurazione di firma per gli aggiornamenti di rilascio. Installa una build di rilascio firmata per usare gli aggiornamenti nell’app.",
+    "unsupportedWindowsPackage": "Questa installazione non ? un pacchetto NSIS supportato. Installa la release NSIS corrente per aggiornare.",
+    "unsupportedLinuxPackage": "Solo le installazioni AppImage possono aggiornarsi da sole. Aggiorna i pacchetti DEB o RPM con il gestore pacchetti.",
+    "unsupportedMacosPackage": "Installa WeekBox nel bundle .app incluso nel DMG per usare gli aggiornamenti nell’app.",
+    "unsupportedMobile": "Gli APK Android sono anteprime di sviluppo e non supportano gli aggiornamenti in-app.",
+    "unsupportedPlatform": "Gli aggiornamenti in-app non sono disponibili su questa piattaforma.",
+    "updateAvailable": "Aggiornamento disponibile"
   },
   "downloads": {
     "title": "Download",
@@ -165,7 +253,28 @@
     "complete": "Completato",
     "failed": "Non riuscito",
     "cancel": "Annulla download",
-    "retry": "Riprova download"
+    "retry": "Riprova",
+    "network": "Rete",
+    "storage": "Archiviazione",
+    "disk": "Disco",
+    "currentSpeed": "Velocità attuale",
+    "peakSpeed": "Velocità massima",
+    "downloaded": "Scaricato",
+    "upNext": "In seguito",
+    "historyCompleted": "Completati",
+    "clearHistory": "Cancella cronologia",
+    "installedSize": "Dimensione installata",
+    "pause": "Metti in pausa",
+    "resume": "Riprendi",
+    "installing": "Installazione in corso",
+    "preparingFiles": "Preparazione dei file",
+    "moveToFront": "Sposta in cima",
+    "moveUp": "Sposta {{name}} in alto",
+    "moveDown": "Sposta {{name}} in basso",
+    "prioritize": "Dai priorità a {{name}}",
+    "removeFromQueue": "Rimuovi {{name}} dalla coda",
+    "removeFromHistory": "Rimuovi {{name}} dalla cronologia",
+    "cancelled": "Annullato"
   },
   "engines": {
     "title": "Engine",
@@ -177,7 +286,40 @@
     "installCompatible": "Installa un engine compatibile",
     "import": "Importa engine",
     "loading": "Caricamento degli engine installati…",
-    "noMatchingInstances": "Nessuna istanza engine corrispondente."
+    "noMatchingInstances": "Nessuna istanza engine corrispondente.",
+    "noFamiliesWeb": "Nessuna famiglia di engine è disponibile nell’anteprima web.",
+    "resolveAssignedMods": "Risolvi i mod assegnati",
+    "resolveDescription": "Scegli un altro engine compatibile per ogni mod oppure lascia la mod senza assegnazione. I file restano nella libreria.",
+    "leaveUnassigned": "Non assegnare",
+    "resolveAndUninstall": "Risolvi e disinstalla",
+    "renameInstance": "Rinomina engine",
+    "instanceName": "Nome istanza",
+    "uninstallQuestion": "Disinstallare l’engine?",
+    "uninstallManaged": "{{name}} verrà rimosso definitivamente da WeekBox e i suoi file saranno eliminati.",
+    "uninstallExternal": "{{name}} verrà rimosso da WeekBox. I suoi file resteranno nella posizione attuale.",
+    "missing": "Mancante",
+    "loadingReleases": "Caricamento delle versioni…",
+    "noCompatibleReleases": "Nessuna versione compatibile trovata.",
+    "noReleaseNotes": "Nessuna nota di rilascio disponibile.",
+    "detectExecutable": "WeekBox rileverà l’eseguibile dopo l’estrazione.",
+    "releaseNotes": "Nessuna nota di rilascio disponibile.",
+    "releaseNotesTitle": "Note di rilascio",
+    "installed": "Installato",
+    "familyLabel": "Famiglia engine",
+    "chooseEngineFolder": "Scegli cartella engine",
+    "chooseEngineArchive": "Scegli archivio engine",
+    "versionName": "Nome versione",
+    "executableLabel": "Eseguibile:",
+    "importTitle": "Importa engine",
+    "copying": "Copia in corso…",
+    "manageInstance": "Gestisci {{name}}",
+    "menu": {
+      "rename": "Rinomina",
+      "changeIcon": "Cambia icona",
+      "duplicate": "Duplica"
+    },
+    "running": "In esecuzione",
+    "stopped": "Interrotto"
   },
   "news": {
     "title": "Notizie",
@@ -185,7 +327,18 @@
     "loadOlder": "Carica post precedenti",
     "unavailable": "Alcuni account di notizie non sono temporaneamente disponibili.",
     "playVideo": "Riproduci video",
-    "videoFailed": "Riproduzione video non riuscita. Riprova."
+    "videoFailed": "Riproduzione video non riuscita. Riprova.",
+    "minRead": "min di lettura",
+    "savedPostsAvailable": "Mostra i post salvati quando disponibili.",
+    "loadingOfficialBlog": "Caricamento dei post ufficiali del blog…",
+    "noBlogPosts": "Al momento non ci sono post disponibili.",
+    "allNews": "Tutte le notizie",
+    "openOriginalArticle": "Apri articolo originale",
+    "refreshingSavedArticle": "Aggiornamento dell’articolo salvato…",
+    "loadingArticle": "Caricamento dell’articolo…",
+    "dateUnavailable": "Data non disponibile",
+    "openArticleNamed": "Apri {{title}}",
+    "playVideoNumbered": "Riproduci video {{number}}"
   },
   "search": {
     "modsAndLink": "Cerca mod o incolla un link di GameBanana",
@@ -199,7 +352,7 @@
   },
   "setup": {
     "welcome": {
-      "title": "Benvenuto su WeekBox",
+      "title": "Benvenuto in WeekBox",
       "description": "Configuriamo la tua libreria e le tue preferenze.",
       "language": "Lingua",
       "appearance": "Aspetto"
@@ -211,10 +364,11 @@
       "writable": "Questa cartella è scrivibile.",
       "notWritable": "Scegli una cartella in cui WeekBox possa scrivere.",
       "space": "Spazio disponibile: {{space}}",
-      "browse": "Scegli cartella"
+      "browse": "Scegli cartella",
+      "path": "Percorso della cartella della raccolta"
     },
     "migration": {
-      "title": "Importa la tua libreria WeekBox v2",
+      "title": "Importa la tua raccolta WeekBox 2",
       "empty": "Inizia con una libreria vuota",
       "detected": "È stata trovata una libreria WeekBox v2.",
       "mods_one": "{{count}} mod trovata",
@@ -235,7 +389,12 @@
       "tagsImported": "I tag V2 diventano raccolte V3. I segnalibri online non vengono importati.",
       "mods_many": "{{count}} mod trovate",
       "engines_many": "{{count}} engine trovati",
-      "collections_many": "{{count}} raccolte trovate"
+      "collections_many": "{{count}} raccolte trovate",
+      "startFresh": "Riparti da zero",
+      "chooseFolder": "Scegli cartella",
+      "importLibrary": "Importa raccolta",
+      "summaryWarning": "Lascia i file originali di V2 nella posizione attuale (eliminarli può danneggiare la raccolta importata) e chiudi V2 mentre usi V3. I tag diventano raccolte; i segnalibri non vengono importati.",
+      "changeFolder": "Cambia"
     },
     "preferences": {
       "title": "Preferenze",
@@ -287,7 +446,37 @@
     "noMods": "Nessuna mod trovata.",
     "title": "Sfoglia tutte le mod",
     "loadFailed": "Impossibile caricare le mod da GameBanana. {{error}}",
-    "loadMoreFailed": "Impossibile caricare altre mod. {{error}}"
+    "loadMoreFailed": "Impossibile caricare altre mod. {{error}}",
+    "filters": {
+      "category": "Categoria",
+      "allCategories": "Tutte le categorie",
+      "sort": "Ordina: {{sort}}",
+      "new": "Nuovi",
+      "updated": "Aggiornati",
+      "executables": "Eseguibili",
+      "baseGame": "Gioco base",
+      "codename": "Codename",
+      "pSlice": "Motore P-Slice",
+      "fpsPlus": "Motore FPS Plus",
+      "psychOnline": "Psych Online"
+    },
+    "ui": {
+      "noFiles": "Non sono disponibili file scaricabili.",
+      "checkingSource": "Controllo della fonte…",
+      "openSource": "Apri fonte",
+      "playMod": "Avvia mod",
+      "getMod": "Ottieni mod",
+      "executableUnavailableMobile": "I mod eseguibili non sono disponibili sui dispositivi mobili.",
+      "aiAssisted": "Contenuti assistiti dall’IA",
+      "loadFailed": "Impossibile caricare il mod",
+      "noCredits": "Non sono stati forniti crediti.",
+      "noPreview": "Nessun contenuto multimediale di anteprima",
+      "overview": "Panoramica",
+      "credits": "Crediti"
+    },
+    "viewScreenshotNumbered": "Visualizza schermata {{number}}",
+    "linkCopied": "Link copiato",
+    "copyShareLink": "Copia link di condivisione"
   },
   "enginePicker": {
     "unassigned": "Non assegnato",
@@ -297,7 +486,8 @@
     "existingAssigned_one": "{{count}} engine già assegnato",
     "existingAssigned_other": "{{count}} engine già assegnati",
     "assigned_many": "{{count}} engine assegnati",
-    "existingAssigned_many": "{{count}} engine già assegnati"
+    "existingAssigned_many": "{{count}} engine già assegnati",
+    "noMatchingInstances": "Nessuna istanza engine corrispondente."
   },
   "manage": {
     "modName": "Nome mod",

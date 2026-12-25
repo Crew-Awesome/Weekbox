@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import placeholderImg from "assets/img/placeholder.webp";
 import { gamebananaService } from "core/native/gamebanana/gamebananaService";
 import {
@@ -29,7 +30,7 @@ function gameBananaModId(value: string): number | undefined {
 
 export function GameBananaModPicker({
   initialQuery,
-  actionLabel = "Import mod",
+  actionLabel,
   onCancel,
   onBack,
   onSelect,
@@ -40,6 +41,8 @@ export function GameBananaModPicker({
   onBack?: () => void;
   onSelect: (profile: GameBananaModProfile) => Promise<void> | void;
 }) {
+  const { t } = useTranslation();
+  const resolvedActionLabel = actionLabel ?? t("library.importChoice.title");
   const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<CarouselCardItem[]>([]);
   const [profile, setProfile] = useState<GameBananaModProfile | null>(null);
@@ -147,7 +150,7 @@ export function GameBananaModPicker({
           {onBack && (
             <button
               type="button"
-              aria-label="Back to import choices"
+              aria-label={t("nav.backToImportChoices")}
               onClick={onBack}
               className="rounded-[0.375rem] bg-transparent px-[0.5rem] py-[0.375rem] text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
             >
@@ -155,11 +158,11 @@ export function GameBananaModPicker({
             </button>
           )}
           <h2 id="gamebanana-import-title" className="flex-1 text-[1.125rem]">
-            Find on GameBanana
+            {t("manage.linkGameBanana")}
           </h2>
           <button
             type="button"
-            aria-label="Close"
+            aria-label={t("common.close")}
             onClick={onCancel}
             className="rounded-[0.375rem] bg-transparent px-[0.5rem] py-[0.25rem] text-[1.25rem] text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
           >
@@ -175,8 +178,8 @@ export function GameBananaModPicker({
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search by name or paste a GameBanana URL"
-            aria-label="GameBanana mod name or URL"
+            placeholder={t("search.gameBanana")}
+            aria-label={t("search.gameBananaLabel")}
             className="min-w-0 flex-1 rounded-[0.375rem] border-0 bg-[var(--wb-bg-control)] px-[0.75rem] py-[0.625rem] text-[0.875rem] text-[var(--wb-text-primary)] outline-none focus:ring-1 focus:ring-[var(--wb-accent)]"
           />
           <button
@@ -200,7 +203,7 @@ export function GameBananaModPicker({
         <div className="wb-mobile-hide-y-scrollbar min-h-0 max-h-[16rem] flex-1 overflow-y-auto px-[1.25rem] pb-[1rem]">
           {busy && !profile && (
             <p className="py-[0.75rem] text-[0.8125rem] text-[var(--wb-text-muted)]">
-              Loading GameBanana…
+              {t("library.ui.loadingGameBanana")}
             </p>
           )}
           <div className="space-y-[0.125rem]">
@@ -258,7 +261,7 @@ export function GameBananaModPicker({
             onClick={onCancel}
             className="rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.875rem] py-[0.625rem] text-[0.8125rem]"
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             type="button"
@@ -266,7 +269,7 @@ export function GameBananaModPicker({
             onClick={() => void confirm()}
             className="rounded-[0.375rem] bg-[var(--wb-accent)] px-[0.875rem] py-[0.625rem] text-[0.8125rem] text-[var(--wb-bg-app)] disabled:opacity-50"
           >
-            {busy ? "Working…" : actionLabel}
+            {busy ? t("common.loading") : resolvedActionLabel}
           </button>
         </footer>
       </section>

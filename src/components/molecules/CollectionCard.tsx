@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { CarouselCardItem } from "core/types/carousel";
 import { useAnchoredMenu } from "components/molecules/useAnchoredMenu";
 
@@ -21,6 +22,7 @@ export function CollectionCard({
   onManage,
   onDelete,
 }: CollectionCardProps) {
+  const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const anchorRef = useRef<HTMLButtonElement>(null);
@@ -39,7 +41,7 @@ export function CollectionCard({
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
   }, [menuOpen]);
-  const countLabel = `${count} ${count === 1 ? "mod" : "mods"}`;
+  const countLabel = t("library.ui.modCount", { count });
   return (
     <div
       ref={cardRef}
@@ -85,7 +87,7 @@ export function CollectionCard({
       </button>
       <button
         type="button"
-        aria-label={`Options for ${item.title}`}
+        aria-label={t("library.ui.collectionOptionsFor", { name: item.title })}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         className={`absolute right-[0.625rem] bottom-[0.625rem] z-20 grid h-[2rem] w-[2rem] place-items-center rounded-[0.25rem] border-0 bg-transparent text-[var(--wb-text-topbar)] transition-opacity hover:text-[var(--wb-accent)] ${menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}
@@ -109,19 +111,19 @@ export function CollectionCard({
           className="z-30 flex w-[11rem] flex-col overflow-y-auto rounded-[0.5rem] bg-[var(--wb-bg-titlebar)] p-[0.375rem]"
         >
           {[
-            ["Rename", onRename],
-            ["Manage Mods", onManage],
-            ["Delete Collection", onDelete],
-          ].map(([label, action]) => (
+            ["rename", t("library.ui.renameCollection"), onRename],
+            ["manage", t("library.ui.manageMods"), onManage],
+            ["delete", t("library.ui.deleteCollection"), onDelete],
+          ].map(([id, label, action]) => (
             <button
-              key={label as string}
+              key={id as string}
               type="button"
               role="menuitem"
               onClick={() => {
                 setMenuOpen(false);
                 (action as () => void)();
               }}
-              className={`rounded-[0.375rem] px-[0.625rem] py-[0.5rem] text-left text-[0.8125rem] hover:bg-[var(--wb-bg-control)] ${label === "Delete Collection" ? "text-[var(--wb-danger)]" : "text-[var(--wb-text-dropdown)] hover:text-[var(--wb-accent)]"}`}
+              className={`rounded-[0.375rem] px-[0.625rem] py-[0.5rem] text-left text-[0.8125rem] hover:bg-[var(--wb-bg-control)] ${id === "delete" ? "text-[var(--wb-danger)]" : "text-[var(--wb-text-dropdown)] hover:text-[var(--wb-accent)]"}`}
             >
               {label as string}
             </button>

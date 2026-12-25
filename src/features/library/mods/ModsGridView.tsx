@@ -1,4 +1,5 @@
 import { playUiSound } from "core/audio/uiSound";
+import { useTranslation } from "react-i18next";
 import type { CarouselCardItem } from "core/types/carousel";
 import { LibraryModCard } from "components/molecules/LibraryModCard";
 import { ImportModCard } from "features/library/mods/ModsActionCards";
@@ -47,12 +48,13 @@ export function ModsGridView({
   onImport?: () => void;
   onOpenDiscover?: () => void;
 } & ModsGridActions) {
+  const { t } = useTranslation();
   if (items.length === 0) {
     if (emptyVariant === "mods") {
       return (
         <div className="flex flex-col items-center gap-[0.5rem] py-[3rem] text-center">
           <p className="text-[0.9375rem] text-[var(--wb-text-muted)]">
-            No mods installed.
+            {t("library.ui.noModsInstalled")}
           </p>
           <p className="text-[0.875rem] text-[var(--wb-text-muted)]">
             Go to{" "}
@@ -62,12 +64,12 @@ export function ModsGridView({
                 onClick={onOpenDiscover}
                 className="cursor-pointer border-0 bg-transparent p-0 text-[var(--wb-accent)] underline underline-offset-2 transition-opacity hover:opacity-85"
               >
-                Discover
+                {t("library.ui.discover")}
               </button>
             ) : (
-              "Discover"
+              t("library.ui.discover")
             )}{" "}
-            more mods or{" "}
+            {t("library.ui.moreModsOr")}{" "}
             <button
               type="button"
               onClick={() => {
@@ -76,9 +78,9 @@ export function ModsGridView({
               }}
               className="cursor-pointer border-0 bg-transparent p-0 text-[var(--wb-accent)] underline underline-offset-2 transition-opacity hover:opacity-85"
             >
-              import
+              {t("library.ui.import")}
             </button>{" "}
-            your mods
+            {t("library.ui.yourMods")}
           </p>
         </div>
       );
@@ -87,8 +89,8 @@ export function ModsGridView({
     return (
       <p className="py-[2rem] text-center text-[0.9375rem] text-[var(--wb-text-muted)]">
         {emptyVariant === "collection"
-          ? "This collection is empty."
-          : "No favorites yet."}
+          ? t("library.ui.emptyCollection")
+          : t("library.ui.noFavorites")}
       </p>
     );
   }

@@ -1,4 +1,5 @@
 import { memo, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import type { DownloadItem } from "core/native/downloads/downloadService";
 import { useIsMobile } from "features/display/useIsMobile";
 import { formatBytes, formatSpeed } from "features/downloads/downloadFormat";
@@ -12,6 +13,7 @@ const ActivityGraph = memo(function ActivityGraph({
   disk: number[];
   showLegend: boolean;
 }) {
+  const { t } = useTranslation();
   const maxNetwork = useMemo(() => Math.max(1, ...network), [network]);
   const maxDisk = useMemo(() => Math.max(1, ...disk), [disk]);
   const diskPoints = useMemo(
@@ -33,11 +35,11 @@ const ActivityGraph = memo(function ActivityGraph({
           <span className="flex items-center gap-[0.75rem]">
             <span>
               <i className="mr-[0.25rem] inline-block h-[0.375rem] w-[0.375rem] rounded-full bg-[var(--wb-accent)]" />
-              Network
+              {t("downloads.network")}
             </span>
             <span>
               <i className="mr-[0.25rem] inline-block h-[0.375rem] w-[0.375rem] rounded-full bg-[var(--wb-accent-muted)]" />
-              Disk
+              {t("downloads.disk")}
             </span>
           </span>
         </div>
@@ -46,7 +48,7 @@ const ActivityGraph = memo(function ActivityGraph({
         viewBox="0 0 280 60"
         preserveAspectRatio="none"
         role="img"
-        aria-label="Live network and disk activity"
+        aria-label={t("nav.downloadActivity")}
         className="h-[4rem] w-full overflow-visible"
       >
         {network.map((sample, index) => (
@@ -89,12 +91,13 @@ export function ActivityPanel({
   peakSpeed: number;
   diskSpeed: number;
 }) {
+  const { t } = useTranslation();
   const isMobile = useIsMobile();
 
   return (
     <header
       className="relative isolate overflow-hidden rounded-t-[0.5rem] bg-[var(--wb-bg-stage)] text-[var(--wb-text-primary)]"
-      aria-label="Download activity"
+      aria-label={t("nav.downloadActivity")}
     >
       {!isMobile && active?.artwork && (
         <img
@@ -115,7 +118,7 @@ export function ActivityPanel({
           <dl className="mt-[0.75rem] grid grid-cols-2 gap-x-[1rem] gap-y-[0.625rem] sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
             <div>
               <dt className="text-[0.6875rem] uppercase tracking-[0.04em] text-[var(--wb-text-muted)]">
-                Current speed
+                {t("downloads.currentSpeed")}
               </dt>
               <dd className="mt-[0.125rem] whitespace-nowrap font-[var(--wb-font-mono)] text-[1.125rem] tabular-nums leading-tight">
                 {formatSpeed(active?.speedBytesPerSecond ?? 0)}
@@ -123,7 +126,7 @@ export function ActivityPanel({
             </div>
             <div>
               <dt className="text-[0.6875rem] uppercase tracking-[0.04em] text-[var(--wb-text-muted)]">
-                Peak speed
+                {t("downloads.peakSpeed")}
               </dt>
               <dd className="mt-[0.125rem] whitespace-nowrap font-[var(--wb-font-mono)] text-[1.125rem] tabular-nums leading-tight">
                 {formatSpeed(peakSpeed)}
@@ -131,7 +134,7 @@ export function ActivityPanel({
             </div>
             <div>
               <dt className="text-[0.6875rem] uppercase tracking-[0.04em] text-[var(--wb-text-muted)]">
-                Downloaded
+                {t("downloads.downloaded")}
               </dt>
               <dd className="mt-[0.125rem] whitespace-nowrap font-[var(--wb-font-mono)] text-[1.125rem] tabular-nums leading-tight">
                 {formatBytes(totalDownloaded)}

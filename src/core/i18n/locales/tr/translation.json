@@ -24,7 +24,10 @@
     "yes": "Evet",
     "no": "Hayır",
     "selectAll": "Tümünü seç",
-    "deselectAll": "Seçimi temizle"
+    "deselectAll": "Seçimi temizle",
+    "showAll": "Tümünü göster",
+    "scrollLeft": "Sola kaydır",
+    "scrollRight": "Sağa kaydır"
   },
   "nav": {
     "home": "Ana Sayfa",
@@ -86,7 +89,8 @@
     "viewScreenshot": "Ekran görüntüsünü görüntüle",
     "scrollLeft": "Sola kaydır",
     "scrollRight": "Sağa kaydır",
-    "sidebar": "WeekBox gezinme kenar çubuğu"
+    "sidebar": "WeekBox gezinme kenar çubuğu",
+    "weekboxWebsite": "WeekBox Web Sitesi"
   },
   "window": {
     "minimize": "Simge durumuna küçült",
@@ -96,7 +100,63 @@
   "library": {
     "modsTab": "Modlar",
     "favoritesTab": "Favoriler",
-    "collectionsTab": "Koleksiyonlar"
+    "collectionsTab": "Koleksiyonlar",
+    "actions": {
+      "runsThroughWine": "Wine uyumluluk katmanıyla çalışır.",
+      "wine": "Wine",
+      "removeFavorite": "Favorilerden kaldir",
+      "addFavorite": "Favorilere ekle",
+      "addToCollection": "Koleksiyona ekle",
+      "collections": "Koleksiyonlar",
+      "addCollection": "Koleksiyon ekle +",
+      "openFolder": "Klasörü aç",
+      "locateInstallation": "Kurulumu bul",
+      "manage": "Yönet",
+      "uninstall": "Kaldir",
+      "seeDetails": "Sayfa ayrıntılarını gör",
+      "launch": "Baslat",
+      "stop": "Durdur",
+      "stopNamed": "{{name}} oyununu durdur",
+      "playNamed": "{{name}} oyununu başlat",
+      "moreOptionsFor": "{{name}} için diğer seçenekler",
+      "optionsFor": "{{name}} seçenekleri"
+    },
+    "importChoice": {
+      "title": "Modu içe aktar",
+      "folder": "Klasörü içe aktar",
+      "archive": "Arşivi içe aktar"
+    },
+    "ui": {
+      "noCollections": "Henüz koleksiyon yok.",
+      "emptyCollection": "Bu koleksiyon bos.",
+      "noFavorites": "Henüz favori yok.",
+      "noModsInstalled": "Yüklü mod yok.",
+      "emptyModsCta": "Daha fazla mod bulmak için {{discover}} bölümüne veya kendi modlarını eklemek için {{import}} bölümüne git.",
+      "newCollection": "Yeni Koleksiyon",
+      "localMod": "Yerel mod",
+      "removeModQuestion": "Mod kaldirilsin mi?",
+      "removedModNote": "{{name}} kaldirilacak. Dosyalari kitapliginizda kalacak.",
+      "collectionName": "Koleksiyon adi",
+      "loadingGameBanana": "GameBanana yükleniyor…",
+      "copyFiles": "Dosyaları WeekBox içine kopyala",
+      "createCollectionLead": "Modlarını düzenlemek için bir ",
+      "createCollectionTail": " olustur",
+      "discover": "Kesfet",
+      "moreModsOr": "daha fazla mod veya",
+      "import": "içe aktar",
+      "yourMods": "modlarini",
+      "renameCollection": "Koleksiyonu Yeniden Adlandir",
+      "deleteCollectionQuestion": "Koleksiyon silinsin mi?",
+      "managedModNote": "{{name}} ve dosyalari kalici olarak silinecek.",
+      "by": "{{author}} tarafindan",
+      "unknownCreator": "Bilinmeyen içerik üreticisi",
+      "deletedCollectionNote": "{{name}} kaldırılacak. İçindeki modlar kitaplığında kalacak.",
+      "modCount_one": "mod",
+      "modCount_other": "mod",
+      "collectionOptionsFor": "{{name}} seçenekleri",
+      "manageMods": "Modları yönet",
+      "deleteCollection": "Koleksiyonu sil"
+    }
   },
   "settings": {
     "title": "Ayarlar",
@@ -127,7 +187,25 @@
     "rollBack": "Geri al",
     "resume": "Sürdür",
     "cancelTransfer": "İptal",
-    "import": "İçe aktar"
+    "import": "İçe aktar",
+    "storageInstalled": "Yüklü: {{size}}",
+    "reset": "Sıfırla",
+    "resetSettings": "Ayarları Sıfırla",
+    "resetSettingsDescription": "Varsayılan tercihleri geri yükle ve kitaplığı koru.",
+    "clearCache": "Önbelleği Temizle",
+    "clearCacheDescription": "Önbelleğe alınmış medyayı, üst verileri ve güvenli geçici dosyaları kaldır.",
+    "deleteAllMods": "Tüm Modları Sil",
+    "deleteAllModsDescription": "WeekBox tarafından yönetilen tüm modları ve kitaplık kayıtlarını kaldır.",
+    "deleteAllEngines": "Tüm Motorları Sil",
+    "deleteAllEnginesDescription": "Yönetilen motor örneklerini kaldır ve mod bağlantılarını temizle.",
+    "factoryReset": "Fabrika Ayarlarına Sıfırla",
+    "factoryResetDescription": "WeekBox tarafından yönetilen verileri ve tercihleri kaldır, ardından ilk kurulumu aç.",
+    "confirmResetTitle": "{{action}} onaylansın mı?",
+    "resetSummaryMods": "{{count}} yönetilen mod ve kitaplık kayıtları kaldırılacak.",
+    "resetSummaryEngines": "{{count}} yönetilen motor örneği kaldırılacak; içe aktarılan ve harici motorlar korunacak.",
+    "resetSummaryFactory": "{{mods}} yönetilen mod ve {{engines}} yönetilen motor kaldırılacak. Özgün V2 dosyaları, harici kurulumlar ve seçili depolama klasörü korunacak.",
+    "confirmAction": "Onayla",
+    "resetBusy": "İşleniyor…"
   },
   "updates": {
     "title": "Guncellemeler",
@@ -149,12 +227,21 @@
     "restartRequired": "G?ncelleme y?klendi ve uygulanmaya haz?r.",
     "retry": "Tekrar dene",
     "activityTitle": "G?ncelleme onay?",
-    "activeGame": "Bir oyun ?al???yor.",
+    "activeGame": "Bir oyun çalışıyor.",
     "activeDownload": "Bir indirme s?r?yor.",
     "activeLibraryOperation": "Bir kitapl?k i?lemi devam ediyor.",
     "continueAnyway": "G?ncellemeye devam et",
     "activityWait": "G?ncellemeyi uygulamadan ?nce kitapl?k i?leminin bitmesini bekleyin.",
-    "errorDetails": "Teknik ayr?nt?lar"
+    "errorDetails": "Teknik ayr?nt?lar",
+    "unsupportedDevelopment": "Geli?tirme derlemelerinde g?ncellemeler kullan?lamaz.",
+    "unsupportedBrowser": "Taray?c? ?nizlemesinde g?ncellemeler kullan?lamaz.",
+    "unsupportedSigning": "Bu derlemede g?ncelleme imzalama yap?land?rmas? yok. Uygulama i?i g?ncellemeler i?in imzal? bir s?r?m y?kleyin.",
+    "unsupportedWindowsPackage": "Bu kurulum desteklenen bir NSIS paketi de?il. G?ncellemek i?in mevcut NSIS s?r?m?n? y?kleyin.",
+    "unsupportedLinuxPackage": "Yaln?zca AppImage kurulumlar? kendini g?ncelleyebilir. DEB veya RPM paketlerini paket y?neticinizle g?ncelleyin.",
+    "unsupportedMacosPackage": "Uygulama i?i g?ncellemeler i?in WeekBox'? DMG'den .app paketi i?ine y?kleyin.",
+    "unsupportedMobile": "Android APK'lar? geli?tirme ?nizlemesidir ve uygulama i?i g?ncellemeleri desteklemez.",
+    "unsupportedPlatform": "Bu platformda uygulama i?i g?ncellemeler kullan?lamaz.",
+    "updateAvailable": "Güncelleme mevcut"
   },
   "downloads": {
     "title": "İndirilenler",
@@ -164,7 +251,28 @@
     "complete": "Tamamlandı",
     "failed": "Başarısız",
     "cancel": "İndirmeyi iptal et",
-    "retry": "İndirmeyi yeniden dene"
+    "retry": "Yeniden dene",
+    "network": "A?",
+    "storage": "Depolama",
+    "disk": "Disk",
+    "currentSpeed": "Mevcut hız",
+    "peakSpeed": "En yüksek hız",
+    "downloaded": "İndirilen",
+    "upNext": "Sıradaki",
+    "historyCompleted": "Tamamlanan",
+    "clearHistory": "Geçmişi temizle",
+    "installedSize": "Kurulu boyut",
+    "pause": "Duraklat",
+    "resume": "Sürdür",
+    "installing": "Yükleniyor",
+    "preparingFiles": "Dosyalar hazırlanıyor",
+    "moveToFront": "En başa taşı",
+    "moveUp": "{{name}} öğesini yukarı taşı",
+    "moveDown": "{{name}} öğesini aşağı taşı",
+    "prioritize": "{{name}} öğesine öncelik ver",
+    "removeFromQueue": "{{name}} öğesini kuyruktan kaldır",
+    "removeFromHistory": "{{name}} öğesini geçmişten kaldır",
+    "cancelled": "İptal edildi"
   },
   "engines": {
     "title": "Motorlar",
@@ -176,7 +284,40 @@
     "installCompatible": "Uyumlu bir motor yükle",
     "import": "Motoru içe aktar",
     "loading": "Yüklü motorlar yükleniyor…",
-    "noMatchingInstances": "Eşleşen motor örneği yok."
+    "noMatchingInstances": "Eşleşen motor örneği yok.",
+    "noFamiliesWeb": "Tarayıcı önizlemesinde motor ailesi yok.",
+    "resolveAssignedMods": "Atanmış modları yeniden ata",
+    "resolveDescription": "Her mod için uyumlu başka bir motor seç veya atamayı kaldır. Mod dosyaları kitaplığında kalır.",
+    "leaveUnassigned": "Atama yapma",
+    "resolveAndUninstall": "Yeniden ata ve kaldır",
+    "renameInstance": "Motoru yeniden adlandir",
+    "instanceName": "Örnek adı",
+    "uninstallQuestion": "Motor kaldirilsin mi?",
+    "uninstallManaged": "{{name}} WeekBox’tan kalıcı olarak kaldırılacak ve dosyaları silinecek.",
+    "uninstallExternal": "{{name}} WeekBox’tan kaldırılacak. Dosyaları mevcut konumunda kalacak.",
+    "missing": "Eksik",
+    "loadingReleases": "Sürümler yükleniyor…",
+    "noCompatibleReleases": "Uyumlu sürüm bulunamadı.",
+    "noReleaseNotes": "Sürüm notu sağlanmadı.",
+    "detectExecutable": "WeekBox, arşiv açıldıktan sonra çalıştırılabilir dosyayı bulur.",
+    "releaseNotes": "Sürüm notu sağlanmadı.",
+    "releaseNotesTitle": "Sürüm notları",
+    "installed": "Yüklü",
+    "familyLabel": "Motor ailesi",
+    "chooseEngineFolder": "Motor klasörünü seç",
+    "chooseEngineArchive": "Motor arsivini se…",
+    "versionName": "Sürüm adı",
+    "executableLabel": "Çalıştırılabilir dosya:",
+    "importTitle": "Motoru içe aktar",
+    "copying": "Kopyalaniyor…",
+    "manageInstance": "{{name}} yönetimi",
+    "menu": {
+      "rename": "Yeniden adlandır",
+      "changeIcon": "Simgeyi değiştir",
+      "duplicate": "Çoğalt"
+    },
+    "running": "Çalışıyor",
+    "stopped": "Durduruldu"
   },
   "news": {
     "title": "Haberler",
@@ -184,7 +325,18 @@
     "loadOlder": "Daha eski gönderileri yükle",
     "unavailable": "Bazı haber hesaplarına geçici olarak ulaşılamıyor.",
     "playVideo": "Videoyu oynat",
-    "videoFailed": "Video oynatılamadı. Tekrar deneyin."
+    "videoFailed": "Video oynatılamadı. Tekrar deneyin.",
+    "minRead": "dk okuma",
+    "savedPostsAvailable": "Varsa kaydedilen gönderiler gösterilir.",
+    "loadingOfficialBlog": "Resmî blog gönderileri yükleniyor…",
+    "noBlogPosts": "Şu anda blog gönderisi yok.",
+    "allNews": "Tüm haberler",
+    "openOriginalArticle": "Orijinal makaleyi a…",
+    "refreshingSavedArticle": "Kaydedilen makale yenileniyor…",
+    "loadingArticle": "Makale yükleniyor…",
+    "dateUnavailable": "Tarih yok",
+    "openArticleNamed": "{{title}} öğesini aç",
+    "playVideoNumbered": "{{number}} numaralı videoyu oynat"
   },
   "search": {
     "modsAndLink": "Mod ara veya bir GameBanana bağlantısı yapıştır",
@@ -198,7 +350,7 @@
   },
   "setup": {
     "welcome": {
-      "title": "WeekBox'a Hoş Geldiniz",
+      "title": "WeekBox'e hoş geldin",
       "description": "Kütüphanenizi ve tercihlerinizi ayarlayalım.",
       "language": "Dil",
       "appearance": "Görünüm"
@@ -210,10 +362,11 @@
       "writable": "Bu klasöre yazılabilir.",
       "notWritable": "WeekBox'ın yazabileceği bir klasör seçin.",
       "space": "Kullanılabilir alan: {{space}}",
-      "browse": "Klasör seç"
+      "browse": "Klasör seç",
+      "path": "Kitaplık klasörünün yolu"
     },
     "migration": {
-      "title": "WeekBox v2 kütüphanenizi getirin",
+      "title": "WeekBox 2 kitaplığınızı içe aktarın",
       "empty": "Boş bir kütüphane ile başla",
       "detected": "Bir WeekBox v2 kütüphanesi bulundu.",
       "mods_one": "{{count}} mod bulundu",
@@ -228,10 +381,15 @@
       "importing": "Kütüphane içe aktarılıyor…",
       "failed": "Kütüphane içe aktarılamadı. Orijinal dosyalar korundu.",
       "originalFiles": "??e aktar?lan V2 dosyalar? ?zg?n konumlar?nda kal?r.",
-      "detectError": "Mevcut WeekBox v2 kitapl??? denetlenemedi.",
+      "detectError": "Mevcut WeekBox v2 kitaplığı denetlenemedi.",
       "retryDetection": "Alg?lamay? yeniden dene",
-      "referencesInPlace": "??e aktar?lan V2 modlar? ve motorlar? ?zg?n konumlar?nda kal?r. Bu dosyalar? silmek i?e aktar?lan kitapl??? bozabilir.",
-      "tagsImported": "V2 etiketleri V3 koleksiyonlar?na d?n???r. ?evrimi?i yer imleri aktar?lmaz."
+      "referencesInPlace": "İçe aktarılan V2 modları ve motorları özgün konumlarında kalır. Bu dosyaları silmek içe aktarılan kitaplığı bozabilir.",
+      "tagsImported": "V2 etiketleri V3 koleksiyonlarına dönüşür. Çevrimiçi yer işaretleri içe aktarılmaz.",
+      "startFresh": "Sıfırdan başla",
+      "chooseFolder": "Klasör seç",
+      "importLibrary": "Kitaplığı içe aktar",
+      "summaryWarning": "Özgün V2 dosyalarını yerinde bırakın (silmek içe aktarılan kitaplığa zarar verebilir) ve V3 kullanırken V2'yi kapatın. Etiketler koleksiyonlara dönüşür; yer imleri içe aktarılmaz.",
+      "changeFolder": "Değiştir"
     },
     "preferences": {
       "title": "Tercihler",
@@ -283,7 +441,37 @@
     "noMods": "Mod bulunamadı.",
     "title": "Tüm modlara göz at",
     "loadFailed": "GameBanana modları yüklenemedi. {{error}}",
-    "loadMoreFailed": "Daha fazla mod yüklenemedi. {{error}}"
+    "loadMoreFailed": "Daha fazla mod yüklenemedi. {{error}}",
+    "filters": {
+      "category": "Kategori",
+      "allCategories": "T?m kategoriler",
+      "sort": "S?rala: {{sort}}",
+      "new": "Yeni",
+      "updated": "G?ncellenenler",
+      "executables": "?al??t?r?labilir dosyalar",
+      "baseGame": "Ana oyun",
+      "codename": "Codename",
+      "pSlice": "P-Slice motoru",
+      "fpsPlus": "FPS Plus motoru",
+      "psychOnline": "Psych Online"
+    },
+    "ui": {
+      "noFiles": "Indirilebilir dosya yok.",
+      "checkingSource": "Kaynak kontrol ediliyor…",
+      "openSource": "Kaynagi a…",
+      "playMod": "Modu oyna",
+      "getMod": "Modu edin",
+      "executableUnavailableMobile": "Çalıştırılabilir modlar mobil cihazlarda kullanılamaz.",
+      "aiAssisted": "Yapay zekâ destekli içerik",
+      "loadFailed": "Mod yüklenemedi",
+      "noCredits": "Katkida bulunan belirtilmedi.",
+      "noPreview": "Önizleme medyası yok",
+      "overview": "Genel bakış",
+      "credits": "Katkıda bulunanlar"
+    },
+    "viewScreenshotNumbered": "{{number}} numaralı ekran görüntüsünü gör",
+    "linkCopied": "Bağlantı kopyalandı",
+    "copyShareLink": "Paylaşım bağlantısını kopyala"
   },
   "enginePicker": {
     "unassigned": "Atanmamış",
@@ -291,7 +479,8 @@
     "assigned_one": "{{count}} motor atandı",
     "assigned_other": "{{count}} motor atandı",
     "existingAssigned_one": "{{count}} motor zaten atanmış",
-    "existingAssigned_other": "{{count}} motor zaten atanmış"
+    "existingAssigned_other": "{{count}} motor zaten atanmış",
+    "noMatchingInstances": "Eşleşen motor örneği yok."
   },
   "manage": {
     "modName": "Mod adı",

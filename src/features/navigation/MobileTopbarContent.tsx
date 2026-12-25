@@ -126,11 +126,11 @@ export function MobileTopbarContent({
       <div className="flex flex-1 items-center justify-end gap-[0.75rem] text-[0.6875rem] uppercase tracking-[0.04em] text-[var(--wb-text-topbar)]">
         <span className="inline-flex items-center">
           <i className="mr-[0.25rem] inline-block h-[0.4375rem] w-[0.4375rem] rounded-full bg-[var(--wb-accent)]" />
-          Network
+          {t("downloads.network")}
         </span>
         <span className="inline-flex items-center">
           <i className="mr-[0.25rem] inline-block h-[0.4375rem] w-[0.4375rem] rounded-full bg-[var(--wb-accent-muted)]" />
-          Storage
+          {t("downloads.storage")}
         </span>
       </div>
     );

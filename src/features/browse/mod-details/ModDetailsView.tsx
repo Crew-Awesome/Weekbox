@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   getGameBananaModProfile,
   type GameBananaModProfile,
@@ -39,6 +40,7 @@ export function ModDetailsView({
   onTabChange,
   onSelectMod,
 }: ModDetailsViewProps) {
+  const { t } = useTranslation();
   const isMobile = useIsMobile();
   const [profile, setProfile] = useState<GameBananaModProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -121,14 +123,14 @@ export function ModDetailsView({
   return (
     <section
       className="flex min-h-0 w-full flex-1 flex-col"
-      aria-label="Mod details"
+      aria-label={t("nav.modDetails")}
     >
       <CustomScrollArea>
         <div className="mx-auto flex w-full max-w-[80rem] flex-col px-[clamp(1rem,2.5vw,1.75rem)] pb-[2rem] pt-[clamp(1rem,2.5vw,1.75rem)]">
           {error ? (
             <div className="py-[3rem] text-center">
               <h1 className="text-[1.5rem] uppercase tracking-[0.04em] text-[var(--wb-text-topbar)]">
-                Could not load mod
+                {t("browse.ui.loadFailed")}
               </h1>
               <p className="mt-[0.75rem] text-[0.875rem] text-[var(--wb-text-muted)]">
                 {error}
@@ -138,7 +140,7 @@ export function ModDetailsView({
                 onClick={() => window.location.reload()}
                 className="mt-[1rem] rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.875rem] py-[0.5rem] text-[0.875rem] text-[var(--wb-text-topbar)] hover:text-[var(--wb-accent)]"
               >
-                Try again
+                {t("common.retry")}
               </button>
             </div>
           ) : !profile ? (
@@ -146,7 +148,7 @@ export function ModDetailsView({
               className="py-[3rem] text-center text-[0.9375rem] text-[var(--wb-text-muted)]"
               role="status"
             >
-              Loading mod details…
+              {t("common.loading")}
             </p>
           ) : (
             <>
@@ -158,88 +160,88 @@ export function ModDetailsView({
 
               <div className="grid grid-cols-1 items-start gap-[1.5rem] lg:grid-cols-[minmax(0,7fr)_minmax(17rem,3fr)]">
                 <div className="min-w-0">
-                    {!isMobile && (
-                      <ModDetailsTabs
-                        activeTab={activeTab}
-                        onTabChange={setActiveTab}
-                      />
-                    )}
+                  {!isMobile && (
+                    <ModDetailsTabs
+                      activeTab={activeTab}
+                      onTabChange={setActiveTab}
+                    />
+                  )}
 
-                    {activeTab === "overview" ? (
-                      <>
-                        <ModMediaGallery
-                          modId={modId}
-                          modName={profile.name}
-                          gallery={gallery}
+                  {activeTab === "overview" ? (
+                    <>
+                      <ModMediaGallery
+                        modId={modId}
+                        modName={profile.name}
+                        gallery={gallery}
+                      />
+                      <div className="mt-[1.5rem]">
+                        <FormattedDescription
+                          html={profile.description}
+                          onSelectMod={onSelectMod}
                         />
-                        <div className="mt-[1.5rem]">
-                          <FormattedDescription
-                            html={profile.description}
-                            onSelectMod={onSelectMod}
-                          />
-                        </div>
-                      </>
-                    ) : profile.credits.length ? (
-                      <div>
-                        {profile.credits.map((group, index) => (
-                          <section
-                            key={`${group.group}-${index}`}
-                            className="mb-[1.5rem] last:mb-0"
-                          >
-                            <h2 className="mb-[0.75rem] text-[0.75rem] uppercase tracking-[0.05em] text-[var(--wb-accent)]">
-                              {group.group}
-                            </h2>
-                            <div className="grid grid-cols-1 gap-[0.75rem] sm:grid-cols-2 lg:grid-cols-3">
-                              {group.members.map((member, memberIndex) => (
-                                <div
-                                  key={`${member.name}-${memberIndex}`}
-                                  className="flex min-w-0 items-start gap-[0.625rem]"
-                                >
-                                  {member.avatarUrl ? (
-                                    <img
-                                      src={member.avatarUrl}
-                                      alt=""
-                                      loading="lazy"
-                                      className="h-[40px] w-[40px] flex-none rounded-[0.25rem] object-cover"
-                                    />
+                      </div>
+                    </>
+                  ) : profile.credits.length ? (
+                    <div>
+                      {profile.credits.map((group, index) => (
+                        <section
+                          key={`${group.group}-${index}`}
+                          className="mb-[1.5rem] last:mb-0"
+                        >
+                          <h2 className="mb-[0.75rem] text-[0.75rem] uppercase tracking-[0.05em] text-[var(--wb-accent)]">
+                            {group.group}
+                          </h2>
+                          <div className="grid grid-cols-1 gap-[0.75rem] sm:grid-cols-2 lg:grid-cols-3">
+                            {group.members.map((member, memberIndex) => (
+                              <div
+                                key={`${member.name}-${memberIndex}`}
+                                className="flex min-w-0 items-start gap-[0.625rem]"
+                              >
+                                {member.avatarUrl ? (
+                                  <img
+                                    src={member.avatarUrl}
+                                    alt=""
+                                    loading="lazy"
+                                    className="h-[40px] w-[40px] flex-none rounded-[0.25rem] object-cover"
+                                  />
+                                ) : (
+                                  <span className="grid h-[40px] w-[40px] flex-none place-items-center rounded-[0.25rem] bg-[var(--wb-bg-control)] text-[0.75rem] text-[var(--wb-text-muted)]">
+                                    {member.name.slice(0, 1).toUpperCase()}
+                                  </span>
+                                )}
+                                <div className="min-w-0 pt-[0.125rem]">
+                                  {member.profileUrl ? (
+                                    <a
+                                      href={member.profileUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="block truncate text-[0.875rem] text-[var(--wb-text-topbar)] underline-offset-2 hover:text-[var(--wb-accent)] hover:underline"
+                                    >
+                                      {member.name}
+                                    </a>
                                   ) : (
-                                    <span className="grid h-[40px] w-[40px] flex-none place-items-center rounded-[0.25rem] bg-[var(--wb-bg-control)] text-[0.75rem] text-[var(--wb-text-muted)]">
-                                      {member.name.slice(0, 1).toUpperCase()}
+                                    <span className="block truncate text-[0.875rem] text-[var(--wb-text-topbar)]">
+                                      {member.name}
                                     </span>
                                   )}
-                                  <div className="min-w-0 pt-[0.125rem]">
-                                    {member.profileUrl ? (
-                                      <a
-                                        href={member.profileUrl}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="block truncate text-[0.875rem] text-[var(--wb-text-topbar)] underline-offset-2 hover:text-[var(--wb-accent)] hover:underline"
-                                      >
-                                        {member.name}
-                                      </a>
-                                    ) : (
-                                      <span className="block truncate text-[0.875rem] text-[var(--wb-text-topbar)]">
-                                        {member.name}
-                                      </span>
-                                    )}
-                                    {member.contribution && (
-                                      <p className="mt-[0.125rem] text-[0.75rem] leading-[1.4] text-[var(--wb-text-muted)]">
-                                        {member.contribution}
-                                      </p>
-                                    )}
-                                  </div>
+                                  {member.contribution && (
+                                    <p className="mt-[0.125rem] text-[0.75rem] leading-[1.4] text-[var(--wb-text-muted)]">
+                                      {member.contribution}
+                                    </p>
+                                  )}
                                 </div>
-                              ))}
-                            </div>
-                          </section>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="py-[1rem] text-[0.875rem] text-[var(--wb-text-muted)]">
-                        No credits were provided.
-                      </p>
-                    )}
-                  </div>
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="py-[1rem] text-[0.875rem] text-[var(--wb-text-muted)]">
+                      {t("browse.ui.noCredits")}
+                    </p>
+                  )}
+                </div>
 
                 <ModDetailsSidebar
                   profile={profile}

@@ -1,4 +1,5 @@
 import type { EngineInstance } from "core/native/engines/engineService";
+import { useTranslation } from "react-i18next";
 import type { LibraryMod } from "core/native/library/libraryService";
 import { buttonClass } from "features/library/engines/engineUi";
 import { ChoiceMenu } from "components/molecules/ChoiceMenu";
@@ -22,6 +23,7 @@ export function DependencyResolutionDialog({
   onCancel: () => void;
   onConfirm: (current: DependencyResolutionState) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div
       className="fixed inset-0 z-[500] grid place-items-center bg-black/65 p-[1rem]"
@@ -35,11 +37,10 @@ export function DependencyResolutionDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="engine-dependency-title" className="text-[1.125rem]">
-          Resolve assigned mods
+          {t("engines.resolveAssignedMods")}
         </h2>
         <p className="mt-[0.375rem] text-[0.8125rem] text-[var(--wb-text-muted)]">
-          Choose another compatible engine for each mod, or leave it unassigned.
-          The mod files stay in your library.
+          {t("engines.resolveDescription")}
         </p>
         <div className="mt-[0.75rem] flex max-h-[45vh] flex-col gap-[0.375rem] overflow-y-auto">
           {state.mods.map((item) => (
@@ -50,20 +51,21 @@ export function DependencyResolutionDialog({
               <span className="min-w-0 truncate">{item.name}</span>
               <ChoiceMenu
                 value={state.choices[item.id] ?? ""}
-                ariaLabel={`Engine for ${item.name}`}
+                ariaLabel={t("engines.familyLabel")}
                 onChange={(value) => onChangeChoice(item.id, value)}
                 className="max-w-[14rem]"
                 options={[
-                  { value: "", label: "Leave unassigned" },
+                  { value: "", label: t("engines.leaveUnassigned") },
                   ...instances
-                  .filter(
-                    (candidate) =>
-                      candidate.id !== state.engine.id &&
-                      candidate.familyId === item.engineFamilyId,
-                  )
-                  .map((candidate) => (
-                    { value: candidate.id, label: candidate.name }
-                  )),
+                    .filter(
+                      (candidate) =>
+                        candidate.id !== state.engine.id &&
+                        candidate.familyId === item.engineFamilyId,
+                    )
+                    .map((candidate) => ({
+                      value: candidate.id,
+                      label: candidate.name,
+                    })),
                 ]}
               />
             </label>
@@ -75,14 +77,14 @@ export function DependencyResolutionDialog({
             className={buttonClass(true)}
             onClick={onCancel}
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             type="button"
             className={buttonClass()}
             onClick={() => onConfirm(state)}
           >
-            Resolve and uninstall
+            {t("engines.resolveAndUninstall")}
           </button>
         </div>
       </section>
@@ -101,6 +103,7 @@ export function RenameEngineDialog({
   onCancel: () => void;
   onSave: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div
       className="fixed inset-0 z-[500] grid place-items-center bg-black/65 p-[1rem]"
@@ -117,10 +120,10 @@ export function RenameEngineDialog({
           id="engine-rename-title"
           className="font-[var(--wb-font-primary)] text-[1rem] uppercase"
         >
-          Rename engine
+          {t("engines.renameInstance")}
         </h2>
         <label className="mt-[0.75rem] flex flex-col gap-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]">
-          Instance name
+          {t("engines.instanceName")}
           <input
             autoFocus
             value={value}
@@ -134,7 +137,7 @@ export function RenameEngineDialog({
             className={buttonClass(true)}
             onClick={onCancel}
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             type="button"
@@ -142,7 +145,7 @@ export function RenameEngineDialog({
             className={`${buttonClass()} disabled:opacity-50`}
             onClick={onSave}
           >
-            Save
+            {t("common.save")}
           </button>
         </div>
       </section>
@@ -159,6 +162,7 @@ export function UninstallEngineDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div
       className="fixed inset-0 z-[500] grid place-items-center bg-black/65 p-[1rem]"
@@ -175,14 +179,15 @@ export function UninstallEngineDialog({
           id="engine-uninstall-title"
           className="font-[var(--wb-font-primary)] text-[1rem] uppercase"
         >
-          Uninstall engine?
+          {t("engines.uninstallQuestion")}
         </h2>
         <p className="mt-[0.5rem] text-[0.8125rem] text-[var(--wb-text-muted)]">
-          {instance.name} will be permanently removed from WeekBox
-          {instance.ownership === "managed"
-            ? ", and its files will be deleted"
-            : ". Its files will remain in their current location"}
-          .
+          {t(
+            instance.ownership === "managed"
+              ? "engines.uninstallManaged"
+              : "engines.uninstallExternal",
+            { name: instance.name },
+          )}
         </p>
         <div className="mt-[0.875rem] flex justify-end gap-[0.5rem]">
           <button
@@ -190,14 +195,14 @@ export function UninstallEngineDialog({
             className={buttonClass(true)}
             onClick={onCancel}
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             type="button"
             className="rounded-[0.375rem] bg-[var(--wb-danger)] px-[0.75rem] py-[0.5rem] text-[0.8125rem] text-[var(--wb-bg-app)]"
             onClick={onConfirm}
           >
-            Uninstall
+            {t("engines.remove")}
           </button>
         </div>
       </section>

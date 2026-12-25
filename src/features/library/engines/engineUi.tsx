@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { EngineFamily } from "core/native/engines/engineService";
 import { engineIcon } from "features/library/engines/engineIcons";
 import { formatLocalizedDate, formatLocalizedNumber } from "core/i18n";
@@ -40,7 +41,7 @@ export function EngineIcon({
     <img
       src={src}
       alt=""
-      aria-label={`${name} icon`}
+      aria-label={name}
       className={`${size} flex-none object-contain`}
     />
   );
@@ -144,6 +145,7 @@ export function EngineFamilyPicker({
   value: EngineFamily;
   onChange: (family: EngineFamily) => void;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const containerRef = useDropdownDismiss(open, () => setOpen(false));
   return (
@@ -151,7 +153,7 @@ export function EngineFamilyPicker({
       ref={containerRef}
       className="relative flex flex-col gap-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]"
     >
-      <span>Engine family</span>
+      <span>{t("engines.familyLabel")}</span>
       <button
         type="button"
         aria-haspopup="listbox"
@@ -176,7 +178,7 @@ export function EngineFamilyPicker({
       {open && (
         <div
           role="listbox"
-          aria-label="Engine family"
+          aria-label={t("engines.familyLabel")}
           className="wb-mobile-hide-y-scrollbar absolute top-full left-0 right-0 z-40 mt-0 flex max-h-[14rem] flex-col overflow-y-auto rounded-t-none rounded-b-[0.375rem] bg-[var(--wb-bg-surface-hover)] p-[0.25rem]"
         >
           {families.map((family) => (

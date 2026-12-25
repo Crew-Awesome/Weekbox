@@ -1,6 +1,8 @@
 import { playUiSound } from "core/audio/uiSound";
+import { useTranslation } from "react-i18next";
 
 export function ImportModCard({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation();
   return (
     <button
       type="button"
@@ -18,13 +20,14 @@ export function ImportModCard({ onClick }: { onClick: () => void }) {
         <path d="M12 5v14M5 12h14" />
       </svg>
       <span className="text-[0.9375rem] uppercase tracking-[0.04em]">
-        Import Mod
+        {t("library.importChoice.title")}
       </span>
     </button>
   );
 }
 
 export function NewCollectionCard({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation();
   return (
     <div className="group relative pt-[1rem]">
       <div
@@ -44,7 +47,7 @@ export function NewCollectionCard({ onClick }: { onClick: () => void }) {
           <path d="M12 5v14M5 12h14" />
         </svg>
         <span className="text-[0.9375rem] uppercase tracking-[0.04em]">
-          New Collection
+          {t("library.ui.newCollection")}
         </span>
       </button>
     </div>

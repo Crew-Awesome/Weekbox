@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 export type NewsSource = "blog" | "twitter";
 
 export function NewsSourceTabs({
@@ -7,8 +9,13 @@ export function NewsSourceTabs({
   source: NewsSource;
   onChange: (source: NewsSource) => void;
 }) {
+  const { t } = useTranslation();
   return (
-    <div role="tablist" aria-label="News sources" className="flex items-center">
+    <div
+      role="tablist"
+      aria-label={t("nav.newsSources")}
+      className="flex items-center"
+    >
       <button
         id="news-source-funkin-blog"
         type="button"

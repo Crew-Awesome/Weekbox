@@ -49,7 +49,7 @@ export function DiscoveryView({
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const categoryId = selectedFilter ? Number(selectedFilter) : null;
-  const browseFilterOptions = buildBrowseFilterOptions(sort, isMobile);
+  const browseFilterOptions = buildBrowseFilterOptions(sort, isMobile, t);
   const { items, loading, loadingMore, error, hasMore, loadMore } =
     useGameBananaMods(sort, categoryId, query);
 

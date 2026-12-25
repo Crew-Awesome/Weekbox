@@ -1,5 +1,6 @@
 import type { CarouselCardItem } from "core/types/carousel";
 import { InfiniteCardRow } from "components/molecules/InfiniteCardRow";
+import { useTranslation } from "react-i18next";
 
 interface CardSectionRowProps {
   title: string;
@@ -16,6 +17,7 @@ export function CardSectionRow({
   onSelect,
   onViewAll,
 }: CardSectionRowProps) {
+  const { t } = useTranslation();
   return (
     <section className="flex flex-col gap-[0.75rem] w-full" aria-label={title}>
       <div className="flex w-full items-center justify-between gap-[0.75rem]">
@@ -39,7 +41,7 @@ export function CardSectionRow({
             className="flex-none border-0 bg-transparent px-[0.5rem] py-[0.375rem] text-[0.8125rem] text-[var(--wb-text-muted)] transition-colors hover:text-[var(--wb-accent)]"
             onClick={onViewAll}
           >
-            Show all
+            {t("common.showAll")}
           </button>
         )}
       </div>

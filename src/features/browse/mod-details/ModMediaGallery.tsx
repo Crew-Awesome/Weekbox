@@ -190,7 +190,7 @@ export function ModMediaGallery({
       >
         {!selectedMedia ? (
           <div className="grid h-full w-full place-items-center rounded-[0.5rem] bg-[var(--wb-bg-surface)] text-[0.875rem] text-[var(--wb-text-muted)]">
-            No preview media available
+            {t("browse.ui.noPreview")}
           </div>
         ) : (
           <div
@@ -203,7 +203,7 @@ export function ModMediaGallery({
           >
             {selectedMedia.kind === "video" && youtubeId ? (
               <iframe
-                title={`${modName} video`}
+                title={t("news.playVideo")}
                 src={`https://www.youtube-nocookie.com/embed/${youtubeId}`}
                 referrerPolicy="strict-origin-when-cross-origin"
                 className="h-full w-full border-0"
@@ -317,10 +317,12 @@ export function ModMediaGallery({
                           setVideoRefreshVersion((version) => version + 1);
                         })
                         .catch(() => {
-                          if (selectedKeyRef.current === key) setVideoErrorKey(key);
+                          if (selectedKeyRef.current === key)
+                            setVideoErrorKey(key);
                         })
                         .finally(() => {
-                          if (selectedKeyRef.current === key) setRetryingVideo(false);
+                          if (selectedKeyRef.current === key)
+                            setRetryingVideo(false);
                         });
                     }}
                     className="absolute inset-0 m-auto h-fit rounded-[0.375rem] bg-black/75 px-[1rem] py-[0.625rem] text-white"
@@ -331,7 +333,7 @@ export function ModMediaGallery({
               </div>
             ) : selectedMedia.kind === "video" && embedUrl ? (
               <iframe
-                title={`${modName} video`}
+                title={t("news.playVideo")}
                 src={embedUrl}
                 className="h-full w-full border-0"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -341,7 +343,7 @@ export function ModMediaGallery({
             ) : selectedMedia.kind === "image" ? (
               <img
                 src={selectedMedia.url}
-                alt={`${modName} screenshot`}
+                alt={modName}
                 style={{
                   aspectRatio:
                     preserveAspectRatio &&
@@ -358,7 +360,7 @@ export function ModMediaGallery({
               />
             ) : (
               <div className="grid h-full place-items-center text-[0.875rem] text-[var(--wb-text-muted)]">
-                No preview media available
+                {t("browse.ui.noPreview")}
               </div>
             )}
           </div>
@@ -375,7 +377,7 @@ export function ModMediaGallery({
             ref={galleryStripRef}
             className="wb-gallery-strip flex flex-1 min-w-0 gap-[0.625rem] overflow-x-hidden overflow-y-hidden scroll-smooth"
             role="group"
-            aria-label="Mod media gallery"
+            aria-label={t("nav.modMediaGallery")}
           >
             {gallery.map((item, index) => {
               const key = `${item.kind}:${item.url}`;
@@ -389,7 +391,12 @@ export function ModMediaGallery({
                   }}
                   data-cursor="pointer"
                   type="button"
-                  aria-label={`${item.kind === "video" ? "Play video" : "View screenshot"} ${index + 1}`}
+                  aria-label={t(
+                    item.kind === "video"
+                      ? "news.playVideoNumbered"
+                      : "browse.viewScreenshotNumbered",
+                    { number: index + 1 },
+                  )}
                   aria-pressed={selected}
                   onClick={() => selectGalleryIndex(index)}
                   className="group/thumb relative flex h-[4.5rem] w-[7rem] flex-none flex-col items-center border-0 bg-transparent p-0"

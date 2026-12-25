@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { useTranslation } from "react-i18next";
 import type { DownloadItem } from "core/native/downloads/downloadService";
 import {
   formatBytes,
@@ -18,7 +19,7 @@ function Artwork({
   return (
     <img
       src={src}
-      alt={`${name} artwork`}
+      alt={name}
       loading="lazy"
       decoding="async"
       className={`${size} flex-none rounded-[0.375rem] object-cover`}
@@ -55,6 +56,7 @@ export function ActiveDownload({
   onResume: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation();
   const busy = item.status === "installing";
   const actions = (
     <div className="flex flex-none items-center gap-[0.25rem]">
@@ -63,9 +65,15 @@ export function ActiveDownload({
           type="button"
           onClick={item.status === "paused" ? onResume : onPause}
           aria-label={
-            item.status === "paused" ? "Resume download" : "Pause download"
+            item.status === "paused"
+              ? t("downloads.resume")
+              : t("downloads.pause")
           }
-          title={item.status === "paused" ? "Resume" : "Pause"}
+          title={
+            item.status === "paused"
+              ? t("downloads.resume")
+              : t("downloads.pause")
+          }
           className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] bg-[var(--wb-bg-control)] text-[var(--wb-text-dropdown)] transition-colors hover:bg-[var(--wb-bg-control-hover)] hover:text-[var(--wb-accent)]"
         >
           {item.status === "paused" ? (
@@ -90,8 +98,8 @@ export function ActiveDownload({
       <button
         type="button"
         onClick={onCancel}
-        aria-label="Cancel download"
-        title="Cancel"
+        aria-label={t("downloads.cancel")}
+        title={t("common.cancel")}
         className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] bg-[var(--wb-bg-control)] text-[var(--wb-text-dropdown)] transition-colors hover:bg-[var(--wb-bg-control-hover)] hover:text-[var(--wb-danger)]"
       >
         <svg
@@ -112,14 +120,17 @@ export function ActiveDownload({
         {item.totalBytes
           ? ` of ${formatBytes(item.totalBytes)}`
           : " transferred"}{" "}
-        | {busy ? "Preparing files" : formatRemaining(item.remainingSeconds)}
+        |{" "}
+        {busy
+          ? t("downloads.preparingFiles")
+          : formatRemaining(item.remainingSeconds)}
       </p>
     </div>
   );
   return (
     <section
       className="wb-download-active-surface relative flex min-h-[4.75rem] flex-wrap items-center gap-[0.75rem] px-[clamp(0.75rem,1.5vw,1.125rem)] py-[0.625rem] sm:flex-nowrap"
-      aria-label="Active download"
+      aria-label={t("nav.activeDownload")}
     >
       <div className="flex min-w-0 flex-1 items-center gap-[0.75rem]">
         <Artwork
@@ -133,10 +144,10 @@ export function ActiveDownload({
           </h2>
           <p className="mt-[0.125rem] truncate text-[0.6875rem] uppercase tracking-[0.04em] text-[var(--wb-text-muted)]">
             {busy
-              ? "Installing"
+              ? t("downloads.installing")
               : item.status === "paused"
-                ? "Paused"
-                : "Downloading"}
+                ? t("downloads.paused")
+                : t("downloads.downloading")}
           </p>
         </div>
       </div>
@@ -172,6 +183,7 @@ export const QueueRow = memo(function QueueRow({
   onPrioritize: (id: string) => void;
   onRemove: (id: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center gap-[0.75rem] rounded-[0.375rem] px-[0.5rem] py-[0.5rem] transition-colors hover:bg-[var(--wb-bg-stage)]">
       <Artwork
@@ -184,13 +196,13 @@ export const QueueRow = memo(function QueueRow({
           {item.name}
         </p>
         <p className="mt-[0.125rem] text-[0.6875rem] uppercase tracking-[0.04em] text-[var(--wb-text-muted)]">
-          {item.kind} · Up next
+          {item.kind} · {t("downloads.upNext")}
         </p>
       </div>
       <div className="flex flex-none items-center gap-[0.1875rem]">
         <button
           type="button"
-          aria-label={`Move ${item.name} up`}
+          aria-label={t("downloads.moveUp", { name: item.name })}
           disabled={index === 0}
           onClick={() => onMove(item.id, -1)}
           className="grid h-[1.75rem] w-[1.75rem] place-items-center rounded-[0.25rem] bg-transparent text-[var(--wb-text-muted)] transition-colors enabled:hover:bg-[var(--wb-bg-control)] enabled:hover:text-[var(--wb-text-topbar)] disabled:opacity-30"
@@ -205,7 +217,7 @@ export const QueueRow = memo(function QueueRow({
         </button>
         <button
           type="button"
-          aria-label={`Move ${item.name} down`}
+          aria-label={t("downloads.moveDown", { name: item.name })}
           disabled={index === count - 1}
           onClick={() => onMove(item.id, 1)}
           className="grid h-[1.75rem] w-[1.75rem] place-items-center rounded-[0.25rem] bg-transparent text-[var(--wb-text-muted)] transition-colors enabled:hover:bg-[var(--wb-bg-control)] enabled:hover:text-[var(--wb-text-topbar)] disabled:opacity-30"
@@ -220,9 +232,9 @@ export const QueueRow = memo(function QueueRow({
         </button>
         <button
           type="button"
-          aria-label={`Prioritize ${item.name}`}
+          aria-label={t("downloads.prioritize", { name: item.name })}
           onClick={() => onPrioritize(item.id)}
-          title="Move to the front"
+          title={t("downloads.moveToFront")}
           className="grid h-[1.75rem] w-[1.75rem] place-items-center rounded-[0.25rem] bg-transparent text-[var(--wb-text-muted)] transition-colors hover:bg-[var(--wb-bg-control)] hover:text-[var(--wb-accent)]"
         >
           <svg
@@ -235,7 +247,7 @@ export const QueueRow = memo(function QueueRow({
         </button>
         <button
           type="button"
-          aria-label={`Remove ${item.name} from queue`}
+          aria-label={t("downloads.removeFromQueue", { name: item.name })}
           onClick={() => onRemove(item.id)}
           className="grid h-[1.75rem] w-[1.75rem] place-items-center rounded-[0.25rem] bg-transparent text-[var(--wb-text-muted)] transition-colors hover:bg-[var(--wb-bg-control)] hover:text-[var(--wb-danger)]"
         >
@@ -261,6 +273,7 @@ export const HistoryRow = memo(function HistoryRow({
   onRemove: (id: string) => void;
   onRetry: (id: string, isFailed: boolean) => void;
 }) {
+  const { t } = useTranslation();
   const completed = item.status === "completed";
   return (
     <div className="flex items-center gap-[0.75rem] rounded-[0.375rem] px-[0.5rem] py-[0.5rem] transition-colors hover:bg-[var(--wb-bg-stage)]">
@@ -278,12 +291,12 @@ export const HistoryRow = memo(function HistoryRow({
         >
           {completed
             ? `${item.kind} · ${formatBytes(item.transferredBytes)}`
-            : item.error || "Cancelled"}
+            : item.error || t("downloads.cancelled")}
         </p>
       </div>
       {completed && (
         <span className="flex-none text-[0.6875rem] uppercase tracking-[0.04em] text-[var(--wb-accent-muted)]">
-          Complete
+          {t("downloads.complete")}
         </span>
       )}
       {item.status === "failed" && (
@@ -292,12 +305,12 @@ export const HistoryRow = memo(function HistoryRow({
           onClick={() => onRetry(item.id, true)}
           className="rounded-[0.3rem] px-[0.5rem] py-[0.35rem] text-[0.75rem] text-[var(--wb-accent)] hover:bg-[var(--wb-bg-control)]"
         >
-          Retry
+          {t("downloads.retry")}
         </button>
       )}
       <button
         type="button"
-        aria-label={`Remove ${item.name} from history`}
+        aria-label={t("downloads.removeFromHistory", { name: item.name })}
         onClick={() => onRemove(item.id)}
         className="grid h-[1.75rem] w-[1.75rem] flex-none place-items-center rounded-[0.25rem] bg-transparent text-[var(--wb-text-muted)] transition-colors hover:bg-[var(--wb-bg-control)] hover:text-[var(--wb-text-topbar)]"
       >

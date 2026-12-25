@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 export type ModDetailsTab = "overview" | "credits";
 
 const MOD_DETAILS_TABS: readonly ModDetailsTab[] = ["overview", "credits"];
@@ -13,6 +15,7 @@ export function ModDetailsTabs({
   onTabChange,
   compact = false,
 }: ModDetailsTabsProps) {
+  const { t } = useTranslation();
   return (
     <div
       className={
@@ -21,7 +24,7 @@ export function ModDetailsTabs({
           : "mb-[0.875rem] flex h-[2.75rem] items-stretch gap-[1.25rem]"
       }
       role="tablist"
-      aria-label="Mod details sections"
+      aria-label={t("nav.modDetailSections")}
     >
       {MOD_DETAILS_TABS.map((tab) => {
         const selected = activeTab === tab;
@@ -42,7 +45,7 @@ export function ModDetailsTabs({
                 : "border-transparent text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
             }`}
           >
-            {tab}
+            {t(`browse.ui.${tab}`)}
           </button>
         );
       })}

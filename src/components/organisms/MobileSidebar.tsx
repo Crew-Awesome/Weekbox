@@ -135,10 +135,14 @@ export function MobileSidebar({
                 setExpandedGroup((prev) => (prev === id ? null : id))
               }
               onSelectPage={(pageId) => {
-                if (pageId === "DISCOVER") {
-                  onNavigate("HOME");
-                  onClose();
-                }
+                onNavigate(
+                  pageId === "LIBRARY"
+                    ? "MODS"
+                    : pageId === "COMMUNITY"
+                      ? "NEWS"
+                      : "HOME",
+                );
+                if (pageId === "DISCOVER") onClose();
               }}
               onSelectSubItem={(subItemId) => {
                 onNavigate(subItemId);

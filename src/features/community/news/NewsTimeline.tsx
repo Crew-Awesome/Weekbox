@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { formatLocalizedDate } from "core/i18n";
 import { RefreshCw } from "lucide-react";
 import {
@@ -32,6 +33,7 @@ function groupArticlesByYear(
 }
 
 function TimelineDate({ article }: { article: BlogArticleSummary }) {
+  const { t } = useTranslation();
   const date = new Date(article.publishedAt);
   return (
     <time
@@ -50,7 +52,7 @@ function TimelineDate({ article }: { article: BlogArticleSummary }) {
       </span>
       <span className="mt-[0.25rem] text-[0.6875rem] font-medium uppercase tracking-[0.04em] text-[var(--wb-text-muted)]">
         {Number.isNaN(date.getTime())
-          ? "Date unavailable"
+          ? t("news.dateUnavailable")
           : formatLocalizedDate(date, {
               month: "short",
               timeZone: "UTC",
@@ -71,6 +73,7 @@ function TimelineArticle({
   allowThumbnail: boolean;
   onSelect: (article: BlogArticleSummary) => void;
 }) {
+  const { t } = useTranslation();
   const [thumbnailUrls, setThumbnailUrls] = useState<string[]>(() => {
     if (!allowThumbnail) return [];
     const cached = readCachedBlogThumbnail(article.id);
@@ -101,7 +104,9 @@ function TimelineArticle({
     <button
       type="button"
       data-cursor="pointer"
-      aria-label={`Open ${displayTitle(article.title)}`}
+      aria-label={t("news.openArticleNamed", {
+        title: displayTitle(article.title),
+      })}
       onClick={() => onSelect(article)}
       className={`group w-full min-w-0 border-0 text-left text-[var(--wb-text-primary)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wb-accent)] ${
         featured
@@ -137,7 +142,7 @@ function TimelineArticle({
         </span>
         {article.readingMinutes !== null && (
           <span className="font-[var(--wb-font-secondary)] text-[0.6875rem] text-[var(--wb-text-muted)]">
-            {article.readingMinutes} min read
+            {article.readingMinutes} {t("news.minRead")}
           </span>
         )}
         {article.summary && (
@@ -169,21 +174,22 @@ export function NewsTimeline({
   onRefresh: () => void;
   onSelect: (article: BlogArticleSummary) => void;
 }) {
+  const { t } = useTranslation();
   const yearGroups = groupArticlesByYear(articles);
   const latestId = articles[0]?.id;
   const thumbnailArticleIds = new Set(articles.slice(0, 5).map(({ id }) => id));
   return (
     <section
       className="flex min-h-0 w-full flex-1 flex-col overflow-x-hidden overflow-y-auto p-[clamp(1rem,2.5vw,1.75rem)]"
-      aria-label="News"
+      aria-label={t("news.title")}
     >
       <div className="mx-auto flex w-full max-w-[72rem] flex-col gap-[1rem]">
         <div className="flex flex-wrap items-center justify-between gap-[0.5rem]">
           <button
             type="button"
             data-cursor="pointer"
-            aria-label="Refresh Funkin' Blog"
-            title="Refresh blog posts"
+            aria-label={t("news.refresh")}
+            title={t("news.refresh")}
             onClick={onRefresh}
             disabled={refreshing}
             className="grid h-[2rem] w-[2rem] place-items-center rounded-[0.375rem] border-0 bg-transparent text-[var(--wb-text-muted)] transition-colors hover:bg-[var(--wb-bg-control)] hover:text-[var(--wb-text-topbar)] disabled:opacity-50 cursor-pointer"
@@ -197,7 +203,7 @@ export function NewsTimeline({
             role="status"
             className="rounded-[0.375rem] bg-[var(--wb-bg-surface)] px-[0.875rem] py-[0.625rem] text-[0.8125rem] text-[var(--wb-text-muted)]"
           >
-            Showing saved posts when available. {error}
+            {t("news.savedPostsAvailable")} {error}
           </p>
         )}
 
@@ -243,12 +249,12 @@ export function NewsTimeline({
 
         {listLoading && articles.length === 0 && (
           <p className="py-[1rem] text-[0.875rem] text-[var(--wb-text-muted)]">
-            Loading official blog posts...
+            {t("news.loadingOfficialBlog")}
           </p>
         )}
         {!listLoading && articles.length === 0 && !error && (
           <p className="py-[1rem] text-[0.875rem] text-[var(--wb-text-muted)]">
-            No blog posts are available right now.
+            {t("news.noBlogPosts")}
           </p>
         )}
       </div>

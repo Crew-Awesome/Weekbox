@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
 import { enqueueDownload } from "core/native/downloads/downloadService";
 import {
@@ -23,6 +24,7 @@ export function ImportEngineDialog({
   onClose,
   onImported,
 }: ImportEngineDialogProps) {
+  const { t } = useTranslation();
   const [path, setPath] = useState("");
   const [inspection, setInspection] = useState<{
     path: string;
@@ -174,7 +176,7 @@ export function ImportEngineDialog({
             id="import-engine-title"
             className="font-[var(--wb-font-primary)] text-[1.125rem] uppercase"
           >
-            Import engine
+            {t("engines.importTitle")}
           </h2>
         </header>
         <div className="grid grid-cols-2 gap-[0.625rem]">
@@ -183,14 +185,14 @@ export function ImportEngineDialog({
             onClick={() => void selectFolder()}
             className="flex min-h-[5.5rem] flex-col items-center justify-center gap-[0.5rem] rounded-[0.5rem] bg-[var(--wb-bg-surface)] p-[0.75rem] text-[0.8125rem] text-[var(--wb-text-primary)] transition-colors hover:bg-[var(--wb-bg-surface-hover)] hover:text-[var(--wb-accent)]"
           >
-            Choose engine folder
+            {t("engines.chooseEngineFolder")}
           </button>
           <button
             type="button"
             onClick={() => void selectArchive()}
             className="flex min-h-[5.5rem] flex-col items-center justify-center gap-[0.5rem] rounded-[0.5rem] bg-[var(--wb-bg-surface)] p-[0.75rem] text-[0.8125rem] text-[var(--wb-text-primary)] transition-colors hover:bg-[var(--wb-bg-surface-hover)] hover:text-[var(--wb-accent)]"
           >
-            Choose engine archive
+            {t("engines.chooseEngineArchive")}
           </button>
         </div>
         {path && (
@@ -204,7 +206,7 @@ export function ImportEngineDialog({
               onChange={setFamily}
             />
             <label className="flex flex-col gap-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]">
-              Instance name
+              {t("engines.instanceName")}
               <input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
@@ -212,7 +214,7 @@ export function ImportEngineDialog({
               />
             </label>
             <label className="flex flex-col gap-[0.25rem] text-[0.75rem] text-[var(--wb-text-muted)]">
-              Version name
+              {t("engines.versionName")}
               <input
                 value={version}
                 onChange={(event) => setVersion(event.target.value)}
@@ -232,12 +234,12 @@ export function ImportEngineDialog({
             )}
             {inspection && inspection.executables.length === 1 && (
               <p className="text-[0.75rem] text-[var(--wb-text-muted)]">
-                Executable: {inspection.executables[0]}
+                {t("engines.executableLabel")} {inspection.executables[0]}
               </p>
             )}
             {archive && (
               <p className="text-[0.75rem] text-[var(--wb-text-muted)]">
-                WeekBox will detect the executable after extraction.
+                {t("engines.detectExecutable")}
               </p>
             )}
           </>
@@ -249,7 +251,7 @@ export function ImportEngineDialog({
         )}
         <footer className="mt-[0.25rem] flex justify-end gap-[0.5rem]">
           <button type="button" onClick={onClose} className={buttonClass(true)}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             type="button"
@@ -259,7 +261,7 @@ export function ImportEngineDialog({
             onClick={() => void submit()}
             className={`${buttonClass()} disabled:opacity-50`}
           >
-            {working ? "Copying…" : "Import engine"}
+            {working ? t("engines.copying") : t("engines.importTitle")}
           </button>
         </footer>
       </section>

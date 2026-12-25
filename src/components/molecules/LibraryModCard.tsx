@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useAnchoredMenu } from "components/molecules/useAnchoredMenu";
 import type { CarouselCardItem } from "core/types/carousel";
 import { MediaCard } from "components/atoms/MediaCard";
@@ -36,6 +37,7 @@ export function LibraryModCard({
   onOpenFolder,
   onLocate,
 }: LibraryModCardProps) {
+  const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [keyboardFocused, setKeyboardFocused] = useState(false);
@@ -118,17 +120,22 @@ export function LibraryModCard({
           item={item}
           layout="grid"
           fill
-          ariaLabel={`${item.running ? "Stop" : "Play"} ${item.title}`}
+          ariaLabel={t(
+            item.running
+              ? "library.actions.stopNamed"
+              : "library.actions.playNamed",
+            { name: item.title },
+          )}
           ariaPressed={item.running ?? false}
           disabled={!item.running && item.missing}
           onSelect={() => onLaunch?.()}
         />
         {requiresWine && (
           <span
-            title="Runs through Wine compatibility."
+            title={t("library.actions.runsThroughWine")}
             className="pointer-events-none absolute left-[0.625rem] top-[0.625rem] z-20 rounded-[0.25rem] bg-black/70 px-[0.375rem] py-[0.125rem] text-[0.625rem] font-semibold uppercase tracking-wide text-white"
           >
-            Wine
+            {t("library.actions.wine")}
           </span>
         )}
         <div
@@ -161,7 +168,9 @@ export function LibraryModCard({
           <button
             ref={menuAnchorRef}
             type="button"
-            aria-label={`More options for ${item.title}`}
+            aria-label={t("library.actions.moreOptionsFor", {
+              name: item.title,
+            })}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             data-open={menuOpen || undefined}
@@ -187,7 +196,7 @@ export function LibraryModCard({
       {menuOpen && (
         <div
           role="menu"
-          aria-label={`${item.title} options`}
+          aria-label={t("library.actions.optionsFor", { name: item.title })}
           ref={menuRef}
           style={menuStyle}
           className="z-20 flex w-[12rem] flex-col gap-[0.125rem] overflow-y-auto rounded-[0.5rem] bg-[var(--wb-bg-titlebar)] py-[0.375rem]"
@@ -201,7 +210,9 @@ export function LibraryModCard({
               closeMenu();
             }}
           >
-            {favorite ? "Remove from favorites" : "Add to favorites"}
+            {favorite
+              ? t("library.actions.removeFavorite")
+              : t("library.actions.addFavorite")}
           </button>
           <div
             className="relative"
@@ -221,7 +232,7 @@ export function LibraryModCard({
               }`}
               onClick={() => setCollectionsOpen((open) => !open)}
             >
-              <span>Add to collection</span>
+              <span>{t("library.actions.addToCollection")}</span>
               <svg
                 viewBox="0 0 16 16"
                 className="h-4 w-4 fill-none stroke-current"
@@ -233,7 +244,7 @@ export function LibraryModCard({
             {collectionsOpen && (
               <div
                 role="menu"
-                aria-label="Collections"
+                aria-label={t("library.actions.collections")}
                 ref={submenuRef}
                 style={submenuStyle}
                 className="z-30 flex w-[11.5rem] flex-col gap-[0.125rem] overflow-y-auto rounded-l-[0.5rem] rounded-br-[0.5rem] rounded-tr-none bg-[var(--wb-bg-titlebar)] py-[0.375rem]"
@@ -270,7 +281,7 @@ export function LibraryModCard({
                     onAddCollection();
                   }}
                 >
-                  <span>Add collection +</span>
+                  <span>{t("library.actions.addCollection")}</span>
                 </button>
               </div>
             )}
@@ -284,7 +295,7 @@ export function LibraryModCard({
               closeMenu();
             }}
           >
-            Open folder
+            {t("library.actions.openFolder")}
           </button>
           {item.missing && (
             <button
@@ -296,7 +307,7 @@ export function LibraryModCard({
                 closeMenu();
               }}
             >
-              Locate installation
+              {t("library.actions.locateInstallation")}
             </button>
           )}
           <button
@@ -308,7 +319,7 @@ export function LibraryModCard({
               closeMenu();
             }}
           >
-            Manage
+            {t("library.actions.manage")}
           </button>
           <button
             type="button"
@@ -319,7 +330,7 @@ export function LibraryModCard({
               closeMenu();
             }}
           >
-            Uninstall
+            {t("library.actions.uninstall")}
           </button>
           <button
             type="button"
@@ -330,7 +341,7 @@ export function LibraryModCard({
               closeMenu();
             }}
           >
-            See page details
+            {t("library.actions.seeDetails")}
           </button>
           <button
             type="button"
@@ -341,7 +352,9 @@ export function LibraryModCard({
               closeMenu();
             }}
           >
-            {item.running ? "Stop" : "Launch"}
+            {item.running
+              ? t("library.actions.stop")
+              : t("library.actions.launch")}
           </button>
         </div>
       )}

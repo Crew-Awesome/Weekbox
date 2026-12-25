@@ -71,7 +71,7 @@ function FilterMenuOptionRow({
               className="h-[1rem] w-[1rem] flex-none object-contain"
             />
           )}
-          <span className="whitespace-nowrap uppercase max-sm:whitespace-normal">
+          <span className="whitespace-nowrap max-sm:whitespace-normal">
             {option.label}
           </span>
         </span>

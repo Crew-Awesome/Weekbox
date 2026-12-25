@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { playUiSound } from "core/audio/uiSound";
 import type { GameBananaModProfile } from "core/native/gamebanana/modProfile";
 import type { LibraryMod } from "core/native/library/libraryService";
@@ -47,6 +48,7 @@ export function ModDetailsSidebar({
   onOpenFilePicker,
   onPlayMod,
 }: ModDetailsSidebarProps) {
+  const { t } = useTranslation();
   const isMobile = useIsMobile();
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
@@ -103,7 +105,7 @@ export function ModDetailsSidebar({
         <div className="mb-[0.875rem] aspect-video overflow-hidden rounded-[0.5rem] bg-[var(--wb-bg-surface)]">
           <img
             src={profile.cover}
-            alt={`${profile.name} cover artwork`}
+            alt={profile.name}
             className="h-full w-full object-cover"
           />
         </div>
@@ -123,7 +125,7 @@ export function ModDetailsSidebar({
             >
               <path d="M5.5 3.75 16 10 5.5 16.25V3.75Z" />
             </svg>
-            Play Mod
+            {t("browse.ui.playMod")}
           </button>
         ) : (
           <button
@@ -143,13 +145,15 @@ export function ModDetailsSidebar({
             >
               <path d="M10 2.75v9m0 0 3.25-3.25M10 11.75 6.75 8.5M3.5 12.75v3.5h13v-3.5" />
             </svg>
-            Get Mod
+            {t("browse.ui.getMod")}
           </button>
         )}
         <button
           type="button"
           onClick={() => void handleCopyShareLink()}
-          aria-label={copied ? "Link copied" : "Copy share link"}
+          aria-label={
+            copied ? t("browse.linkCopied") : t("browse.copyShareLink")
+          }
           className={`grid h-[2.875rem] w-[2.875rem] flex-none place-items-center rounded-[0.375rem] border-0 bg-[var(--wb-bg-control)] transition-colors cursor-pointer ${
             copied
               ? "text-[var(--wb-accent)]"
@@ -181,7 +185,7 @@ export function ModDetailsSidebar({
 
       {mobileExecutableBlocked && (
         <p className="mt-[0.5rem] text-center text-[0.75rem] text-[var(--wb-text-muted)]">
-          Executable mods are not available on mobile.
+          {t("browse.ui.executableUnavailableMobile")}
         </p>
       )}
 
@@ -215,7 +219,7 @@ export function ModDetailsSidebar({
 
       {!!profile.aiUsage?.length && (
         <section
-          aria-label="AI usage disclosure"
+          aria-label={t("nav.aiDisclosure")}
           className="mt-[0.75rem] rounded-[0.375rem] bg-amber-400/[0.08] p-[0.625rem]"
         >
           <h2 className="flex items-center gap-[0.375rem] text-[0.6875rem] uppercase tracking-[0.05em] text-[var(--wb-text-topbar)]">
@@ -227,7 +231,7 @@ export function ModDetailsSidebar({
               <path d="M10 2.75 18 17H2L10 2.75Z" />
               <path d="M10 7v4.25M10 14.25v.1" />
             </svg>
-            AI-assisted content
+            {t("browse.ui.aiAssisted")}
           </h2>
           <div className="mt-[0.375rem] grid grid-cols-1 gap-y-[0.25rem]">
             {profile.aiUsage.map(({ category, level }) => {
@@ -252,7 +256,6 @@ export function ModDetailsSidebar({
           </div>
         </section>
       )}
-
     </aside>
   );
 }

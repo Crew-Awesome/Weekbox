@@ -2,6 +2,7 @@ import type { GameBananaSort } from "core/native/gamebanana/gamebananaService";
 import { buildBrowseFilterOptions } from "features/browse/browseFilters";
 import { SearchBar } from "components/molecules/SearchBar";
 import { FilterDropdown } from "components/organisms/FilterDropdown";
+import { useTranslation } from "react-i18next";
 
 interface BrowseMobileToolbarProps {
   query: string;
@@ -20,13 +21,14 @@ export function BrowseMobileToolbar({
   onSelectFilter,
   onSortChange,
 }: BrowseMobileToolbarProps) {
-  const browseFilterOptions = buildBrowseFilterOptions(sort, true);
+  const { t } = useTranslation();
+  const browseFilterOptions = buildBrowseFilterOptions(sort, true, t);
 
   return (
     <div className="flex w-full min-w-0 items-center gap-[0.5rem]">
       <SearchBar
         value={query}
-        placeholder="Search..."
+        placeholder={t("search.modsEnginesWeeks")}
         className="flex-1 min-w-0"
         onChange={onQueryChange}
       />

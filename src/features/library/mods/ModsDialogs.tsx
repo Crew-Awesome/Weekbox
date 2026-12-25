@@ -1,4 +1,5 @@
 import type { CarouselCardItem } from "core/types/carousel";
+import { useTranslation } from "react-i18next";
 import type { LibraryCollection } from "core/native/library/libraryService";
 import gamebananaServiceIcon from "assets/icons/services/gamebanana.webp";
 import { UiIcon } from "components/atoms/UiIcon";
@@ -10,6 +11,7 @@ export function ModDetailsModal({
   item: CarouselCardItem;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div
       className="fixed inset-0 z-[200] grid place-items-center bg-black/60 p-[1rem]"
@@ -33,12 +35,14 @@ export function ModDetailsModal({
               {item.title}
             </h2>
             <p className="mt-[0.375rem] text-[0.875rem] text-[var(--wb-text-muted)]">
-              by {item.author ?? "Unknown creator"}
+              {t("library.ui.by", {
+                author: item.author ?? t("library.ui.unknownCreator"),
+              })}
             </p>
           </div>
           <button
             type="button"
-            aria-label="Close details"
+            aria-label={t("nav.closeDetails")}
             className="rounded-[0.375rem] border-0 bg-transparent px-[0.5rem] py-[0.25rem] text-[1.25rem] text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
             onClick={onClose}
           >
@@ -67,6 +71,7 @@ export function ModImportDialog({
   onCancel: () => void;
   onSubmit: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div
       className="fixed inset-0 z-[210] grid place-items-center bg-black/60 p-[1rem]"
@@ -80,10 +85,10 @@ export function ModImportDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="library-import-title" className="text-[1.125rem]">
-          Import mod
+          {t("library.importChoice.title")}
         </h2>
         <label className="mt-[1rem] block text-[0.8125rem] text-[var(--wb-text-muted)]">
-          Mod name
+          {t("manage.modName")}
           <input
             autoFocus
             value={importName}
@@ -98,7 +103,7 @@ export function ModImportDialog({
               checked={copyImport}
               onChange={(event) => onCopyChange(event.target.checked)}
             />
-            Copy files into WeekBox
+            {t("library.ui.copyFiles")}
           </label>
         )}
         <div className="mt-[1.25rem] flex justify-end gap-[0.5rem]">
@@ -107,7 +112,7 @@ export function ModImportDialog({
             onClick={onCancel}
             className="rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.875rem] py-[0.625rem] text-[0.8125rem]"
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             type="button"
@@ -115,7 +120,7 @@ export function ModImportDialog({
             onClick={onSubmit}
             className="rounded-[0.375rem] bg-[var(--wb-accent)] px-[0.875rem] py-[0.625rem] text-[0.8125rem] text-[var(--wb-bg-surface)] disabled:opacity-50"
           >
-            Import mod
+            {t("library.importChoice.title")}
           </button>
         </div>
       </section>
@@ -134,6 +139,7 @@ export function ModImportSourceDialog({
   onLocal: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div
       className="fixed inset-0 z-[210] grid place-items-center bg-black/60 p-[1rem]"
@@ -147,7 +153,7 @@ export function ModImportSourceDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="library-import-source-title" className="text-[1.125rem]">
-          Import mod
+          {t("library.importChoice.title")}
         </h2>
         <p className="mt-[0.375rem] truncate text-[0.8125rem] text-[var(--wb-text-muted)]">
           {fileName}
@@ -163,7 +169,7 @@ export function ModImportSourceDialog({
               alt=""
               className="h-[2rem] w-[2rem] object-contain"
             />
-            GameBanana
+            {t("manage.linkGameBanana")}
           </button>
           <button
             type="button"
@@ -171,7 +177,7 @@ export function ModImportSourceDialog({
             className="flex min-h-[6rem] flex-col items-center justify-center gap-[0.625rem] rounded-[0.5rem] border-0 bg-[var(--wb-bg-control)] p-[1.25rem] text-[0.875rem] text-[var(--wb-text-primary)] transition-colors hover:bg-[var(--wb-bg-control-hover)] hover:text-[var(--wb-accent)]"
           >
             <UiIcon name="folder" className="h-[2rem] w-[2rem]" />
-            Local mod
+            {t("library.ui.localMod")}
           </button>
         </div>
         <button
@@ -179,7 +185,7 @@ export function ModImportSourceDialog({
           onClick={onCancel}
           className="mt-[1rem] block ml-auto rounded-[0.375rem] bg-transparent px-[0.75rem] py-[0.5rem] text-[0.8125rem] text-[var(--wb-text-muted)] hover:text-[var(--wb-text-topbar)]"
         >
-          Cancel
+          {t("common.cancel")}
         </button>
       </section>
     </div>
@@ -197,6 +203,7 @@ export function RemoveModDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div
       className="fixed inset-0 z-[210] grid place-items-center bg-black/60 p-[1rem]"
@@ -210,12 +217,12 @@ export function RemoveModDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="library-remove-title" className="text-[1.125rem]">
-          Remove mod?
+          {t("library.ui.removeModQuestion")}
         </h2>
         <p className="mt-[0.5rem] text-[0.875rem] text-[var(--wb-text-muted)]">
           {managed
-            ? `${name} and its files will be permanently deleted.`
-            : `${name} will be removed from your library. Its files will remain in their current location.`}
+            ? t("library.ui.managedModNote", { name })
+            : t("library.ui.removedModNote", { name })}
         </p>
         <div className="mt-[1.25rem] flex justify-end gap-[0.5rem]">
           <button
@@ -223,14 +230,14 @@ export function RemoveModDialog({
             onClick={onCancel}
             className="rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.875rem] py-[0.625rem] text-[0.8125rem]"
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             type="button"
             onClick={onConfirm}
             className="rounded-[0.375rem] bg-[var(--wb-danger)] px-[0.875rem] py-[0.625rem] text-[0.8125rem]"
           >
-            Remove
+            {t("common.remove")}
           </button>
         </div>
       </section>
@@ -253,6 +260,7 @@ export function CollectionDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div
       className="fixed inset-0 z-[220] grid place-items-center bg-black/60 p-[1rem]"
@@ -267,18 +275,20 @@ export function CollectionDialog({
       >
         <h2 id="collection-dialog-title" className="text-[1.125rem]">
           {mode === "new"
-            ? "New Collection"
+            ? t("library.ui.newCollection")
             : mode === "rename"
-              ? "Rename Collection"
-              : "Delete Collection?"}
+              ? t("library.ui.renameCollection")
+              : t("library.ui.deleteCollectionQuestion")}
         </h2>
         {mode === "delete" ? (
           <p className="mt-[0.5rem] text-[0.8125rem] text-[var(--wb-text-muted)]">
-            {target?.name} will be removed. Its mods will stay in your library.
+            {t("library.ui.deletedCollectionNote", {
+              name: target?.name ?? "",
+            })}
           </p>
         ) : (
           <label className="mt-[0.75rem] block text-[0.75rem] text-[var(--wb-text-muted)]">
-            Collection name
+            {t("library.ui.collectionName")}
             <input
               autoFocus
               value={name}
@@ -294,7 +304,7 @@ export function CollectionDialog({
             onClick={onCancel}
             className="rounded-[0.375rem] bg-[var(--wb-bg-control)] px-[0.75rem] py-[0.5rem] text-[0.8125rem]"
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             type="button"
@@ -306,7 +316,7 @@ export function CollectionDialog({
                 : "bg-[var(--wb-accent)] text-[var(--wb-bg-app)]"
             }`}
           >
-            {mode === "delete" ? "Delete Collection" : "Save"}
+            {mode === "delete" ? t("common.remove") : t("common.save")}
           </button>
         </div>
       </section>

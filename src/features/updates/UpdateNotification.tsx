@@ -33,7 +33,10 @@ export function UpdateNotification() {
     };
   }, []);
 
-  if ((!state.update && state.phase !== "restart-required") || state.dismissed) {
+  if (
+    (!state.update && state.phase !== "restart-required") ||
+    state.dismissed
+  ) {
     return state.activityWarning ? (
       <UpdateActivityDialog
         activity={state.activityWarning}
@@ -50,9 +53,14 @@ export function UpdateNotification() {
       >
         <h2 className="text-sm font-semibold">
           {state.update
-            ? t("updates.available", { version: state.update.version })
+            ? t("updates.updateAvailable")
             : t("updates.restartRequired")}
         </h2>
+        {state.update && (
+          <p className="mt-1 text-xs text-[var(--wb-text-muted)]">
+            {t("updates.available", { version: state.update.version })}
+          </p>
+        )}
         {state.update?.body && (
           <p className="mt-2 max-h-28 overflow-y-auto whitespace-pre-wrap font-[var(--wb-font-secondary)] text-xs text-[var(--wb-text-muted)]">
             {state.update.body}
@@ -82,8 +90,12 @@ export function UpdateNotification() {
           <div role="alert" className="mt-2 text-xs text-[var(--wb-danger)]">
             <p>{t("updates.error")}</p>
             <details className="mt-1 text-[var(--wb-text-muted)]">
-              <summary className="cursor-pointer">{t("updates.errorDetails")}</summary>
-              <pre className="mt-1 max-h-20 overflow-auto whitespace-pre-wrap break-all">{state.error}</pre>
+              <summary className="cursor-pointer">
+                {t("updates.errorDetails")}
+              </summary>
+              <pre className="mt-1 max-h-20 overflow-auto whitespace-pre-wrap break-all">
+                {state.error}
+              </pre>
             </details>
           </div>
         )}
@@ -107,7 +119,12 @@ export function UpdateNotification() {
           ) : (
             <button
               type="button"
-              disabled={state.phase === "downloading" || state.phase === "installing" || state.phase === "checking" || state.phase === "confirming"}
+              disabled={
+                state.phase === "downloading" ||
+                state.phase === "installing" ||
+                state.phase === "checking" ||
+                state.phase === "confirming"
+              }
               onClick={() =>
                 void (state.phase === "downloaded"
                   ? requestApplyDownloadedUpdate()

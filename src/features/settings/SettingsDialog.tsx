@@ -2,9 +2,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
 import { createPortal } from "react-dom";
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { windowService } from "core/native/window/windowService";
 import { UiIcon } from "components/atoms/UiIcon";
 import { ChoiceMenu } from "components/molecules/ChoiceMenu";
 import { LanguageFlag } from "components/atoms/LanguageFlag";
@@ -12,6 +11,10 @@ import type { CSSProperties } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   changeLibraryLocation,
+  clearWeekboxCache,
+  deleteAllManagedEngines,
+  deleteAllManagedMods,
+  factoryResetWeekbox,
   getLegacyLibraryCandidates,
   getLibraryStorageInfo,
   getStorageTransferRecovery,
@@ -29,7 +32,9 @@ import { SettingsAppearanceSection } from "features/settings/SettingsAppearanceS
 import { SettingsAudioSection } from "features/settings/SettingsAudioSection";
 import { SettingsBehaviorSection } from "features/settings/SettingsBehaviorSection";
 import { SettingsStorageSection } from "features/settings/SettingsStorageSection";
+import type { ResetAction } from "features/settings/SettingsResetSection";
 import { SettingsUpdatesSection } from "features/settings/SettingsUpdatesSection";
+import { SETTINGS_PANEL_CLASS } from "features/settings/settingsUtils";
 import {
   checkForUpdates,
   requestApplyDownloadedUpdate,
@@ -66,10 +71,12 @@ interface SettingsDialogProps {
   onClose: () => void;
 }
 
-type Category = "Appearance" | "Audio" | "Behavior" | "Storage" | "Updates";
+type Category =
+  "Appearance" | "Language" | "Audio" | "Behavior" | "Storage" | "Updates";
 
 const CATEGORIES: Category[] = [
   "Appearance",
+  "Language",
   "Audio",
   "Behavior",
   "Storage",
@@ -77,6 +84,7 @@ const CATEGORIES: Category[] = [
 ];
 const CATEGORY_KEYS: Record<Category, string> = {
   Appearance: "settings.appearance",
+  Language: "settings.language",
   Audio: "settings.audio",
   Behavior: "settings.behavior",
   Storage: "settings.storage",
@@ -122,11 +130,14 @@ export function SettingsDialog({
   );
   const [transferRecovery, setTransferRecovery] =
     useState<StorageTransferRecovery | null>(null);
+  const [resetAction, setResetAction] = useState<ResetAction | null>(null);
+  const [resetError, setResetError] = useState<string | null>(null);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (document.querySelector('[role="alertdialog"], [role="listbox"]')) return;
+      if (document.querySelector('[role="alertdialog"], [role="listbox"]'))
+        return;
       if (importOpen && !libraryBusy) setImportOpen(false);
       else if (libraryBusy) return;
       else onClose();
@@ -233,6 +244,64 @@ export function SettingsDialog({
     }
   };
 
+  const handleReset = async () => {
+    if (!resetAction) return;
+    if (
+      updateState.phase === "downloading" ||
+      updateState.phase === "installing"
+    ) {
+      setResetError(t("updates.activeDownload"));
+      return;
+    }
+    setLibraryBusy(true);
+    setResetError(null);
+    try {
+      if (resetAction === "settings") {
+        onToggleKeepTheme(false);
+        onToggleChristmasTheme(false);
+        onToggleSoundsMuted(false);
+        onChangeSoundVolume(65);
+        onToggleHideOnLaunch(false);
+        onToggleCarouselAutoPlay(true);
+        setAutomaticUpdates(true);
+        setAutomaticUpdateChecks(true);
+        await setAppLanguage("en");
+      } else if (resetAction === "cache") {
+        await clearWeekboxCache();
+      } else if (resetAction === "mods") {
+        await deleteAllManagedMods();
+      } else if (resetAction === "engines") {
+        await deleteAllManagedEngines();
+      } else {
+        await factoryResetWeekbox();
+        onToggleKeepTheme(false);
+        onToggleChristmasTheme(false);
+        onToggleSoundsMuted(false);
+        onChangeSoundVolume(65);
+        onToggleHideOnLaunch(false);
+        onToggleCarouselAutoPlay(true);
+        setAutomaticUpdates(true);
+        setAutomaticUpdateChecks(true);
+        await setAppLanguage("en");
+        window.location.reload();
+      }
+      setStorageInfo(await getLibraryStorageInfo());
+      setTransferRecovery(await getStorageTransferRecovery());
+      setResetAction(null);
+    } catch (reason) {
+      setResetError(String(reason));
+      if (resetAction === "factory" && isTauri()) {
+        const setupPending = await invoke<boolean>("get_setup_is_fresh").catch(
+          () => false,
+        );
+        if (setupPending)
+          window.setTimeout(() => window.location.reload(), 2500);
+      }
+    } finally {
+      setLibraryBusy(false);
+    }
+  };
+
   return createPortal(
     <div
       className="fixed inset-0 z-[999] grid place-items-center bg-black/65 p-[1rem]"
@@ -253,19 +322,6 @@ export function SettingsDialog({
             {t("settings.title")}
           </h2>
           <div className="flex items-center gap-2">
-            <ChoiceMenu
-              value={i18n.resolvedLanguage ?? "en"}
-              ariaLabel={t("settings.language")}
-              options={SUPPORTED_LANGUAGES.map((language) => ({
-                value: language.code,
-                label: language.nativeName,
-                icon: <LanguageFlag code={language.code as SupportedLanguage} />,
-              }))}
-              onChange={(value) =>
-                void setAppLanguage(value as SupportedLanguage)
-              }
-              className="max-w-[8rem]"
-            />
             <button
               type="button"
               aria-label={t("nav.settingsClose")}
@@ -318,6 +374,29 @@ export function SettingsDialog({
               />
             )}
 
+            {category === "Language" && (
+              <section className={SETTINGS_PANEL_CLASS}>
+                <h3 className="mb-[0.625rem] text-[0.9375rem]">
+                  {t("settings.language")}
+                </h3>
+                <ChoiceMenu
+                  value={i18n.resolvedLanguage ?? "en"}
+                  ariaLabel={t("settings.language")}
+                  options={SUPPORTED_LANGUAGES.map((language) => ({
+                    value: language.code,
+                    label: language.nativeName,
+                    icon: (
+                      <LanguageFlag code={language.code as SupportedLanguage} />
+                    ),
+                  }))}
+                  onChange={(value) =>
+                    void setAppLanguage(value as SupportedLanguage)
+                  }
+                  className="w-full"
+                />
+              </section>
+            )}
+
             {category === "Behavior" && (
               <SettingsBehaviorSection
                 hideOnLaunch={hideOnLaunch}
@@ -340,6 +419,14 @@ export function SettingsDialog({
                   setLibraryPreview(null);
                   setLibraryError(null);
                 }}
+                resetAction={resetAction}
+                resetError={resetError}
+                onChooseReset={(action) => {
+                  setResetError(null);
+                  setResetAction(action);
+                }}
+                onCancelReset={() => setResetAction(null)}
+                onConfirmReset={() => void handleReset()}
               />
             )}
 
@@ -350,6 +437,7 @@ export function SettingsDialog({
                 onToggleAutomatic={(enabled) => {
                   setAutomaticUpdates(enabled);
                   setAutomaticUpdateChecks(enabled);
+                  if (enabled) void checkForUpdates();
                 }}
                 onCheck={() => void checkForUpdates()}
                 onUpdate={() =>
@@ -365,9 +453,9 @@ export function SettingsDialog({
           </main>
         </div>
 
-        <footer className="mt-[1rem] flex items-center justify-end gap-[1rem] border-t border-[var(--wb-border-subtle)] pt-[0.75rem] text-[0.8125rem]">
+        <footer className="mt-[0.75rem] flex items-center justify-end text-[0.8125rem]">
           <a
-            href="https://github.com/Crew-Awesome/Weekbox/issues"
+            href="https://weekbox.immalloy.com"
             target="_blank"
             rel="noreferrer"
             onClick={(event) => {
@@ -377,15 +465,8 @@ export function SettingsDialog({
             }}
             className="text-[var(--wb-text-muted)] hover:text-[var(--wb-accent)]"
           >
-            {t("nav.giveFeedback")}
+            {t("nav.weekboxWebsite")}
           </a>
-          <button
-            type="button"
-            onClick={() => void windowService.runAction("close")}
-            className="border-0 bg-transparent p-0 text-[var(--wb-text-muted)] hover:text-[var(--wb-danger)]"
-          >
-            {t("nav.exitWeekBox")}
-          </button>
         </footer>
 
         {importOpen && (

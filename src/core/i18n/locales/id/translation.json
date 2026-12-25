@@ -24,7 +24,10 @@
     "yes": "Ya",
     "no": "Tidak",
     "selectAll": "Pilih semua",
-    "deselectAll": "Batalkan pilihan semua"
+    "deselectAll": "Batalkan pilihan semua",
+    "showAll": "Tampilkan semua",
+    "scrollLeft": "Gulir ke kiri",
+    "scrollRight": "Gulir ke kanan"
   },
   "nav": {
     "home": "Beranda",
@@ -86,7 +89,8 @@
     "viewScreenshot": "Lihat tangkapan layar",
     "scrollLeft": "Gulir ke kiri",
     "scrollRight": "Gulir ke kanan",
-    "sidebar": "Bilah samping navigasi WeekBox"
+    "sidebar": "Bilah samping navigasi WeekBox",
+    "weekboxWebsite": "Situs Web WeekBox"
   },
   "window": {
     "minimize": "Perkecil",
@@ -96,7 +100,63 @@
   "library": {
     "modsTab": "Mod",
     "favoritesTab": "Favorit",
-    "collectionsTab": "Koleksi"
+    "collectionsTab": "Koleksi",
+    "actions": {
+      "runsThroughWine": "Dijalankan melalui kompatibilitas Wine.",
+      "wine": "Wine",
+      "removeFavorite": "Hapus dari favorit",
+      "addFavorite": "Tambahkan ke favorit",
+      "addToCollection": "Tambahkan ke koleksi",
+      "collections": "Koleksi",
+      "addCollection": "Tambah koleksi +",
+      "openFolder": "Buka folder",
+      "locateInstallation": "Cari lokasi instalasi",
+      "manage": "Kelola",
+      "uninstall": "Hapus instalasi",
+      "seeDetails": "Lihat detail halaman",
+      "launch": "Jalankan",
+      "stop": "Hentikan",
+      "stopNamed": "Hentikan {{name}}",
+      "playNamed": "Jalankan {{name}}",
+      "moreOptionsFor": "Opsi lainnya untuk {{name}}",
+      "optionsFor": "Opsi {{name}}"
+    },
+    "importChoice": {
+      "title": "Impor mod",
+      "folder": "Impor folder",
+      "archive": "Impor arsip"
+    },
+    "ui": {
+      "noCollections": "Belum ada koleksi.",
+      "emptyCollection": "Koleksi ini kosong.",
+      "noFavorites": "Belum ada favorit.",
+      "noModsInstalled": "Belum ada mod yang terpasang.",
+      "emptyModsCta": "Buka {{discover}} untuk mencari mod atau {{import}} mod Anda.",
+      "newCollection": "Koleksi baru",
+      "localMod": "Mod lokal",
+      "removeModQuestion": "Hapus mod?",
+      "removedModNote": "{{name}} akan dihapus. Filenya tetap ada di pustaka Anda.",
+      "collectionName": "Nama koleksi",
+      "loadingGameBanana": "Memuat GameBanana…",
+      "copyFiles": "Salin file ke WeekBox",
+      "createCollectionLead": "Buat ",
+      "createCollectionTail": " untuk mengatur mod Anda",
+      "discover": "Temukan",
+      "moreModsOr": "mod lainnya atau",
+      "import": "impor",
+      "yourMods": "mod Anda",
+      "renameCollection": "Ganti Nama Koleksi",
+      "deleteCollectionQuestion": "Hapus Koleksi?",
+      "managedModNote": "{{name}} dan filenya akan dihapus permanen.",
+      "by": "oleh {{author}}",
+      "unknownCreator": "Kreator tidak diketahui",
+      "deletedCollectionNote": "{{name}} akan dihapus. Mod di dalamnya tetap ada di pustaka Anda.",
+      "modCount_one": "mod",
+      "modCount_other": "mod",
+      "collectionOptionsFor": "Opsi untuk {{name}}",
+      "manageMods": "Kelola mod",
+      "deleteCollection": "Hapus koleksi"
+    }
   },
   "settings": {
     "title": "Pengaturan",
@@ -127,7 +187,25 @@
     "rollBack": "Batalkan pemindahan",
     "resume": "Lanjutkan",
     "cancelTransfer": "Batal",
-    "import": "Impor"
+    "import": "Impor",
+    "storageInstalled": "Terpasang: {{size}}",
+    "reset": "Atur ulang",
+    "resetSettings": "Atur Ulang Pengaturan",
+    "resetSettingsDescription": "Pulihkan pengaturan bawaan dan tetap simpan pustaka.",
+    "clearCache": "Hapus Cache",
+    "clearCacheDescription": "Hapus media dan metadata cache serta berkas sementara yang aman.",
+    "deleteAllMods": "Hapus Semua Mod",
+    "deleteAllModsDescription": "Hapus semua mod yang dikelola WeekBox beserta catatan pustakanya.",
+    "deleteAllEngines": "Hapus Semua Engine",
+    "deleteAllEnginesDescription": "Hapus instance engine terkelola dan putuskan kaitan modnya.",
+    "factoryReset": "Reset Pabrik",
+    "factoryResetDescription": "Hapus data dan pengaturan yang dikelola WeekBox, lalu buka penyiapan awal.",
+    "confirmResetTitle": "Konfirmasi {{action}}?",
+    "resetSummaryMods": "{{count}} mod terkelola beserta catatan pustakanya akan dihapus.",
+    "resetSummaryEngines": "{{count}} instance engine terkelola akan dihapus; engine impor dan eksternal tetap ada.",
+    "resetSummaryFactory": "{{mods}} mod terkelola dan {{engines}} engine terkelola akan dihapus. Berkas V2 asli, instalasi eksternal, dan folder penyimpanan pilihan tetap ada.",
+    "confirmAction": "Konfirmasi",
+    "resetBusy": "Memproses…"
   },
   "updates": {
     "title": "Pembaruan",
@@ -154,7 +232,16 @@
     "activeLibraryOperation": "Operasi pustaka sedang berlangsung.",
     "continueAnyway": "Lanjutkan pembaruan",
     "activityWait": "Tunggu operasi pustaka selesai sebelum menerapkan pembaruan.",
-    "errorDetails": "Detail teknis"
+    "errorDetails": "Detail teknis",
+    "unsupportedDevelopment": "Pembaruan tidak tersedia pada build pengembangan.",
+    "unsupportedBrowser": "Pembaruan tidak tersedia pada pratinjau browser.",
+    "unsupportedSigning": "Build ini tidak menyertakan konfigurasi tanda tangan pembaruan. Pasang rilis bertanda tangan untuk menggunakan pembaruan dalam aplikasi.",
+    "unsupportedWindowsPackage": "Instalasi ini bukan paket NSIS yang didukung. Pasang rilis NSIS terbaru untuk memperbarui.",
+    "unsupportedLinuxPackage": "Hanya instalasi AppImage yang dapat memperbarui sendiri. Perbarui paket DEB atau RPM melalui pengelola paket.",
+    "unsupportedMacosPackage": "Pasang WeekBox dari DMG ke dalam bundle .app untuk menggunakan pembaruan dalam aplikasi.",
+    "unsupportedMobile": "APK Android adalah pratinjau pengembangan dan tidak mendukung pembaruan dalam aplikasi.",
+    "unsupportedPlatform": "Pembaruan dalam aplikasi tidak tersedia pada platform ini.",
+    "updateAvailable": "Pembaruan tersedia"
   },
   "downloads": {
     "title": "Unduhan",
@@ -164,7 +251,28 @@
     "complete": "Selesai",
     "failed": "Gagal",
     "cancel": "Batalkan unduhan",
-    "retry": "Coba unduh lagi"
+    "retry": "Coba lagi",
+    "network": "Jaringan",
+    "storage": "Penyimpanan",
+    "disk": "Disk",
+    "currentSpeed": "Kecepatan saat ini",
+    "peakSpeed": "Kecepatan tertinggi",
+    "downloaded": "Diunduh",
+    "upNext": "Berikutnya",
+    "historyCompleted": "Selesai",
+    "clearHistory": "Hapus riwayat",
+    "installedSize": "Ukuran terpasang",
+    "pause": "Jeda",
+    "resume": "Lanjutkan",
+    "installing": "Memasang",
+    "preparingFiles": "Menyiapkan berkas",
+    "moveToFront": "Pindahkan ke urutan teratas",
+    "moveUp": "Pindahkan {{name}} ke atas",
+    "moveDown": "Pindahkan {{name}} ke bawah",
+    "prioritize": "Prioritaskan {{name}}",
+    "removeFromQueue": "Hapus {{name}} dari antrean",
+    "removeFromHistory": "Hapus {{name}} dari riwayat",
+    "cancelled": "Dibatalkan"
   },
   "engines": {
     "title": "Engine",
@@ -176,7 +284,40 @@
     "installCompatible": "Pasang engine yang kompatibel",
     "import": "Impor engine",
     "loading": "Memuat engine terpasang…",
-    "noMatchingInstances": "Tidak ada instance engine yang cocok."
+    "noMatchingInstances": "Tidak ada instance engine yang cocok.",
+    "noFamiliesWeb": "Tidak ada keluarga engine di pratinjau browser.",
+    "resolveAssignedMods": "Selesaikan penetapan mod",
+    "resolveDescription": "Pilih engine lain yang kompatibel untuk setiap mod, atau biarkan tanpa penetapan. File mod tetap ada di pustaka Anda.",
+    "leaveUnassigned": "Jangan tetapkan",
+    "resolveAndUninstall": "Selesaikan dan hapus instalasi",
+    "renameInstance": "Ganti nama engine",
+    "instanceName": "Nama instans",
+    "uninstallQuestion": "Hapus instalasi engine?",
+    "uninstallManaged": "{{name}} akan dihapus permanen dari WeekBox dan filenya akan dihapus.",
+    "uninstallExternal": "{{name}} akan dihapus dari WeekBox. Filenya tetap berada di lokasi saat ini.",
+    "missing": "Tidak ditemukan",
+    "loadingReleases": "Memuat rilis…",
+    "noCompatibleReleases": "Tidak ada rilis yang kompatibel.",
+    "noReleaseNotes": "Catatan rilis tidak tersedia.",
+    "detectExecutable": "WeekBox akan mendeteksi file yang dapat dijalankan setelah diekstrak.",
+    "releaseNotes": "Catatan rilis tidak tersedia.",
+    "releaseNotesTitle": "Catatan rilis",
+    "installed": "Terpasang",
+    "familyLabel": "Keluarga engine",
+    "chooseEngineFolder": "Pilih folder engine",
+    "chooseEngineArchive": "Pilih arsip engine",
+    "versionName": "Nama versi",
+    "executableLabel": "File yang dapat dijalankan:",
+    "importTitle": "Impor engine",
+    "copying": "Menyalin…",
+    "manageInstance": "Kelola {{name}}",
+    "menu": {
+      "rename": "Ubah nama",
+      "changeIcon": "Ubah ikon",
+      "duplicate": "Duplikat"
+    },
+    "running": "Berjalan",
+    "stopped": "Berhenti"
   },
   "news": {
     "title": "Berita",
@@ -184,7 +325,18 @@
     "loadOlder": "Muat postingan lama",
     "unavailable": "Beberapa akun berita tidak tersedia untuk sementara.",
     "playVideo": "Putar video",
-    "videoFailed": "Pemutaran video gagal. Coba lagi."
+    "videoFailed": "Pemutaran video gagal. Coba lagi.",
+    "minRead": "mnt baca",
+    "savedPostsAvailable": "Menampilkan posting tersimpan jika tersedia.",
+    "loadingOfficialBlog": "Memuat posting blog resmi…",
+    "noBlogPosts": "Belum ada posting blog yang tersedia.",
+    "allNews": "Semua berita",
+    "openOriginalArticle": "Buka artikel asli",
+    "refreshingSavedArticle": "Memperbarui artikel tersimpan…",
+    "loadingArticle": "Memuat artikel…",
+    "dateUnavailable": "Tanggal tidak tersedia",
+    "openArticleNamed": "Buka {{title}}",
+    "playVideoNumbered": "Putar video {{number}}"
   },
   "search": {
     "modsAndLink": "Cari mod, tempel tautan untuk GameBanana",
@@ -210,10 +362,11 @@
       "writable": "Folder ini dapat ditulisi.",
       "notWritable": "Pilih folder yang dapat ditulisi oleh WeekBox.",
       "space": "Ruang tersedia: {{space}}",
-      "browse": "Pilih folder"
+      "browse": "Pilih folder",
+      "path": "Lokasi folder pustaka"
     },
     "migration": {
-      "title": "Bawa pustaka WeekBox v2 Anda",
+      "title": "Impor pustaka WeekBox 2 Anda",
       "empty": "Mulai dengan pustaka kosong",
       "detected": "Pustaka WeekBox v2 ditemukan.",
       "mods_one": "{{count}} mod ditemukan",
@@ -231,7 +384,12 @@
       "detectError": "Pustaka WeekBox v2 yang ada tidak dapat diperiksa.",
       "retryDetection": "Coba deteksi lagi",
       "referencesInPlace": "Mod dan engine V2 yang diimpor tetap berada di lokasi asal. Menghapus file tersebut dapat merusak pustaka hasil impor.",
-      "tagsImported": "Tag V2 menjadi koleksi V3. Bookmark daring tidak diimpor."
+      "tagsImported": "Tag V2 menjadi koleksi V3. Bookmark daring tidak diimpor.",
+      "startFresh": "Mulai dari awal",
+      "chooseFolder": "Pilih Folder",
+      "importLibrary": "Impor Pustaka",
+      "summaryWarning": "Simpan file asli V2 di lokasinya (menghapusnya dapat merusak pustaka yang diimpor) dan tutup V2 saat menggunakan V3. Tag menjadi koleksi; bookmark tidak diimpor.",
+      "changeFolder": "Ubah"
     },
     "preferences": {
       "title": "Preferensi",
@@ -283,7 +441,37 @@
     "noMods": "Tidak ada mod ditemukan.",
     "title": "Jelajahi semua mod",
     "loadFailed": "Mod dari GameBanana tidak dapat dimuat. {{error}}",
-    "loadMoreFailed": "Mod lainnya tidak dapat dimuat. {{error}}"
+    "loadMoreFailed": "Mod lainnya tidak dapat dimuat. {{error}}",
+    "filters": {
+      "category": "Kategori",
+      "allCategories": "Semua kategori",
+      "sort": "Urutkan: {{sort}}",
+      "new": "Baru",
+      "updated": "Diperbarui",
+      "executables": "File yang dapat dijalankan",
+      "baseGame": "Game dasar",
+      "codename": "Codename",
+      "pSlice": "Engine P-Slice",
+      "fpsPlus": "Engine FPS Plus",
+      "psychOnline": "Psych Online"
+    },
+    "ui": {
+      "noFiles": "Tidak ada file yang dapat diunduh.",
+      "checkingSource": "Memeriksa sumber…",
+      "openSource": "Buka sumber",
+      "playMod": "Mainkan mod",
+      "getMod": "Dapatkan mod",
+      "executableUnavailableMobile": "Mod yang dapat dijalankan tidak tersedia di perangkat seluler.",
+      "aiAssisted": "Konten berbantuan AI",
+      "loadFailed": "Mod tidak dapat dimuat",
+      "noCredits": "Kredit tidak dicantumkan.",
+      "noPreview": "Tidak ada media pratinjau",
+      "overview": "Ringkasan",
+      "credits": "Kredit"
+    },
+    "viewScreenshotNumbered": "Lihat tangkapan layar {{number}}",
+    "linkCopied": "Tautan disalin",
+    "copyShareLink": "Salin tautan berbagi"
   },
   "enginePicker": {
     "unassigned": "Belum ditentukan",
@@ -291,7 +479,8 @@
     "assigned_one": "{{count}} engine ditetapkan",
     "assigned_other": "{{count}} engine ditetapkan",
     "existingAssigned_one": "{{count}} engine sudah ditetapkan",
-    "existingAssigned_other": "{{count}} engine sudah ditetapkan"
+    "existingAssigned_other": "{{count}} engine sudah ditetapkan",
+    "noMatchingInstances": "Tidak ada instans engine yang cocok."
   },
   "manage": {
     "modName": "Nama mod",

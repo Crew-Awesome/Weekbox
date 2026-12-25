@@ -64,12 +64,13 @@ const KEEP_ALIVE_ROUTES: ReadonlySet<NavSubItemId> = new Set([
 ]);
 
 function RouteFallback() {
+  const { t } = useTranslation();
   return (
     <div
       className="flex min-h-0 flex-1 items-center justify-center p-[1.5rem] text-[0.875rem] text-[var(--wb-text-muted)]"
       role="status"
     >
-      Loading…
+      {t("common.loading")}
     </div>
   );
 }
@@ -102,6 +103,7 @@ export function AppRouter() {
   const [setupState, setSetupState] = useState<"checking" | "setup" | "ready">(
     "checking",
   );
+  const [enteredFromSetup, setEnteredFromSetup] = useState(false);
   useEffect(() => {
     if (!isTauri()) {
       setSetupState("ready");
@@ -144,6 +146,7 @@ export function AppRouter() {
   const completeSetup = useCallback(
     (carouselEnabled: boolean) => {
       setCarouselAutoPlay(carouselEnabled);
+      setEnteredFromSetup(true);
       setSetupState("ready");
     },
     [setCarouselAutoPlay],
@@ -229,113 +232,123 @@ export function AppRouter() {
     return <FirstRunSetup onComplete={completeSetup} />;
 
   return (
-    <AppShell
-      activePage={activePage}
-      activeSubItem={activeSubItem}
-      mobileToolbar={mobileToolbar}
-      mobileBackgroundImage={mobileBackgroundImage}
-      onNavigate={navigate}
-      canGoBack={canGoBack}
-      canGoForward={canGoForward}
-      onGoBack={goBack}
-      onGoForward={goForward}
-      carouselAutoPlay={carouselAutoPlay}
-      onToggleCarouselAutoPlay={setCarouselAutoPlay}
-    >
-      <Suspense fallback={<RouteFallback />}>
-        {visited.has("HOME") && (
-          <div className={paneClass("HOME")} aria-hidden={route !== "HOME"}>
-            <DiscoveryView
-              query={homeQuery}
-              onQueryChange={setHomeQuery}
-              carouselAutoPlay={carouselAutoPlay && route === "HOME"}
-              onNavigateBrowse={(categoryId) => {
-                browseState.setSelectedFilter(
-                  categoryId !== undefined ? String(categoryId) : null,
-                );
-                navigate("BROWSE");
-              }}
-              onSelectMod={openModDetails}
-            />
-          </div>
-        )}
-        {visited.has("BROWSE") && (
-          <div className={paneClass("BROWSE")} aria-hidden={route !== "BROWSE"}>
-            <BrowseView
-              query={browseState.query}
-              selectedFilter={browseState.selectedFilter}
-              sort={browseState.sort}
-              onQueryChange={browseState.setQuery}
-              onSelectFilter={browseState.setSelectedFilter}
-              onSortChange={browseState.setSort}
-              onSelectMod={openModDetails}
-            />
-          </div>
-        )}
-        {visited.has("MODS") && (
-          <div className={paneClass("MODS")} aria-hidden={route !== "MODS"}>
-            <ModsView
-              activeTab={modsTab}
-              onTabChange={setModsTab}
-              onHasFavoritesChange={setModsHasFavorites}
-              onOpenEngines={() => navigate("ENGINES")}
-              onOpenDiscover={() => navigate("HOME")}
-              onSelectMod={openModDetails}
-            />
-          </div>
-        )}
-        {visited.has("ENGINES") && (
-          <div
-            className={paneClass("ENGINES")}
-            aria-hidden={route !== "ENGINES"}
-          >
-            <EnginesView
-              search={engineSearch}
-              onSearchChange={setEngineSearch}
-            />
-          </div>
-        )}
-        {visited.has("DOWNLOADS") && (
-          <div
-            className={paneClass("DOWNLOADS")}
-            aria-hidden={route !== "DOWNLOADS"}
-          >
-            <DownloadsView onActiveArtworkChange={setDownloadArtwork} />
-          </div>
-        )}
-        {visited.has("NEWS") && (
-          <div className={paneClass("NEWS")} aria-hidden={route !== "NEWS"}>
-            <NewsView />
-          </div>
-        )}
-        <Routes>
-          <Route
-            path={ROUTE_PATHS.MOD_DETAILS}
-            element={
-              <ModDetailsRoute
-                activeTab={modDetailsTab}
-                onTabChange={setModDetailsTab}
+    <div className={enteredFromSetup ? "h-full wb-app-after-setup" : "h-full"}>
+      <AppShell
+        activePage={activePage}
+        activeSubItem={activeSubItem}
+        mobileToolbar={mobileToolbar}
+        mobileBackgroundImage={mobileBackgroundImage}
+        onNavigate={navigate}
+        canGoBack={canGoBack}
+        canGoForward={canGoForward}
+        onGoBack={goBack}
+        onGoForward={goForward}
+        carouselAutoPlay={carouselAutoPlay}
+        onToggleCarouselAutoPlay={setCarouselAutoPlay}
+      >
+        <Suspense fallback={<RouteFallback />}>
+          {visited.has("HOME") && (
+            <div data-route-pane="HOME" className={paneClass("HOME")} aria-hidden={route !== "HOME"}>
+              <DiscoveryView
+                query={homeQuery}
+                onQueryChange={setHomeQuery}
+                carouselAutoPlay={carouselAutoPlay && route === "HOME"}
+                onNavigateBrowse={(categoryId) => {
+                  browseState.setSelectedFilter(
+                    categoryId !== undefined ? String(categoryId) : null,
+                  );
+                  navigate("BROWSE");
+                }}
                 onSelectMod={openModDetails}
               />
-            }
-          />
-          <Route path={ROUTE_PATHS.HOME} element={null} />
-          <Route path={ROUTE_PATHS.BROWSE} element={null} />
-          <Route path={ROUTE_PATHS.MODS} element={null} />
-          <Route path={ROUTE_PATHS.ENGINES} element={null} />
-          <Route path={ROUTE_PATHS.DOWNLOADS} element={null} />
-          <Route path={ROUTE_PATHS.NEWS} element={null} />
-          <Route
-            path={ROUTE_PATHS.EVENTS}
-            element={<Navigate to={ROUTE_PATHS.HOME} replace />}
-          />
-          <Route
-            path="*"
-            element={<Navigate to={ROUTE_PATHS.HOME} replace />}
-          />
-        </Routes>
-      </Suspense>
-      <UpdateNotification />
-    </AppShell>
+            </div>
+          )}
+          {visited.has("BROWSE") && (
+            <div
+              data-route-pane="BROWSE"
+              className={paneClass("BROWSE")}
+              aria-hidden={route !== "BROWSE"}
+            >
+              <BrowseView
+                query={browseState.query}
+                selectedFilter={browseState.selectedFilter}
+                sort={browseState.sort}
+                onQueryChange={browseState.setQuery}
+                onSelectFilter={browseState.setSelectedFilter}
+                onSortChange={browseState.setSort}
+                onSelectMod={openModDetails}
+              />
+            </div>
+          )}
+          {visited.has("MODS") && (
+            <div data-route-pane="MODS" className={paneClass("MODS")} aria-hidden={route !== "MODS"}>
+              <ModsView
+                activeTab={modsTab}
+                onTabChange={setModsTab}
+                onHasFavoritesChange={setModsHasFavorites}
+                onOpenEngines={() => navigate("ENGINES")}
+                onOpenDiscover={() => navigate("HOME")}
+                onSelectMod={openModDetails}
+              />
+            </div>
+          )}
+          {visited.has("ENGINES") && (
+            <div
+              data-route-pane="ENGINES"
+              className={paneClass("ENGINES")}
+              aria-hidden={route !== "ENGINES"}
+            >
+              <EnginesView
+                search={engineSearch}
+                onSearchChange={setEngineSearch}
+              />
+            </div>
+          )}
+          {visited.has("DOWNLOADS") && (
+            <div
+              data-route-pane="DOWNLOADS"
+              className={paneClass("DOWNLOADS")}
+              aria-hidden={route !== "DOWNLOADS"}
+            >
+              <DownloadsView onActiveArtworkChange={setDownloadArtwork} />
+            </div>
+          )}
+          {visited.has("NEWS") && (
+            <div data-route-pane="NEWS" className={paneClass("NEWS")} aria-hidden={route !== "NEWS"}>
+              <NewsView />
+            </div>
+          )}
+          <Routes>
+            <Route
+              path={ROUTE_PATHS.MOD_DETAILS}
+              element={
+                <div data-route-pane="MOD_DETAILS" className="flex min-h-0 flex-1 flex-col">
+                <ModDetailsRoute
+                  activeTab={modDetailsTab}
+                  onTabChange={setModDetailsTab}
+                  onSelectMod={openModDetails}
+                />
+                </div>
+              }
+            />
+            <Route path={ROUTE_PATHS.HOME} element={null} />
+            <Route path={ROUTE_PATHS.BROWSE} element={null} />
+            <Route path={ROUTE_PATHS.MODS} element={null} />
+            <Route path={ROUTE_PATHS.ENGINES} element={null} />
+            <Route path={ROUTE_PATHS.DOWNLOADS} element={null} />
+            <Route path={ROUTE_PATHS.NEWS} element={null} />
+            <Route
+              path={ROUTE_PATHS.EVENTS}
+              element={<Navigate to={ROUTE_PATHS.HOME} replace />}
+            />
+            <Route
+              path="*"
+              element={<Navigate to={ROUTE_PATHS.HOME} replace />}
+            />
+          </Routes>
+        </Suspense>
+        <UpdateNotification />
+      </AppShell>
+    </div>
   );
 }
